@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:transparent;font-family:Arial,sans-serif;color:#dce1e8}
+.bar{height:42px;display:flex;align-items:center;gap:10px;padding:0 12px;border:1px solid #5e656e;border-radius:6px;background:linear-gradient(145deg,#23272c,#111316);font-size:12px;letter-spacing:.025em}
+.dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#7d8590}.bar.playing .dot{background:#f4f6fa;box-shadow:0 0 10px #fff;animation:pulse 1s infinite}
+#status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}button{border:1px solid #c7ced8;background:linear-gradient(145deg,#e4e8ed,#858e99);color:#080a0c;padding:6px 12px;border-radius:4px;font-size:11px;cursor:pointer;display:none}
+@keyframes pulse{50%{opacity:.35}}
+</style></head><body>
+<div class="bar" id="bar"><i class="dot"></i><span id="status">Zeta hazır</span><button id="action" type="button">Sesi oynat</button></div>
+<script>
+'use strict';
+const bar=document.getElementById('bar'), statusEl=document.getElementById('status'), action=document.getElementById('action');
+let currentId=null,lastPayload=null,audio=null,objectUrl=null,channel=null;
+try{channel=new BroadcastChannel('spektral-zeta')}catch(e){}
+function setHeight(h){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:h},'*')}
+function notifySpeaking(on){try{if(channel)channel.postMessage({type:'speaking',on:!!on,id:currentId})}catch(e){}bar.classList.toggle('playing',!!on)}
+function releaseAudio(){if(audio){try{audio.onplay=audio.onended=audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load()}catch(e){}audio=null}if(objectUrl){try{URL.revokeObjectURL(objectUrl)}catch(e){}objectUrl=null}}
+function stopAll(){releaseAudio();try{if('speechSynthesis'in window)speechSynthesis.cancel()}catch(e){}notifySpeaking(false);action.style.display='none';statusEl.textContent='Zeta hazır'}
+function finish(){releaseAudio();notifySpeaking(false);statusEl.textContent='Zeta hazır';action.style.display='';action.textContent='Tekrar dinle';action.onclick=()=>startPayload(lastPayload,true)}
+function speakBrowser(text){
+ try{
+  const utterance=new SpeechSynthesisUtterance(text||'');utterance.lang='tr-TR';utterance.rate=1;
+  const voice=speechSynthesis.getVoices().find(v=>/^tr(-|_|$)/i.test(v.lang));if(voice)utterance.voice=voice;
+  utterance.onstart=()=>{notifySpeaking(true);statusEl.textContent='Zeta konuşuyor (tarayıcı sesi)'};
+  utterance.onend=finish;utterance.onerror=()=>{notifySpeaking(false);statusEl.textContent='Tarayıcı sesi başlatılamadı'};
+  speechSynthesis.cancel();speechSynthesis.speak(utterance);return true;
+ }catch(e){statusEl.textContent='Ses sistemi kullanılamıyor: '+(e&&e.message?e.message:'bilinmeyen hata');return false}
+}
+function playMp3(payload){
+ try{
+  releaseAudio();
+  const raw=atob(payload.audio);const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  objectUrl=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));audio=new Audio();audio.preload='auto';audio.src=objectUrl;
+  audio.onplay=()=>{notifySpeaking(true);statusEl.textContent=payload.kind==='anthem'?'Ses kaydı çalınıyor':'Zeta konuşuyor'};
+  audio.onended=finish;
+  audio.onerror=()=>{notifySpeaking(false);statusEl.textContent=payload.kind==='anthem'?'MP3 oynatılamadı. Tekrar deneyin.':'ElevenLabs MP3 açılamadı; tarayıcı sesi denenebilir.';action.style.display='';action.textContent=payload.kind==='anthem'?'Tekrar dene':'Tarayıcı sesini kullan';action.onclick=()=>{if(payload.kind==='anthem')startPayload(payload,true);else{releaseAudio();speakBrowser(payload.text)}}};
+  const playResult=audio.play();
+  if(playResult&&typeof playResult.catch==='function')playResult.catch(err=>{
+   notifySpeaking(false);statusEl.textContent=(err&&err.name==='NotAllowedError')?'Tarayıcı otomatik sesi engelledi. Sesi oynat düğmesine basın.':'Ses başlatılamadı. Sesi oynat düğmesine basın.';
+   action.style.display='';action.textContent='Sesi oynat';action.onclick=()=>{if(audio){const p=audio.play();if(p&&p.catch)p.catch(()=>{})}else startPayload(payload,true)};
+  });
+ }catch(e){statusEl.textContent='MP3 hazırlanamadı: '+(e&&e.message?e.message:'bilinmeyen hata');action.style.display='';action.textContent='Tekrar dene';action.onclick=()=>startPayload(payload,true)}
+}
+function startPayload(payload,replay){
+ if(!payload)return;
+ lastPayload=payload;action.style.display='none';
+ if(payload.audio){playMp3(payload);return}
+ if(payload.kind==='anthem'){
+  statusEl.textContent=payload.error||'Ses kaydı bulunamadı.';action.style.display='none';return;
+ }
+ if(payload.error)statusEl.textContent='ElevenLabs kullanılamadı; tarayıcı sesi deneniyor.';
+ if(!speakBrowser(payload.text)){
+  statusEl.textContent=payload.error||'Ses oynatılamadı.';action.style.display='';action.textContent='Tekrar dene';action.onclick=()=>startPayload(payload,true);
+ }
+}
+function render(payload){
+ if(!payload){setHeight(0);return}
+ setHeight(44);
+ if(payload.kind==='stop'){
+  if(payload.id!==currentId){currentId=payload.id;lastPayload=payload;stopAll()}
+  return;
+ }
+ if(payload.id===currentId)return;
+ currentId=payload.id;stopAll();lastPayload=payload;startPayload(payload,false);
+}
+window.addEventListener('message',event=>{
+ const data=event.data;if(!data||data.type!=='streamlit:render')return;
+ const args=data.args||{};render(args.payload||null);
+});
+window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*');
+setHeight(0);
+</script></body></html>
