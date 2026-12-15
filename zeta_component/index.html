@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--silver:#dce1e8;--mid:#929ba7;--dark:#070809}
+*{box-sizing:border-box}
+body{margin:0;background:transparent;color:#e8ebef;font-family:Manrope,Arial,sans-serif;font-weight:300}
+/* ---------- metal çerçeve ---------- */
+.panel{position:relative;min-height:840px;width:100%;overflow:hidden;border-radius:14px;padding:24px 22px 22px;border:2px solid transparent;
+ background:radial-gradient(ellipse at 50% 38%,#3a4048 0%,#1b1f24 26%,#0b0d10 66%,#050607 100%) padding-box,
+ linear-gradient(135deg,#f4f6f9 0%,#8b929c 18%,#dfe3e8 34%,#5d646d 52%,#c9cfd6 68%,#6b727c 84%,#eef1f4 100%) border-box;
+ box-shadow:inset 0 1px 0 #ffffff33,inset 0 -40px 80px #000c,0 24px 70px #000c}
+.panel:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;
+ background:repeating-linear-gradient(112deg,transparent 0 3px,#fff 4px,transparent 5px 8px);mask-image:linear-gradient(120deg,#000,transparent 55%,#000)}
+.panel:after{content:"";position:absolute;top:-30%;bottom:-30%;width:26%;left:-40%;pointer-events:none;transform:skewX(-18deg);
+ background:linear-gradient(90deg,transparent,#ffffff1f,transparent);animation:sheen 9s ease-in-out infinite}
+@keyframes sheen{0%,55%{left:-40%}100%{left:130%}}
+.corner{position:absolute;width:26px;height:26px;border:1px solid #c3cad4aa;z-index:6;pointer-events:none}
+.c1{top:10px;left:10px;border-right:0;border-bottom:0}.c2{top:10px;right:10px;border-left:0;border-bottom:0}
+.c3{bottom:10px;left:10px;border-right:0;border-top:0}.c4{bottom:10px;right:10px;border-left:0;border-top:0}
+.topline{position:relative;z-index:6;display:flex;justify-content:space-between;align-items:center;text-transform:uppercase;letter-spacing:.24em;font-size:10px;color:#b4bbc5}
+.live{display:flex;align-items:center;gap:8px}.dot{width:6px;height:6px;border-radius:50%;background:#aab2bd;box-shadow:0 0 10px #e3e9f2}
+.panel.active .dot{background:#fff;animation:blink 1.4s infinite}@keyframes blink{50%{opacity:.3}}
+/* ---------- sahne ---------- */
+.stage{position:relative;height:540px;display:grid;place-items:center;margin:6px auto 0;max-width:860px}
+.dial,.dial2,.sweep,.halo,.grid{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.dial{width:min(88vw,560px);aspect-ratio:1;animation:spin 90s linear infinite;opacity:.85}
+.dial2{width:min(78vw,500px);aspect-ratio:1;animation:spinr 60s linear infinite;opacity:.7}
+.dial svg,.dial2 svg{width:100%;height:100%;display:block}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes spinr{to{transform:translate(-50%,-50%) rotate(-360deg)}}
+.sweep{width:min(70vw,440px);aspect-ratio:1;background:conic-gradient(from 0deg,transparent 0deg,#e8edf500 250deg,#e8edf530 340deg,#ffffff66 360deg);
+ mask-image:radial-gradient(circle,transparent 30%,#000 32%);-webkit-mask-image:radial-gradient(circle,transparent 30%,#000 32%);animation:spin 5.5s linear infinite;opacity:.55}
+.halo{width:min(76vw,480px);aspect-ratio:1;border:1px solid #c3cad355;box-shadow:0 0 90px #dce3f01c,inset 0 0 70px #dce3f018}
+.grid{width:min(66vw,420px);aspect-ratio:1;opacity:.22;background:
+ repeating-radial-gradient(circle,transparent 0 22px,#cfd6df 22px 23px),
+ linear-gradient(#cfd6df 1px,transparent 1px) center/100% 100% no-repeat,linear-gradient(90deg,#cfd6df 1px,transparent 1px) center/100% 100% no-repeat}
+.logo{position:relative;width:min(58vw,380px);height:min(58vw,380px);object-fit:contain;z-index:2;mix-blend-mode:screen;
+ filter:grayscale(1) saturate(.05) contrast(1.2) brightness(1.15);animation:breath 5s ease-in-out infinite}
+@keyframes breath{0%,100%{filter:grayscale(1) contrast(1.15) brightness(1.02);transform:scale(.985)}50%{filter:grayscale(1) contrast(1.28) brightness(1.3);transform:scale(1.018)}}
+.orbit{position:absolute;left:50%;top:50%;width:min(80vw,590px);height:205px;border:2px solid #e0e5ed9c;border-radius:50%;transform:translate(-50%,-50%) rotate(-24deg);
+ box-shadow:0 0 9px #e8edf866,inset 0 0 10px #dce2eb55;z-index:3;pointer-events:none}
+.orbit:before{content:"";position:absolute;inset:7px 2px;border:1px solid #9da6b4a6;border-radius:50%}
+.orbit:after{content:"";position:absolute;left:50%;top:-6px;width:11px;height:11px;margin-left:-5px;border-radius:50%;
+ background:radial-gradient(circle at 35% 30%,#fff,#aeb7c4 55%,#4d5560);box-shadow:0 0 12px 3px #e8edf8aa}
+.orbit.a{animation:oa 13s linear infinite}.orbit.b{width:min(49vw,350px);height:430px;transform:translate(-50%,-50%) rotate(28deg);border-color:#c4ccd799;animation:ob 17s linear infinite}
+.orbit.c{width:min(67vw,480px);height:270px;transform:translate(-50%,-50%) rotate(68deg);border-style:double;border-color:#eef2f577;animation:oc 21s linear infinite}
+.orbit.d{width:min(60vw,400px);height:120px;transform:translate(-50%,-50%) rotate(-62deg);border-width:1px;border-color:#b9c2cf88;animation:od 11s linear infinite}
+@keyframes oa{to{transform:translate(-50%,-50%) rotate(336deg)}}@keyframes ob{to{transform:translate(-50%,-50%) rotate(388deg)}}
+@keyframes oc{to{transform:translate(-50%,-50%) rotate(-292deg)}}@keyframes od{to{transform:translate(-50%,-50%) rotate(-422deg)}}
+.spark{position:absolute;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 8px 3px #e8edf8,0 0 25px 8px #b9c5d7;z-index:4;animation:tw 2.4s ease-in-out infinite}
+.s1{top:12%;left:48%}.s2{top:48%;right:8%;animation-delay:.7s}.s3{bottom:13%;left:19%;animation-delay:1.2s}.s4{top:27%;right:21%;animation-delay:1.7s}.s5{top:34%;left:14%;animation-delay:.3s}.s6{bottom:22%;right:24%;animation-delay:2s}
+@keyframes tw{0%,100%{opacity:.2;transform:scale(.5)}50%{opacity:1;transform:scale(1.7)}}
+.energy{position:absolute;inset:4%;border-radius:50%;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 43%,#f3f6ff25 57%,transparent 70%);transform:scale(.8)}
+.panel.talking .energy{animation:en .85s ease-out infinite}@keyframes en{0%{opacity:.8;transform:scale(.82)}100%{opacity:0;transform:scale(1.25)}}
+.wave{position:absolute;top:50%;transform:translateY(-50%);width:31%;height:270px;z-index:2;pointer-events:none;opacity:.95}.wl{left:.5%}.wr{right:.5%}
+.hud{position:absolute;top:9%;z-index:5;font-size:9px;letter-spacing:.2em;color:#9aa3af;text-transform:uppercase;line-height:2.1;pointer-events:none}
+.hud b{display:block;color:#e6eaef;font-weight:400;font-size:13px;letter-spacing:.12em}
+.hl{left:2%;text-align:left;border-left:1px solid #8c95a1;padding-left:10px}.hr{right:2%;text-align:right;border-right:1px solid #8c95a1;padding-right:10px}
+.brand{position:relative;z-index:6;text-align:center;margin-top:-6px;font-family:'Cormorant Garamond',Georgia,serif;font-size:47px;font-style:italic;letter-spacing:.24em;
+ background:linear-gradient(180deg,#fff,#aeb6c1 55%,#eef1f5);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 12px #e4e9f055)}
+.subtitle{text-align:center;color:#939ca8;font-size:9px;letter-spacing:.35em;margin-top:2px;position:relative;z-index:6}
+.controls{position:relative;z-index:7;display:flex;align-items:center;justify-content:center;gap:10px;margin:18px auto 8px;flex-wrap:wrap}
+button,select{border:1px solid #c7ced8;background:linear-gradient(145deg,#eef1f4,#a3abb6 45%,#7d8591);color:#080a0c;padding:11px 20px;border-radius:4px;letter-spacing:.1em;text-transform:uppercase;font-size:10px;font-weight:500;cursor:pointer;box-shadow:inset 0 1px 0 #fff9,0 5px 18px #0008}
+button.ghost{background:linear-gradient(145deg,#2a2f35,#14171a);color:#d3d9e0;border-color:#6c7480;box-shadow:0 5px 18px #0008}
+select{text-transform:none;letter-spacing:.04em;padding:10px 10px}
+button:hover{filter:brightness(1.12)}button:disabled{opacity:.5;cursor:default}
+.state{font-size:11px;color:#d0d6de;letter-spacing:.035em;min-width:240px;max-width:520px;text-align:center}
+.scope{position:relative;z-index:6;display:block;width:100%;max-width:640px;height:64px;margin:8px auto 0;border-top:1px solid #ffffff22}
+.meter{position:relative;z-index:6;height:34px;display:flex;align-items:center;justify-content:center;gap:4px;margin:4px auto 0;max-width:590px}
+.meter i{display:block;width:3px;height:5px;border-radius:2px;background:linear-gradient(#fff,#818c9a);opacity:.35;transform:scaleY(.3);transition:transform .045s linear,opacity .045s linear;box-shadow:0 0 7px #dfe6f044}
+.panel.active .meter i{opacity:.95}
+.hint{text-align:center;color:#89919c;font-size:9px;letter-spacing:.13em;margin-top:6px;position:relative;z-index:6}
+/* ---------- kompakt mod (Analiz dışındaki sayfalar) ----------
+   Kompakt görünümde de dalgalar korunur: sahne kutunun tamamına yayılır,
+   halkalar merkezde küçük kalır ve iki dalga kutunun iki ucuna uzanır. */
+body.compact .panel{min-height:250px;padding:10px 16px 12px;display:block}
+body.compact .topline,body.compact .hud,body.compact .subtitle,body.compact .hint,
+body.compact .halo,body.compact .grid,body.compact .spark,body.compact .orbit.c,body.compact .orbit.d{display:none}
+body.compact .stage{height:142px;width:100%;max-width:none;margin:0 auto}
+body.compact .logo{width:92px;height:92px}
+body.compact .dial{width:150px}body.compact .dial2{width:132px}body.compact .sweep{width:122px}
+body.compact .orbit.a{width:174px;height:60px}body.compact .orbit.b{width:94px;height:126px}
+body.compact .wave{display:block;width:39%;height:122px;opacity:.9}
+body.compact .center{margin:0 auto;position:relative;z-index:4;text-align:center}
+body.compact .brand{font-size:25px;margin:0;text-align:center;letter-spacing:.2em}
+body.compact .controls{justify-content:center;margin:4px auto 2px;gap:6px}
+body.compact .controls button,body.compact .controls select{padding:8px 10px;font-size:9px}
+body.compact .state{text-align:center;min-width:100%;max-width:none;font-size:10px}
+body.compact .scope{height:22px;margin:2px auto 0;max-width:420px}
+body.compact .meter{display:none}
+@media(max-width:900px){.wave{width:23%}body.compact .wave{width:39%}}
+@media(max-width:640px){.wave{width:22%;height:100px}.panel{min-height:760px;padding:16px 10px}.stage{height:440px}.logo{width:min(78vw,340px);height:min(78vw,340px)}.brand{font-size:36px}.orbit{height:150px}.orbit.b{height:320px}
+ .hud{display:none}.state{min-width:100%}body.compact .panel{min-height:258px;padding:8px 10px 10px}body.compact .stage{width:100%;height:112px}body.compact .logo{width:76px;height:76px}body.compact .dial{width:122px}body.compact .dial2{width:108px}body.compact .sweep{width:96px}body.compact .orbit.a{width:142px;height:46px}body.compact .orbit.b{width:78px;height:102px}body.compact .wave{width:22%;height:96px}}
+</style></head><body>
+<div class="panel" id="panel">
+ <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
+ <div class="topline"><span>ZETA / NEURAL INTERFACE</span><span class="live"><i class="dot"></i><span id="mode">STANDBY</span></span></div>
+ <div class="stage">
+  <div class="dial" id="dial"></div><div class="dial2" id="dial2"></div><div class="grid"></div><div class="halo"></div><div class="sweep"></div>
+  <div class="orbit a"></div><div class="orbit b"></div><div class="orbit c"></div><div class="orbit d"></div>
+  <span class="spark s1"></span><span class="spark s2"></span><span class="spark s3"></span><span class="spark s4"></span><span class="spark s5"></span><span class="spark s6"></span>
+  <div class="hud hl">MODE<b id="hMode">OFF</b>LEVEL<b id="hLevel">— dB</b></div>
+  <div class="hud hr">LANG<b>TR · tr-TR</b>ENGINE<b id="hEngine">WEB SPEECH</b></div>
+  <canvas class="wave wl" id="wl" width="460" height="300"></canvas><canvas class="wave wr" id="wr" width="460" height="300"></canvas>
+  <div class="energy"></div><img class="logo" src="logo.png" alt="Spektral Nabız logosu">
+ </div>
+ <div class="center">
+  <div class="brand">Zeta</div><div class="subtitle">VOICE · INTELLIGENCE · INTERFACE</div>
+  <div class="controls">
+   <button id="start">Mikrofonu etkinleştir</button>
+   <button id="direct" class="ghost" title="Alkış beklemeden doğrudan dinlemeye başla">Alkışsız başlat</button>
+   <select id="gain" title="Mikrofon hassasiyeti (uzaktan konuşma için yükseltin)">
+    <option value="1.5">Hassasiyet: normal</option><option value="3" selected>Hassasiyet: yüksek</option><option value="5">Hassasiyet: çok yüksek</option>
+   </select>
+   <div class="state" id="status">Mikrofon beklemede</div>
+  </div>
+  <canvas class="scope" id="scope" width="1280" height="128"></canvas>
+  <div class="meter" id="meter" aria-label="Canlı ses seviyesi"></div>
+  <div class="hint" id="hint">İKİ ALKIŞ · SONRA DOĞAL CÜMLELERLE KONUŞ · KAPATANA KADAR DİNLER</div>
+ </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const panel=$('panel'),statusEl=$('status'),modeEl=$('mode'),btn=$('start'),btnDirect=$('direct'),gainSel=$('gain'),meter=$('meter'),scope=$('scope'),sctx=scope.getContext('2d');
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const SS={get(k,d){try{const v=sessionStorage.getItem(k);return v===null?d:v}catch(e){return d}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+/* ---------- görsel: kadran çizgileri ---------- */
+function dialSVG(r,ticks,major,label){let s=`<svg viewBox="-100 -100 200 200"><circle r="${r}" fill="none" stroke="#c9d0da" stroke-opacity=".5" stroke-width=".4"/>`;
+ for(let i=0;i<ticks;i++){const a=i*2*Math.PI/ticks,m=i%major===0,r2=r-(m?5:2.5);s+=`<line x1="${(r*Math.sin(a)).toFixed(2)}" y1="${(-r*Math.cos(a)).toFixed(2)}" x2="${(r2*Math.sin(a)).toFixed(2)}" y2="${(-r2*Math.cos(a)).toFixed(2)}" stroke="#dfe4ec" stroke-opacity="${m?.9:.45}" stroke-width="${m?.7:.35}"/>`}
+ if(label)for(let i=0;i<12;i++){const a=i*Math.PI/6,rr=r-10;s+=`<text x="${(rr*Math.sin(a)).toFixed(1)}" y="${(-rr*Math.cos(a)+1.2).toFixed(1)}" text-anchor="middle" font-size="3.2" fill="#aeb7c3" font-family="Manrope,Arial">${String(i*30).padStart(3,'0')}</text>`}
+ return s+'</svg>'}
+$('dial').innerHTML=dialSVG(96,120,5,true);$('dial2').innerHTML=dialSVG(88,72,6,false).replace('</svg>','<circle r="80" fill="none" stroke="#9da6b4" stroke-opacity=".5" stroke-width=".4" stroke-dasharray="2 3"/></svg>');
+for(let i=0;i<72;i++){meter.appendChild(document.createElement('i'))}
+const bars=[...meter.children];
+/* ---------- Streamlit protokolü ---------- */
+function send(data){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',dataType:'json',value:data},'*')}
+function setHeight(h){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:h},'*')}
+let compact=false;
+window.addEventListener('message',e=>{if(e.data&&e.data.type==='streamlit:render'){const c=!!(e.data.args&&e.data.args.compact);compact=c;document.body.classList.toggle('compact',c);setHeight(c?(window.innerWidth<640?268:270):(window.innerWidth<640?800:880))}});
+window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*');
+/* ---------- durum ---------- */
+let state='off';          // off | clap | awake
+let ctx=null,analyser=null,stream=null,srcNode=null,gainNode=null,comp=null,dest=null,boostTrack=null,raf=0;
+let noiseFloor=.0025,lastImpulse=0,firstClap=0,clapCount=0,level=0;
+const timeData=new Uint8Array(2048),freqData=new Uint8Array(1024);
+function setStatus(s,m){statusEl.textContent=s;if(m)modeEl.textContent=m}
+function setState(s){state=s;SS.set('zeta_state',s);$('hMode').textContent=s==='off'?'OFF':s==='clap'?'CLAP':'LISTENING';
+ btn.textContent=s==='off'?'Mikrofonu etkinleştir':'Mikrofonu kapat';btnDirect.style.display=s==='awake'?'none':'';
+ panel.classList.toggle('active',s!=='off');$('hint').textContent=s==='awake'?'DİNLİYORUM · KOMUTUNU SÖYLE · “MİKROFONU KAPAT” DE VEYA DÜĞMEYE BAS':'İKİ ALKIŞ · SONRA DOĞAL CÜMLELERLE KONUŞ · KAPATANA KADAR DİNLER'}
+/* ---------- ses seviyesi göstergeleri ---------- */
+function renderMeter(lv){const sc=Math.min(1,lv*13);bars.forEach((b,i)=>{const w=.18+.82*Math.abs(Math.sin(i*.36+performance.now()*.004));b.style.transform=`scaleY(${(2+sc*38*w)/20})`;b.style.opacity=String(.22+sc*.78)});
+ panel.classList.toggle('talking',lv>.014||speaking)}
+function drawScope(){const w=scope.width,h=scope.height;sctx.clearRect(0,0,w,h);const g=sctx.createLinearGradient(0,0,w,0);g.addColorStop(0,'#59606a00');g.addColorStop(.2,'#cfd5dd');g.addColorStop(.5,'#fff');g.addColorStop(.8,'#cfd5dd');g.addColorStop(1,'#59606a00');
+ sctx.strokeStyle=g;sctx.lineWidth=2;sctx.shadowColor='#e8edf8';sctx.shadowBlur=8;sctx.beginPath();const t=performance.now()/1000;
+ for(let x=0;x<w;x+=4){let y;if(analyser&&state!=='off'){const v=(timeData[Math.floor(x/w*timeData.length)]-128)/128;y=h/2+v*h*.9*Math.min(3,1+level*30)}
+  else{const p=((x/w*3+t*.4)%1);y=h/2-(Math.exp(-Math.pow((p-.3)/.012,2))*h*.38-Math.exp(-Math.pow((p-.28)/.01,2))*h*.1+Math.exp(-Math.pow((p-.52)/.05,2))*h*.1)}
+  x?sctx.lineTo(x,y):sctx.moveTo(x,y)}sctx.stroke();sctx.shadowBlur=0}
+/* ---------- yan dalgalar: gümüş, gidip gelen ---------- */
+const waveCv=[$('wl'),$('wr')].map(c=>({c,x:c.getContext('2d')}));
+function drawWaves(t){
+ const boost=1+Math.min(3,level*38)+(speaking?1.1:0);
+ waveCv.forEach(({c,x:g},idx)=>{
+  const w=c.width,h=c.height;g.clearRect(0,0,w,h);const dir=idx?-1:1;
+  for(let i=0;i<7;i++){
+   const k=.012+i*.0034,A=(24+i*14)*boost,spd=1.1+i*.23,sway=Math.cos(t*(.55+i*.09)+i*1.3);
+   const grad=g.createLinearGradient(0,0,w,0);const a=.14+.1*(6-i)/6;
+   if(idx){grad.addColorStop(0,'rgba(235,240,247,'+(a+.3)+')');grad.addColorStop(1,'rgba(150,160,175,0)')}
+   else{grad.addColorStop(0,'rgba(150,160,175,0)');grad.addColorStop(1,'rgba(235,240,247,'+(a+.3)+')')}
+   g.strokeStyle=grad;g.lineWidth=i===3?2.2:1.2;g.shadowColor='rgba(225,232,243,.7)';g.shadowBlur=i===3?10:4;g.beginPath();
+   for(let px=0;px<=w;px+=4){
+    const u=idx?1-px/w:px/w;                       // 0 = dış kenar, 1 = logoya yakın uç
+    const env=Math.pow(Math.sin(Math.PI*Math.min(1,u*1.05)),1.1)*(.25+.75*u);
+    const y=h/2+A*env*Math.sin(px*k*dir-t*spd*dir)*sway;
+    px?g.lineTo(px,y):g.moveTo(px,y)}
+   g.stroke()}
+  g.shadowBlur=0});
+}
+/* ---------- alkış algılama + görsel döngü ---------- */
+function loop(){
+ raf=requestAnimationFrame(loop);
+ if(analyser&&state!=='off'){
+  analyser.getByteTimeDomainData(timeData);analyser.getByteFrequencyData(freqData);
+  let sum=0,peak=0;for(let i=0;i<timeData.length;i++){const x=(timeData[i]-128)/128;sum+=x*x;peak=Math.max(peak,Math.abs(x))}
+  const rms=Math.sqrt(sum/timeData.length);level=rms;let high=0,total=0;const ny=ctx.sampleRate/2,hs=Math.floor(freqData.length*1400/ny);
+  for(let i=1;i<freqData.length;i++){total+=freqData[i];if(i>hs)high+=freqData[i]}
+  const hr=total?high/total:0;renderMeter(rms);$('hLevel').textContent=(rms>1e-5?(20*Math.log10(rms)).toFixed(0):'−∞')+' dB';
+  if(state==='clap'){
+   const now=performance.now(),th=Math.max(.0055,noiseFloor*2.1);
+   const transient=peak>Math.max(.03,th*2.4)&&rms>th*.33&&hr>.11;
+   if(rms<th*2.2)noiseFloor=noiseFloor*.992+rms*.008;
+   if(transient&&now-lastImpulse>200){lastImpulse=now;
+    if(now-firstClap<1700){clapCount++}else{clapCount=1;firstClap=now}
+    setStatus(clapCount===1?'İlk alkış algılandı — ikinciyi bekliyorum':'İki alkış algılandı — seni dinliyorum','CLAP');
+    if(clapCount>=2){clapCount=0;firstClap=0;enterAwake('clap')}}
+   if(clapCount&&now-firstClap>1800){clapCount=0;setStatus('İki alkış bekleniyor','LISTENING')}
+  }
+ }else{renderMeter(0)}
+ drawScope();drawWaves(performance.now()/1000);
+}
+/* ---------- mikrofon ---------- */
+async function openMic(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Mikrofon için HTTPS ve güncel tarayıcı gerekir.');
+ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:true,channelCount:1}});
+ ctx=new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended'){try{await ctx.resume()}catch(e){}}
+ analyser=ctx.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.08;
+ srcNode=ctx.createMediaStreamSource(stream);srcNode.connect(analyser);
+ // Konuşma tanıma için güçlendirilmiş + sıkıştırılmış kol: uzaktan/kısık konuşmayı yükseltir (Chrome'un start(track) desteği varsa kullanılır)
+ gainNode=ctx.createGain();gainNode.gain.value=parseFloat(gainSel.value);
+ comp=ctx.createDynamicsCompressor();comp.threshold.value=-34;comp.knee.value=24;comp.ratio.value=6;comp.attack.value=.003;comp.release.value=.25;
+ dest=ctx.createMediaStreamDestination();srcNode.connect(gainNode);gainNode.connect(comp);comp.connect(dest);boostTrack=dest.stream.getAudioTracks()[0]||null;
+ if(ctx.state==='suspended'){setStatus('Devam etmek için panele bir kez dokunun','TAP');const r=()=>{ctx.resume();document.removeEventListener('pointerdown',r)};document.addEventListener('pointerdown',r)}
+}
+function closeMic(){
+ stopRecognition();
+ try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}try{ctx&&ctx.close()}catch(e){}
+ stream=ctx=analyser=srcNode=gainNode=comp=dest=boostTrack=null;clapCount=0;firstClap=0;level=0;
+ setState('off');panel.classList.remove('talking');setStatus('Mikrofon kapatıldı. Yeniden açtığında iki alkış beklenir.','STANDBY');$('hLevel').textContent='— dB'}
+gainSel.value=LS.get('zeta_gain','3');
+gainSel.onchange=()=>{LS.set('zeta_gain',gainSel.value);if(gainNode)gainNode.gain.value=parseFloat(gainSel.value);if(state==='awake'){useBoost=true;restartRecognition()}};
+async function startMic(direct){
+ try{
+  if(state==='off'){await openMic()}
+  if(direct){enterAwake('direct')}else{setState('clap');setStatus('Mikrofon açık — iki alkış bekleniyor','MIC ON')}
+ }catch(e){closeMic();setStatus('Mikrofon açılamadı: '+(e&&e.message?e.message:e),'MIC ERROR')}
+}
+btn.onclick=()=>{state==='off'?startMic(false):closeMic()};
+btnDirect.onclick=()=>{state==='off'?startMic(true):enterAwake('direct')};
+/* ---------- konuşma tanıma (alkıştan sonra kapanana kadar sürekli) ---------- */
+let rec=null,recRunning=false,fatal=false,useBoost=true,speaking=false,ignoreUntil=0,pendTimer=0,pendText='',pendAlts=[],lastSent={n:'',at:0},evCount=0,restartTimer=0;
+const fold=s=>s.toLocaleLowerCase('tr-TR').replace(/ı/g,'i').replace(/ş/g,'s').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ö/g,'o').replace(/ç/g,'c').replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
+const ECHO=/(komut algilandi|algilayamadim|lutfen tekrar soyleyin|yapiyorum|baslatiyorum|durduruyorum|aciyorum|kapatiyorum|zeta ses sistemim|dinliyorum\b.*komut)/;
+function enterAwake(how){
+ setState('awake');fatal=false;setStatus(how==='clap'?'İki alkış algılandı — artık seni sürekli dinliyorum':'Seni dinliyorum — komutunu söyle','LISTENING');startRecognition()}
+function clearPending(){clearTimeout(pendTimer);pendText='';pendAlts=[]}
+function stopRecognition(){clearTimeout(restartTimer);clearPending();const r=rec;rec=null;recRunning=false;if(r){r.onend=null;r.onerror=null;r.onresult=null;try{r.abort()}catch(e){}}}
+function restartRecognition(){const r=rec;if(r){try{r.abort()}catch(e){}}else{startRecognition()}}
+function startRecognition(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){setStatus('Konuşma tanıma desteklenmiyor. Güncel Chrome/Edge kullan veya yazıyla komut ver.','UNSUPPORTED');return}
+ if(rec||state!=='awake'||fatal)return;
+ const r=new SR();rec=r;r.lang='tr-TR';r.continuous=true;r.interimResults=true;r.maxAlternatives=5;
+ r.onstart=()=>{recRunning=true};
+ r.onresult=handleResult;
+ r.onerror=e=>{
+  if(e.error==='no-speech'||e.error==='aborted')return;
+  if(e.error==='audio-capture'&&useBoost){useBoost=false;setStatus('Güçlendirilmiş giriş desteklenmiyor — standart mikrofon kullanılıyor','LISTENING');return}
+  if(e.error==='not-allowed'||e.error==='service-not-allowed'){fatal=true;setStatus('Mikrofon/konuşma tanıma izni verilmedi. Tarayıcı site ayarlarından izin ver.','VOICE ERROR');return}
+  setStatus('Konuşma tanıma: '+e.error+' — yeniden deneniyor','VOICE ERROR')};
+ r.onend=()=>{if(rec===r){rec=null;recRunning=false}clearPending();if(state==='awake'&&!fatal){clearTimeout(restartTimer);restartTimer=setTimeout(startRecognition,e_delay())}};
+ try{if(useBoost&&boostTrack){r.start(boostTrack)}else{r.start()}}catch(e){try{r.start()}catch(e2){rec=null;setStatus('Ses tanıma başlatılamadı: '+e2.message,'ERROR');restartTimer=setTimeout(startRecognition,1500)}}
+}
+function e_delay(){return 250}
+function handleResult(e){
+ if(speaking||Date.now()<ignoreUntil){clearPending();return}
+ const res=e.results[e.results.length-1];if(!res)return;
+ const alts=[];for(let k=0;k<res.length;k++){const tx=(res[k].transcript||'').trim();if(tx)alts.push(tx)}
+ if(!alts.length)return;
+ if(ECHO.test(fold(alts[0])))return;                     // Zeta'nın kendi sesini komut sanma
+ setStatus('Duyulan: '+alts[0],'HEARING');
+ if(res.isFinal){clearTimeout(pendTimer);pendText='';submit(alts)}
+ else{pendText=alts[0];pendAlts=alts;clearTimeout(pendTimer);
+  pendTimer=setTimeout(()=>{if(pendText){const a=pendAlts;clearPending();submit(a);restartRecognition()}},1300)}   // sonuç "final" olmazsa sessizlikte gönder
+}
+function submit(alts){
+ const f=fold(alts[0]);if(f.length<2)return;
+ if(/mikrofon/.test(f)&&/(kapat|durdur|sustur|birak)/.test(f)||/dinlemeyi (birak|kes|durdur)/.test(f)){closeMic();return}
+ const now=Date.now();if(f===lastSent.n&&now-lastSent.at<2500)return;lastSent={n:f,at:now};
+ send({type:'command',command:alts[0],alternatives:alts,heard:alts[0],event_id:now+'-'+(++evCount)});
+ setStatus('Komut gönderildi: '+alts[0],'PROCESSING');
+}
+/* Zeta konuşurken kendi sesini dinlememek için oynatıcı iframe ile haberleşme */
+try{const ch=new BroadcastChannel('spektral-zeta');ch.onmessage=m=>{const d=m.data||{};
+ if(d.type==='speaking'){speaking=!!d.on;if(d.on){clearPending();if(rec){try{rec.abort()}catch(e){}}}else{ignoreUntil=Date.now()+900}}}}catch(e){}
+window.__zeta={enterAwake,closeMic,get state(){return state},handleResult,submit};
+loop();
+/* ---------- aynı oturumda sayfa değişince mikrofonu otomatik sürdür ---------- */
+(async()=>{const saved=SS.get('zeta_state','off');if(saved==='awake'||saved==='clap'){try{await startMic(saved==='awake')}catch(e){}}})();
+</script></body></html>
