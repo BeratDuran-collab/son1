@@ -1,0 +1,33 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "project_members": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "device_accounts": {
+      "$group": {
+        ".read": false,
+        ".write": false
+      }
+    },
+    "device_streams": {
+      "$group": {
+        ".read": "auth != null && root.child('project_members').child(auth.uid).child($group).val() === true",
+        ".write": "auth != null && auth.uid === root.child('device_accounts').child($group).val()",
+        "packets": {
+          ".indexOn": ["seq"]
+        }
+      }
+    }
+  }
+}

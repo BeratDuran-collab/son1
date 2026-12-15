@@ -1,0 +1,21 @@
+# Secrets / credentials
+.streamlit/secrets.toml
+secrets.toml
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*service-account*.json
+credentials*.json
+
+# Python / local artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+*.log
+
+# ESP32 device credentials
+firmware/secrets.h
