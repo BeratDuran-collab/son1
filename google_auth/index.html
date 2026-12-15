@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;padding:0;background:transparent;font-family:Arial,sans-serif;color:#d8dee7}
+.wrap{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px}
+#googleBtn{min-height:42px;display:flex;justify-content:center;align-items:center;width:100%;max-width:360px}
+.note{font-size:11px;color:#929ba7;text-align:center;min-height:14px}
+</style></head><body><div class="wrap"><div id="googleBtn"></div><div class="note" id="note">Google hesabınızla güvenli giriş</div></div>
+<script>
+'use strict';
+function send(value){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',dataType:'json',value},'*')}
+function resize(){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:72},'*')}
+let clientId='',lastCredential='',rendered=false,retryCount=0;
+function onCredential(response){
+ const credential=String(response&&response.credential||'');
+ if(!credential||credential===lastCredential)return;
+ lastCredential=credential;
+ send({credential,event_id:Date.now()+'-'+Math.random().toString(36).slice(2,9)});
+ document.getElementById('note').textContent='Google oturumu Firebase ile doğrulanıyor…';
+}
+function init(id){
+ if(!id){document.getElementById('note').textContent='Google girişi yapılandırılmamış.';return}
+ if(!window.google||!google.accounts||!google.accounts.id){
+  if(retryCount<24){retryCount++;setTimeout(()=>init(id),250)}
+  else document.getElementById('note').textContent='Google giriş servisine ulaşılamadı; e-posta ile giriş yapabilirsiniz.';
+  return;
+ }
+ retryCount=0;
+ if(rendered&&clientId===id)return;
+ clientId=id;rendered=true;
+ google.accounts.id.initialize({client_id:id,callback:onCredential,auto_select:false,cancel_on_tap_outside:true});
+ google.accounts.id.renderButton(document.getElementById('googleBtn'),{theme:'filled_black',size:'large',shape:'rectangular',text:'continue_with',width:320,logo_alignment:'left'});
+ document.getElementById('note').textContent='';resize();
+}
+window.addEventListener('message',event=>{
+ const data=event.data||{};
+ if(data.type==='streamlit:render'){
+  const args=data.args||{};const id=String(args.client_id||'');
+  if(id!==clientId)init(id);
+  resize();
+ }
+});
+const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.defer=true;
+script.onerror=()=>{document.getElementById('note').textContent='Google giriş servisi yüklenemedi; e-posta ile giriş yapabilirsiniz.'};
+document.head.appendChild(script);
+window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*');
+</script></body></html>
