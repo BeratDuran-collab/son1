@@ -6,354 +6,553 @@
  * packets are dropped only if that queue fills. This is an educational prototype,
  * not a medical device.
  */
+
 #include <WiFi.h>
-#include <WiFiClientSecure.h>
-#include <HTTPClient.h>
-#include <ArduinoJson.h>
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
-#include <time.h>
+#include <Firebase_ESP_Client.h>
+#include <addons/TokenHelper.h>
 
-#if __has_include("secrets.h")
-#include "secrets.h"
-#else
-#error "firmware/secrets.h.example dosyasini secrets.h olarak kopyalayip cihaz bilgilerini doldurun."
-#endif
+// ==========================================
+// 1. BAGLANTI BILGILERI
+// ==========================================
 
-static const char *WIFI_SSID = SN_WIFI_SSID;
-static const char *WIFI_PASSWORD = SN_WIFI_PASSWORD;
-static const char *FIREBASE_API_KEY = SN_FIREBASE_API_KEY;
-static const char *FIREBASE_DB_URL = SN_FIREBASE_DB_URL;
-static const char *DEVICE_EMAIL = SN_DEVICE_EMAIL;
-static const char *DEVICE_PASSWORD = SN_DEVICE_PASSWORD;
-static const char *GROUP_ID = SN_GROUP_ID;
+// Kendi Wi-Fi bilgilerini gir
+#define WIFI_SSID "WIFI_ADINI_YAZ"
+#define WIFI_PASSWORD "WIFI_SIFRENI_YAZ"
 
-constexpr int ECG_PIN = 34;                 // ADC1: usable while Wi-Fi is active
-constexpr int LO_PLUS_PIN = 26;
-constexpr int LO_MINUS_PIN = 27;
-constexpr bool USE_LEAD_OFF_PINS = false;   // set true only after wiring LO+ / LO-
-constexpr int OLED_SDA = 21;
-constexpr int OLED_SCL = 22;
-constexpr uint8_t OLED_ADDRESS = 0x3C;
-constexpr uint16_t SAMPLE_RATE_HZ = 250;
-constexpr size_t PACKET_SAMPLES = 250;       // one second of ECG per packet
-constexpr uint32_t SAMPLE_PERIOD_MS = 1000UL / SAMPLE_RATE_HZ;
-constexpr UBaseType_t PACKET_QUEUE_LENGTH = 10;
-constexpr uint32_t HISTORY_PACKETS = 180;
+// Firebase proje bilgileri
+#define API_KEY "FIREBASE_API_KEYINI_YAZ"
 
-struct ECGPacket {
-  uint16_t samples[PACKET_SAMPLES];
-  bool leadOff;
+#define DATABASE_URL "https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app"
+
+// Firebase Authentication kullanicisi
+#define USER_EMAIL "FIREBASE_KULLANICI_EMAILINI_YAZ"
+#define USER_PASSWORD "YENI_FIREBASE_SIFRENI_YAZ"
+
+// ==========================================
+// 2. EKG PINLERI
+// ==========================================
+
+const int ECG_PIN = 34;
+const int LO_PLUS = 33;
+const int LO_MINUS = 32;
+
+const int SAMPLE_RATE = 100;
+const int PACKET_SIZE = 50;
+
+// ==========================================
+// 3. OLED
+// ==========================================
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET -1
+
+Adafruit_SSD1306 display(
+  SCREEN_WIDTH,
+  SCREEN_HEIGHT,
+  &Wire,
+  OLED_RESET
+);
+
+bool oledReady = false;
+
+int xPos = 0;
+int lastY = 32;
+
+volatile int latestRaw = 0;
+volatile bool latestLeadOff = true;
+
+// ==========================================
+// 4. FIREBASE
+// ==========================================
+
+FirebaseData fbdo;
+FirebaseAuth auth;
+FirebaseConfig config;
+
+const char* FIREBASE_PATH =
+  "/devices/ESP32_01/live";
+
+// ==========================================
+// 5. EKG VERI PAKETI
+// ==========================================
+
+struct EcgPacket {
+
+  uint32_t sequence;
+
+  uint16_t samples[PACKET_SIZE];
+
+  uint8_t leadOff[PACKET_SIZE];
+
 };
 
-Adafruit_SSD1306 display(128, 64, &Wire, -1);
-QueueHandle_t packetQueue = nullptr;
-NetworkClientSecure secureClient;
-String idToken;
-String refreshToken;
-uint32_t tokenRefreshAt = 0;
-uint32_t lastAuthAttemptMs = 0;
-uint32_t sequenceNumber = 0;
-uint32_t lastDisplayMs = 0;
-uint32_t droppedPacketCount = 0;
-uint16_t waveform[128] = {0};
-size_t waveformIndex = 0;
-String deviceStatus = "BOOT";
-bool oledReady = false;
-ECGPacket pendingPacket;
-bool hasPendingPacket = false;
+QueueHandle_t ecgQueue = NULL;
 
-String trimSlashes(String value) {
-  while (value.endsWith("/")) value.remove(value.length() - 1);
-  return value;
-}
+uint32_t packetSequence = 0;
 
-bool validGroupId() {
-  const String group = GROUP_ID;
-  if (group.isEmpty() || group.length() > 48) return false;
-  for (size_t i = 0; i < group.length(); i++) {
-    const char c = group[i];
-    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-          (c >= '0' && c <= '9') || c == '_' || c == '-')) return false;
-  }
-  return true;
-}
+// ==========================================
+// 6. EKG OKUMA GOREVI
+// ==========================================
 
-void drawStatus() {
-  if (!oledReady) return;
-  const uint32_t now = millis();
-  if (now - lastDisplayMs < 150) return;
-  lastDisplayMs = now;
-  display.clearDisplay();
-  display.setTextColor(SSD1306_WHITE);
-  display.setTextSize(1);
-  display.setCursor(0, 0);
-  display.print("SPEKTRAL NABIZ | ZETA");
-  display.setCursor(0, 12);
-  display.print("STATUS: "); display.print(deviceStatus);
-  display.setCursor(0, 23);
-  display.print("WIFI: "); display.print(WiFi.status() == WL_CONNECTED ? "CONNECTED" : "OFFLINE");
-  display.setCursor(0, 34);
-  display.print("PKT: "); display.print(sequenceNumber);
-  display.setCursor(0, 45);
-  display.print("ADC: "); display.print(analogRead(ECG_PIN));
-  display.setCursor(75, 45);
-  display.print("DROP:"); display.print(droppedPacketCount);
-  for (size_t i = 1; i < 128; i++) {
-    const int y1 = 61 - map(waveform[(waveformIndex + i - 1) % 128], 0, 4095, 0, 12);
-    const int y2 = 61 - map(waveform[(waveformIndex + i) % 128], 0, 4095, 0, 12);
-    display.drawLine(i - 1, y1, i, y2, SSD1306_WHITE);
-  }
-  display.display();
-}
+void samplingTask(void* parameter) {
 
-// Highest-priority sensor task. It never performs network operations or OLED I/O.
-void sampleTask(void *parameter) {
-  (void)parameter;
-  ECGPacket current{};
-  size_t index = 0;
+  EcgPacket packet;
+
+  int sampleIndex = 0;
+
   TickType_t lastWake = xTaskGetTickCount();
-  TickType_t interval = pdMS_TO_TICKS(SAMPLE_PERIOD_MS);
-  if (interval < 1) interval = 1;
 
   for (;;) {
-    vTaskDelayUntil(&lastWake, interval);
-    current.samples[index++] = (uint16_t)analogRead(ECG_PIN);
-    if (USE_LEAD_OFF_PINS) {
-      current.leadOff = digitalRead(LO_PLUS_PIN) || digitalRead(LO_MINUS_PIN);
+
+    vTaskDelayUntil(
+      &lastWake,
+      pdMS_TO_TICKS(10)
+    );
+
+    int rawValue = analogRead(ECG_PIN);
+
+    bool leadOff =
+      digitalRead(LO_PLUS) == HIGH ||
+      digitalRead(LO_MINUS) == HIGH;
+
+    latestRaw = rawValue;
+    latestLeadOff = leadOff;
+
+    // Seri monitore veri
+    if (leadOff) {
+      Serial.println("LEAD_OFF");
+    } else {
+      Serial.println(rawValue);
     }
-    if (index >= PACKET_SAMPLES) {
-      if (xQueueSend(packetQueue, &current, 0) != pdPASS) {
-        ECGPacket discarded;
-        xQueueReceive(packetQueue, &discarded, 0);  // keep the newest data during a long outage
-        if (xQueueSend(packetQueue, &current, 0) != pdPASS) {
-          ++droppedPacketCount;
-        } else {
-          ++droppedPacketCount;
-        }
+
+    // Pakete ekle
+    packet.samples[sampleIndex] = rawValue;
+
+    packet.leadOff[sampleIndex] =
+      leadOff ? 1 : 0;
+
+    sampleIndex++;
+
+    // 50 ornek tamamlandi
+    if (sampleIndex >= PACKET_SIZE) {
+
+      packet.sequence = ++packetSequence;
+
+      // Kuyruga ekle
+      if (xQueueSend(
+            ecgQueue,
+            &packet,
+            0
+          ) != pdPASS) {
+
+        Serial.println("UYARI: Paket kuyrugu dolu!");
+
       }
-      index = 0;
-      current.leadOff = false;
+
+      sampleIndex = 0;
     }
   }
 }
 
-bool waitForClock(uint32_t timeoutMs = 15000) {
-  configTime(0, 0, "pool.ntp.org", "time.google.com");
-  const uint32_t started = millis();
-  time_t now = time(nullptr);
-  while (now < 1700000000 && millis() - started < timeoutMs) {
-    drawStatus();
-    delay(250);
-    now = time(nullptr);
-  }
-  if (now >= 1700000000 && sequenceNumber == 0) sequenceNumber = (uint32_t)now;
-  return now >= 1700000000;
-}
+// ==========================================
+// 7. OLED GOREVI
+// ==========================================
 
-bool firebaseSignIn() {
-  if (WiFi.status() != WL_CONNECTED) return false;
-  lastAuthAttemptMs = millis();
-  HTTPClient http;
-  const String url = String("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=") + FIREBASE_API_KEY;
-  JsonDocument request;
-  request["email"] = DEVICE_EMAIL;
-  request["password"] = DEVICE_PASSWORD;
-  request["returnSecureToken"] = true;
-  String body;
-  serializeJson(request, body);
-  http.setTimeout(12000);
-  if (!http.begin(secureClient, url)) return false;
-  http.addHeader("Content-Type", "application/json");
-  const int status = http.POST(body);
-  const String responseBody = http.getString();
-  http.end();
-  if (status < 200 || status >= 300) {
-    Serial.printf("Firebase sign-in failed: HTTP %d\n", status);
-    deviceStatus = "AUTH ERROR";
-    return false;
-  }
-  JsonDocument response;
-  if (deserializeJson(response, responseBody)) return false;
-  idToken = response["idToken"].as<String>();
-  refreshToken = response["refreshToken"].as<String>();
-  if (idToken.isEmpty() || refreshToken.isEmpty()) return false;
-  tokenRefreshAt = millis() + 3000000UL;
-  deviceStatus = "AUTH OK";
-  return true;
-}
+void oledTask(void* parameter) {
 
-bool refreshFirebaseToken() {
-  if (refreshToken.isEmpty() || WiFi.status() != WL_CONNECTED) return firebaseSignIn();
-  HTTPClient http;
-  const String url = String("https://securetoken.googleapis.com/v1/token?key=") + FIREBASE_API_KEY;
-  String body = "grant_type=refresh_token&refresh_token=" + refreshToken;
-  http.setTimeout(12000);
-  if (!http.begin(secureClient, url)) return false;
-  http.addHeader("Content-Type", "application/x-www-form-urlencoded");
-  const int status = http.POST(body);
-  const String responseBody = http.getString();
-  http.end();
-  if (status < 200 || status >= 300) {
-    idToken = "";
-    deviceStatus = "TOKEN ERROR";
-    return firebaseSignIn();
-  }
-  JsonDocument response;
-  if (deserializeJson(response, responseBody)) return false;
-  idToken = response["id_token"].as<String>();
-  refreshToken = response["refresh_token"].as<String>();
-  tokenRefreshAt = millis() + 3000000UL;
-  deviceStatus = "AUTH OK";
-  return !idToken.isEmpty();
-}
+  for (;;) {
 
-bool firebasePatchJson(const String &path, const String &json) {
-  NetworkClientSecure requestClient;
-  requestClient.useBuiltinCACertBundle();
-  HTTPClient http;
-  const String url = trimSlashes(String(FIREBASE_DB_URL)) + path + "?auth=" + idToken;
-  http.setTimeout(12000);
-  if (!http.begin(requestClient, url)) return false;
-  http.addHeader("Content-Type", "application/json");
-  const int status = http.sendRequest("PATCH", (uint8_t *)json.c_str(), json.length());
-  const String responseBody = http.getString();
-  http.end();
-  if (status < 200 || status >= 300) {
-    Serial.printf("RTDB PATCH failed: HTTP %d %s\n", status, responseBody.c_str());
-    if (status == 401 || status == 403) { idToken = ""; lastAuthAttemptMs = 0; }
-    return false;
-  }
-  return true;
-}
+    vTaskDelay(pdMS_TO_TICKS(20));
 
-bool firebaseDelete(const String &path) {
-  NetworkClientSecure requestClient;
-  requestClient.useBuiltinCACertBundle();
-  HTTPClient http;
-  const String url = trimSlashes(String(FIREBASE_DB_URL)) + path + "?auth=" + idToken;
-  http.setTimeout(8000);
-  if (!http.begin(requestClient, url)) return false;
-  const int status = http.sendRequest("DELETE");
-  http.end();
-  if (status == 401 || status == 403) { idToken = ""; lastAuthAttemptMs = 0; }
-  return status >= 200 && status < 300;
-}
+    if (!oledReady) {
+      continue;
+    }
 
-bool uploadPacket(const ECGPacket &captured) {
-  if (WiFi.status() != WL_CONNECTED || idToken.isEmpty()) return false;
-  if ((int32_t)(millis() - tokenRefreshAt) >= 0 && !refreshFirebaseToken()) return false;
-  if (time(nullptr) < 1700000000) {
-    deviceStatus = "WAIT CLOCK";
-    return false;
-  }
+    int rawValue = latestRaw;
 
-  JsonDocument packetJson;
-  const uint32_t seq = ++sequenceNumber;
-  packetJson["fs"] = SAMPLE_RATE_HZ;
-  packetJson["seq"] = seq;
-  packetJson["timestamp"] = (uint32_t)time(nullptr);
-  packetJson["device"] = "esp32-ad8232";
-  packetJson["lead_off"] = captured.leadOff;
-  JsonArray samples = packetJson["samples"].to<JsonArray>();
-  for (size_t i = 0; i < PACKET_SAMPLES; i++) samples.add(captured.samples[i]);
+    bool leadOff = latestLeadOff;
 
-  // One atomic PATCH writes both the latest pointer and an immutable sequence packet.
-  JsonDocument update;
-  update["son_veri"].set(packetJson);
-  update["packets"][String(seq)].set(packetJson);
-  String json;
-  serializeJson(update, json);
-  const String basePath = String("/device_streams/") + GROUP_ID;
-  if (!firebasePatchJson(basePath + ".json", json)) {
-    deviceStatus = "UPLOAD ERROR";
-    return false;
-  }
+    if (leadOff) {
 
-  // Remove one old packet every 30 uploads; this bounds the database history.
-  if (seq > HISTORY_PACKETS && (seq % 30UL) == 0) {
-    firebaseDelete(basePath + "/packets/" + String(seq - HISTORY_PACKETS) + ".json");
-  }
-  deviceStatus = "STREAM LIVE";
-  Serial.printf("Packet %lu uploaded (%u samples)\n", (unsigned long)seq, (unsigned)PACKET_SAMPLES);
-  return true;
-}
+      display.clearDisplay();
 
-void connectWiFi() {
-  if (WiFi.status() == WL_CONNECTED) return;
-  deviceStatus = "WIFI CONNECT";
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  const uint32_t started = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - started < 20000) {
-    drawStatus();
-    delay(250);
-  }
-  if (WiFi.status() == WL_CONNECTED) {
-    deviceStatus = "WIFI OK";
-    Serial.print("WiFi IP: "); Serial.println(WiFi.localIP());
-    waitForClock();
-    if (idToken.isEmpty()) firebaseSignIn();
-  } else {
-    deviceStatus = "WIFI OFFLINE";
+      display.setCursor(0, 20);
+
+      display.println("Elektrotlari");
+
+      display.println("kontrol et!");
+
+      display.display();
+
+      xPos = 0;
+    }
+
+    else {
+
+      int yPos = map(
+        rawValue,
+        0,
+        4095,
+        63,
+        12
+      );
+
+      yPos = constrain(yPos, 12, 63);
+
+      if (xPos == 0) {
+
+        display.fillRect(
+          0,
+          12,
+          128,
+          52,
+          SSD1306_BLACK
+        );
+
+        lastY = yPos;
+      }
+
+      display.drawLine(
+        xPos - 1,
+        lastY,
+        xPos,
+        yPos,
+        SSD1306_WHITE
+      );
+
+      display.display();
+
+      lastY = yPos;
+
+      xPos++;
+
+      if (xPos >= SCREEN_WIDTH) {
+        xPos = 0;
+      }
+    }
   }
 }
+
+// ==========================================
+// 8. FIREBASE GONDERIM GOREVI
+// ==========================================
+
+void firebaseTask(void* parameter) {
+
+  EcgPacket receivedPacket;
+
+  for (;;) {
+
+    // Wi-Fi kontrolu
+    if (WiFi.status() != WL_CONNECTED) {
+
+      vTaskDelay(pdMS_TO_TICKS(500));
+
+      continue;
+    }
+
+    // Firebase token kontrolu
+    if (!Firebase.ready()) {
+
+      vTaskDelay(pdMS_TO_TICKS(500));
+
+      continue;
+    }
+
+    // Yeni paket bekle
+    if (xQueueReceive(
+          ecgQueue,
+          &receivedPacket,
+          pdMS_TO_TICKS(1000)
+        ) != pdPASS) {
+
+      continue;
+    }
+
+    FirebaseJson json;
+
+    FirebaseJsonArray samplesArray;
+
+    FirebaseJsonArray leadOffArray;
+
+    // EKG verilerini hazirla
+    for (int i = 0; i < PACKET_SIZE; i++) {
+
+      samplesArray.add(
+        (int)receivedPacket.samples[i]
+      );
+
+      leadOffArray.add(
+        receivedPacket.leadOff[i] == 1
+      );
+    }
+
+    json.add("device_id", "ESP32_01");
+
+    json.add("fs", SAMPLE_RATE);
+
+    json.add("sample_count", PACKET_SIZE);
+
+    json.add(
+      "seq",
+      (int)receivedPacket.sequence
+    );
+
+    json.add("samples", samplesArray);
+
+    json.add("lead_off", leadOffArray);
+
+    // Firebase sunucu zamani
+    json.set("timestamp/.sv", "timestamp");
+
+    // Firebase'e gonder
+    bool success = Firebase.RTDB.setJSON(
+      &fbdo,
+      FIREBASE_PATH,
+      &json
+    );
+
+    if (success) {
+
+      Serial.print("FIREBASE_OK | Paket: ");
+
+      Serial.println(receivedPacket.sequence);
+
+    }
+
+    else {
+
+      Serial.print("FIREBASE_HATA: ");
+
+      Serial.println(fbdo.errorReason());
+
+    }
+
+    vTaskDelay(1);
+  }
+}
+
+// ==========================================
+// 9. SETUP
+// ==========================================
 
 void setup() {
+
   Serial.begin(115200);
-  pinMode(ECG_PIN, INPUT);
-  if (USE_LEAD_OFF_PINS) { pinMode(LO_PLUS_PIN, INPUT); pinMode(LO_MINUS_PIN, INPUT); }
+
+  pinMode(LO_PLUS, INPUT);
+
+  pinMode(LO_MINUS, INPUT);
+
   analogReadResolution(12);
-  analogSetPinAttenuation(ECG_PIN, ADC_11db);
-  Wire.begin(OLED_SDA, OLED_SCL);
-  oledReady = display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS);
-  if (!oledReady) Serial.println("OLED not found; continuing without display.");
-  else { display.clearDisplay(); display.display(); }
 
-  if (!validGroupId()) {
-    deviceStatus = "BAD GROUP ID";
-    Serial.println("GROUP_ID must use letters, digits, _ or - only.");
-    while (true) { drawStatus(); delay(1000); }
+  // OLED baslat
+  Wire.begin();
+
+  if (display.begin(
+        SSD1306_SWITCHCAPVCC,
+        0x3C
+      )) {
+
+    oledReady = true;
+
   }
 
-  packetQueue = xQueueCreate(PACKET_QUEUE_LENGTH, sizeof(ECGPacket));
-  if (packetQueue == nullptr) {
-    deviceStatus = "QUEUE ERROR";
-    Serial.println("Could not allocate ECG packet queue.");
-    while (true) { drawStatus(); delay(1000); }
-  }
-  // Run sampling at higher priority than loopTask; Wi-Fi work cannot block it.
-  const BaseType_t taskResult = xTaskCreatePinnedToCore(sampleTask, "ECGSampler", 4096, nullptr, 3, nullptr, 1);
-  if (taskResult != pdPASS) {
-    deviceStatus = "TASK ERROR";
-    Serial.println("Could not start ECG sampling task.");
-    while (true) { drawStatus(); delay(1000); }
+  else if (display.begin(
+             SSD1306_SWITCHCAPVCC,
+             0x3D
+           )) {
+
+    oledReady = true;
+
   }
 
-  secureClient.useBuiltinCACertBundle();
-  connectWiFi();
+  if (oledReady) {
+
+    display.clearDisplay();
+
+    display.setTextSize(1);
+
+    display.setTextColor(SSD1306_WHITE);
+
+    display.setCursor(0, 0);
+
+    display.println("Spektral Nabiz");
+
+    display.println("OLED hazir");
+
+    display.display();
+
+  }
+
+  // Wi-Fi
+  WiFi.mode(WIFI_STA);
+
+  WiFi.setSleep(false);
+
+  WiFi.setAutoReconnect(true);
+
+  WiFi.begin(
+    WIFI_SSID,
+    WIFI_PASSWORD
+  );
+
+  Serial.println();
+
+  Serial.println("ESP32 baslatildi.");
+
+  Serial.println("Wi-Fi bekleniyor...");
+
+  unsigned long start = millis();
+
+  while (
+    WiFi.status() != WL_CONNECTED &&
+    millis() - start < 20000
+  ) {
+
+    delay(300);
+
+    Serial.print(".");
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+
+    Serial.println();
+
+    Serial.println("WIFI_BAGLANDI");
+
+    Serial.print("IP: ");
+
+    Serial.println(WiFi.localIP());
+
+  }
+
+  else {
+
+    Serial.println();
+
+    Serial.println("WIFI_BAGLANAMADI");
+
+  }
+
+  // ========================================
+  // FIREBASE AYARLARI
+  // ========================================
+
+  config.api_key = API_KEY;
+
+  config.database_url = DATABASE_URL;
+
+  auth.user.email = USER_EMAIL;
+
+  auth.user.password = USER_PASSWORD;
+
+  config.token_status_callback =
+    tokenStatusCallback;
+
+  config.max_token_generation_retry = 5;
+
+  config.timeout.serverResponse = 15000;
+
+  // Wi-Fi yeniden baglanma
+  Firebase.reconnectWiFi(true);
+
+  // Firebase veri nesnesi
+  fbdo.setBSSLBufferSize(4096, 1024);
+
+  fbdo.setResponseSize(2048);
+
+  // Firebase baslat
+  Firebase.begin(
+    &config,
+    &auth
+  );
+
+  Serial.println("Firebase baslatildi.");
+
+  // ========================================
+  // VERI KUYRUGU
+  // ========================================
+
+  ecgQueue = xQueueCreate(
+    4,
+    sizeof(EcgPacket)
+  );
+
+  if (ecgQueue == NULL) {
+
+    Serial.println(
+      "HATA: Veri kuyrugu olusturulamadi!"
+    );
+
+    while (true) {
+      delay(1000);
+    }
+  }
+
+  Serial.println("EKG aktarimi hazir.");
+
+  // ========================================
+  // GOREVLER
+  // ========================================
+
+  xTaskCreatePinnedToCore(
+    samplingTask,
+    "EKG_Sampling",
+    4096,
+    NULL,
+    3,
+    NULL,
+    1
+  );
+
+  xTaskCreatePinnedToCore(
+    oledTask,
+    "OLED_Display",
+    4096,
+    NULL,
+    1,
+    NULL,
+    1
+  );
+
+  xTaskCreatePinnedToCore(
+    firebaseTask,
+    "Firebase_Send",
+    10000,
+    NULL,
+    1,
+    NULL,
+    0
+  );
+
 }
 
+// ==========================================
+// 10. LOOP
+// ==========================================
+
 void loop() {
-  if (WiFi.status() != WL_CONNECTED) connectWiFi();
-  if (WiFi.status() == WL_CONNECTED && idToken.isEmpty() &&
-      (lastAuthAttemptMs == 0 || millis() - lastAuthAttemptMs > 15000UL)) {
-    waitForClock();
-    firebaseSignIn();
+
+  static unsigned long retryTime = 0;
+
+  if (WiFi.status() != WL_CONNECTED) {
+
+    if (millis() - retryTime >= 10000) {
+
+      retryTime = millis();
+
+      Serial.println("Wi-Fi yeniden baglaniyor...");
+
+      WiFi.reconnect();
+
+    }
   }
 
-  if (!hasPendingPacket && WiFi.status() == WL_CONNECTED && !idToken.isEmpty()) {
-    hasPendingPacket = xQueueReceive(packetQueue, &pendingPacket, 0) == pdPASS;
-  }
-  if (hasPendingPacket && WiFi.status() == WL_CONNECTED && !idToken.isEmpty()) {
-    for (size_t i = 0; i < PACKET_SAMPLES; i++) {
-      waveform[waveformIndex] = pendingPacket.samples[i];
-      waveformIndex = (waveformIndex + 1) % 128;
-    }
-    if (uploadPacket(pendingPacket)) hasPendingPacket = false;
-    else delay(250);  // keep this packet until auth/network is restored
-  }
-  drawStatus();
-  delay(5);
+  vTaskDelay(pdMS_TO_TICKS(100));
+
 }
