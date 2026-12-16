@@ -20,7 +20,6 @@ from auth import ensure_fresh_token, logout, render_auth_gate
 from database import load_subject_records, save_subject_records
 from sections import analysis, info, reports, admin, experiment
 from file_analysis import render_file_analysis
-from zeta_chat import render as render_zeta_chat
 from record_manager import reset_records
 
 if not render_auth_gate():
@@ -77,7 +76,6 @@ PAGE_VIEWS = {
     "Proje & Bilimsel Notlar": info.render_science,
     "Görsel Uyaran Deneyi": lambda: experiment.render(cfg, user),
     "Geliştirici Paneli": lambda: admin.render(user),
-    "Zeta Sohbet": render_zeta_chat,
 }
 # Admin sayfası yalnızca sunucu tarafında doğrulanmış admin rolüne açılır.
 if cfg["page"] == "Geliştirici Paneli" and not user.get("is_admin"):
