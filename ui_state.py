@@ -9,7 +9,7 @@ import streamlit as st
 from config import DEFAULT_GROUP_ID, DEFAULT_RECORD_NAME
 
 PAGES = ["Analiz", "Geçmiş / Raporlar", "Dosyadan EKG Analizi", "Donanım & Ön İşleme",
-         "Frekans Rehberi", "Proje & Bilimsel Notlar", "Anket Değerlendirme", ]
+         "Frekans Rehberi", "Proje & Bilimsel Notlar", "Anket Değerlendirme" ]
 STIMULI = ["Dinlenme (Baseline)", "Aşama — Sakin Doğa", "Aşama — Odak / Görev",
            "Aşama — Yüksek Tempo"]
 
