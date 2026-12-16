@@ -19,17 +19,17 @@
 // ==========================================
 
 // Kendi Wi-Fi bilgilerini gir
-#define WIFI_SSID "WIFI_ADINI_YAZ"
-#define WIFI_PASSWORD "WIFI_SIFRENI_YAZ"
+#define WIFI_SSID "Cagadassss"
+#define WIFI_PASSWORD "cagadas301"
 
 // Firebase proje bilgileri
-#define API_KEY "FIREBASE_API_KEYINI_YAZ"
+#define API_KEY "AIzaSyAsYEOySAjwD3kicErlpA-peta_8TTI9r4"
 
 #define DATABASE_URL "https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app"
 
 // Firebase Authentication kullanicisi
-#define USER_EMAIL "FIREBASE_KULLANICI_EMAILINI_YAZ"
-#define USER_PASSWORD "YENI_FIREBASE_SIFRENI_YAZ"
+#define USER_EMAIL "cagdasozkan231@gmail.com"
+#define USER_PASSWORD "Esp32Veriaktarımı"
 
 // ==========================================
 // 2. EKG PINLERI
