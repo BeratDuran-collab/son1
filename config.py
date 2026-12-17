@@ -12,7 +12,7 @@ DEFAULT_RECORD_NAME = "Grup 1"      # raporlarda görünen ad
 STALE_DATA_SECONDS = 15
 BUFFER_SECONDS = 90                 # canlı tampon süresi (HRV için >= 60 sn gerekir)
 PLOT_SECONDS = 10                   # grafikte gösterilen son saniye sayısı
-ELEVENLABS_VOICE_ID = ""            # boş: Secrets'teki ELEVENLABS_VOICE_ID zorunlu
+ELEVENLABS_VOICE_ID = "WxzalgG0j2cVO7dNY5bf"            # boş: Secrets'teki ELEVENLABS_VOICE_ID zorunlu
 
 
 def _secret_value(name: str):
