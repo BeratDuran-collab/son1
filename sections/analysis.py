@@ -9,7 +9,6 @@ from html import escape
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
-import streamlit.components.v1 as components
 
 import test_signal
 import ui_state
@@ -19,7 +18,6 @@ from config import BUFFER_SECONDS, PLOT_SECONDS, STALE_DATA_SECONDS
 from database import fetch_group_packets, save_subject_records
 from ecg_processing import analyze_ecg_signal, moving_average, parse_samples
 from recommendations import recommend
-from emotion_visuals import render_emotion_visual
 from emotion_classifier import classify_emotion
 from zeta_context import build_analysis_context
 from record_manager import complete_measurement, next_default_name, tr_accusative
@@ -27,7 +25,6 @@ from record_manager import complete_measurement, next_default_name, tr_accusativ
 
 def finish_measurement(cfg: dict, uid: str, metrics: dict) -> tuple[bool, str]:
     """Ölçümü kaydeder, tamponu temizler, sonraki veriye geçer."""
-
     if not metrics.get("is_valid"):
         return False, f"Ölçüm geçerli olmadığı için kaydedilmedi: {metrics.get('quality')}."
 
@@ -41,14 +38,12 @@ def finish_measurement(cfg: dict, uid: str, metrics: dict) -> tuple[bool, str]:
             st.session_state.auth_token
         )
         msg = f"{name} kaydedildi ve sonraki veriye geçildi."
-
     except Exception as exc:
         msg = f"{name} bu oturumda kaydedildi ancak buluta yazılamadı: {exc}"
 
     st.session_state.stream_buffer = []
     st.session_state.last_seq_seen = None
     st.session_state.test_key = None
-
     cfg["record_name"] = next_default_name(
         name,
         st.session_state.record_seq
@@ -58,48 +53,17 @@ def finish_measurement(cfg: dict, uid: str, metrics: dict) -> tuple[bool, str]:
 
 
 def _recommendation_card(reco) -> None:
-    """Zeta değerlendirme kartını gösterir."""
-
+    # HTML'e yazılan tüm dinamik alanlar escape edilir.
     val = lambda item: escape(str(item), quote=True)
+    tips = "".join(f"<li>{val(t)}</li>" for t in reco.tips)
 
-    tips = "".join(
-        f"<li>{val(t)}</li>"
-        for t in reco.tips
-    )
-
-    st.markdown(
-        f"""
-<div class="sn-card">
-    <div>
-        <span class="sn-hz">{val(reco.hz)} Hz</span>
-        <span class="sn-chip">deneysel öneri</span>
-    </div>
-
-    <p>
-        <b>{val(reco.label)}</b> ·
-        güven: {val(reco.confidence)} ·
-        <span style="color:#9aa3ae">{val(reco.basis)}</span>
-    </p>
-
-    <p>{val(reco.summary)}</p>
-
-    <p><b>Frekans gerekçesi:</b> {val(reco.hz_reason)}</p>
-
-    <p><b>Günlük yaşam önerileri</b></p>
-
-    <ul style="margin:.2rem 0 .4rem 1.1rem;color:#cfd4da;font-size:.9rem">
-        {tips}
-    </ul>
-
-    <p><b>Nefes:</b> {val(reco.breathing)}</p>
-
-    <p style="font-size:.78rem;color:#8d95a0">
-        EKG tek başına duyguyu belirleyemez; bu çıktı fizyolojik
-        uyarılma düzeyine dayalı deneysel bir eğilim tahminidir
-        ve tıbbi tanı değildir.
-    </p>
-</div>
-        """,
+    st.markdown(f"""
+<div class="sn-card"><div><span class="sn-hz">{val(reco.hz)} Hz</span><span class="sn-chip">deneysel öneri</span></div>
+<p><b>{val(reco.label)}</b> · güven: {val(reco.confidence)} · <span style="color:#9aa3ae">{val(reco.basis)}</span></p>
+<p>{val(reco.summary)}</p><p><b>Frekans gerekçesi:</b> {val(reco.hz_reason)}</p>
+<p><b>Günlük yaşam önerileri</b></p><ul style="margin:.2rem 0 .4rem 1.1rem;color:#cfd4da;font-size:.9rem">{tips}</ul>
+<p><b>Nefes:</b> {val(reco.breathing)}</p>
+<p style="font-size:.78rem;color:#8d95a0">EKG tek başına duyguyu belirleyemez; bu çıktı fizyolojik uyarılma düzeyine dayalı deneysel bir eğilim tahminidir ve tıbbi tanı değildir.</p></div>""",
         unsafe_allow_html=True
     )
 
@@ -112,29 +76,23 @@ def _acquire(
     allow_legacy_shared: bool = False
 ) -> None:
     """Test sinyalini üretir veya Firebase'den yeni paketi tampona ekler."""
-
     window = int(BUFFER_SECONDS * fs)
 
     if cfg["test_mode"]:
         key = (cfg["test_scenario"], fs)
 
-        if (
-            st.session_state.get("test_key") != key
-            or not st.session_state.stream_buffer
-        ):
+        if st.session_state.get("test_key") != key or not st.session_state.stream_buffer:
             st.session_state.stream_buffer = test_signal.generate(
                 cfg["test_scenario"],
                 fs,
                 75.0
             ).tolist()
-
             st.session_state.test_key = key
 
         st.session_state.last_payload = {
             "fs": fs,
             "source": "test_mode"
         }
-
         st.session_state.connection_status = "Dahili test sinyali (sentetik)"
         return
 
@@ -157,7 +115,6 @@ def _acquire(
 
     for packet in packets:
         st.session_state.last_payload = packet
-
         arr = parse_samples(packet.get("samples"))
 
         if not arr.size:
@@ -186,10 +143,8 @@ def _acquire(
             if pkt_fs and abs(pkt_fs - fs) > 0.5:
                 st.warning(
                     f"Pakette örnekleme frekansı {pkt_fs:g} Hz; "
-                    f"yukarıdaki değer {fs:g} Hz. "
-                    "Doğru ölçüm için eşitleyin."
+                    f"yukarıdaki değer {fs:g} Hz. Doğru ölçüm için eşitleyin."
                 )
-
         except (TypeError, ValueError):
             pass
 
@@ -197,8 +152,6 @@ def _acquire(
 
 
 def _settings_column(cfg: dict) -> bool:
-    """Bağlantı ve ölçüm ayarlarını gösterir."""
-
     st.subheader("Bağlantı ve ölçüm ayarları")
 
     st.text_input(
@@ -214,7 +167,6 @@ def _settings_column(cfg: dict) -> bool:
     )
 
     with st.expander("Veri hattı (ESP32 / Firebase yolu)"):
-
         st.text_input(
             "Firebase grup yolu",
             key="w_group_id",
@@ -277,15 +229,12 @@ def _settings_column(cfg: dict) -> bool:
 
 
 def render(cfg: dict, user: dict) -> None:
-    """Analiz sayfasını oluşturur."""
-
     uid = user["uid"]
     fs = float(cfg["fs"])
 
     left, right = st.columns([1, 2])
 
     with left:
-
         manual = _settings_column(cfg)
 
         _acquire(
@@ -302,11 +251,7 @@ def render(cfg: dict, user: dict) -> None:
 
         last = st.session_state.get("last_fetch_epoch")
 
-        if (
-            last
-            and not cfg["test_mode"]
-            and time.time() - last > STALE_DATA_SECONDS
-        ):
+        if last and not cfg["test_mode"] and time.time() - last > STALE_DATA_SECONDS:
             st.warning(
                 f"Son canlı veri {int(time.time() - last)} saniye önce alındı."
             )
@@ -360,10 +305,10 @@ def render(cfg: dict, user: dict) -> None:
         "synthetic": bool(cfg["test_mode"]),
     }
 
+    # Duygu sınıflandırması Zeta'nın analiz bağlamında kullanılmaya devam eder.
     analysis_context["emotion"] = classify_emotion(analysis_context)
 
     st.session_state["zeta_active_analysis"] = analysis_context
-
     st.session_state["zeta_analysis_context"] = build_analysis_context(
         analysis_context
     )
@@ -379,11 +324,9 @@ def render(cfg: dict, user: dict) -> None:
         st.rerun()
 
     with right:
-
         st.subheader(f"Canlı EKG — {cfg['record_name']}")
 
         if samples.size:
-
             seg = samples[-int(PLOT_SECONDS * fs):]
 
             fig = go.Figure(
@@ -408,19 +351,15 @@ def render(cfg: dict, user: dict) -> None:
             st.plotly_chart(fig, use_container_width=True)
 
             st.caption(
-                f"Analiz penceresi: {len(samples) / fs:.0f} sn "
-                "(HRV için ≥ 60 sn gerekir)"
+                f"Analiz penceresi: {len(samples) / fs:.0f} sn (HRV için ≥ 60 sn gerekir)"
             )
-
         else:
-
             st.info(
-                "Henüz EKG örneği yok. ESP32 verisi gönderin veya "
-                "mevcut test sinyali modunu açın."
+                "Henüz EKG örneği yok. ESP32 verisi gönderin "
+                "veya mevcut test sinyali modunu açın."
             )
 
         if metrics["is_valid"]:
-
             a, b, c = st.columns(3)
 
             a.metric("BPM", f'{metrics["bpm"]:.1f}')
@@ -442,19 +381,13 @@ def render(cfg: dict, user: dict) -> None:
             (st.success if metrics.get("hrv_valid") else st.info)(
                 metrics["quality"]
             )
-
         else:
-
             st.warning(f'Geçersiz ölçüm: {metrics["quality"]}')
 
         st.caption(metrics["measurement_note"])
 
-        # ZETA DEĞERLENDİRMESİ
-        # Bu bölümün mevcut işleyişi korunmuştur.
         if reco:
-
             st.subheader("Zeta değerlendirmesi")
-
             _recommendation_card(reco)
 
             if st.button(
@@ -473,24 +406,8 @@ def render(cfg: dict, user: dict) -> None:
                 "parça parça sorabilirsiniz."
             )
 
-        # DUYGU DURUMU KÜRESİ
-        # HTML kodunu Markdown metni olarak basmak yerine
-        # Streamlit HTML bileşeninde görüntüler.
-        emotion_html = render_emotion_visual(
-            reco,
-            analysis_context.get("emotion")
-        )
-
-        components.html(
-            emotion_html,
-            height=760,
-            scrolling=False
-        )
-
-        # ÖLÇÜMÜ BİTİRME VE KAYDETME
         label = (
-            f"{tr_accusative(cfg['record_name'])} "
-            "bitir ve sonraki veriye geç"
+            f"{tr_accusative(cfg['record_name'])} bitir ve sonraki veriye geç"
         )
 
         if st.button(
@@ -499,15 +416,12 @@ def render(cfg: dict, user: dict) -> None:
             type="primary",
             key="finish_btn"
         ):
-
             ok, msg = finish_measurement(cfg, uid, metrics)
-
             (st.success if ok else st.warning)(msg)
 
             if ok:
                 st.rerun()
 
     if cfg["auto_sync"] and not cfg["test_mode"]:
-
         time.sleep(int(cfg["poll_interval"]))
         st.rerun()
