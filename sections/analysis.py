@@ -5,6 +5,7 @@ from html import escape
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
 
 import test_signal
 import ui_state
@@ -193,8 +194,18 @@ def render(cfg: dict, user: dict) -> None:
             if st.button("Önerilen frekansı dinlet (düşük ses)", key="play_reco"):
                 zeta.say(f"{reco.hz} hertz deneysel ton çalıyor. Ses seviyesini düşük tutun.", tone_hz=reco.hz)
             st.caption("İpucu: “Zeta, günlük yaşam önerilerini söyle”, “nefes önerisini söyle”, “BPM'imi söyle” gibi parça parça sorabilirsiniz.")
-        # Küreler veri yokken de görünür; tüm durumlar N/A/VERİ BEKLENİYOR olarak işaretlenir.
-        st.markdown(render_emotion_visual(reco, analysis_context.get("emotion")), unsafe_allow_html=True)
+        # Duygu Durumu Küresi: HTML, sayfada metin olarak değil,
+# bağımsız bir HTML bileşeni olarak görüntülenir.
+emotion_html = render_emotion_visual(
+    reco,
+    analysis_context.get("emotion")
+)
+
+components.html(
+    emotion_html,
+    height=620,
+    scrolling=False
+)
         label = f"{tr_accusative(cfg['record_name'])} bitir ve sonraki veriye geç"
         if st.button(label, disabled=samples.size == 0, type="primary", key="finish_btn"):
             ok, msg = finish_measurement(cfg, uid, metrics)
