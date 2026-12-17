@@ -57,7 +57,6 @@ def render_sidebar(user: dict, cfg: dict) -> None:
             "Analiz": ":material/monitor_heart:", "Geçmiş / Raporlar": ":material/query_stats:",
             "Dosyadan EKG Analizi": ":material/ecg:", "Donanım & Ön İşleme": ":material/developer_board:",
             "Frekans Rehberi": ":material/waves:", "Proje & Bilimsel Notlar": ":material/science:",
-            "Anket Değerlendirme": ":material/slideshow:",
             "Geliştirici Paneli": ":material/settings:",
         }
         for i, page in enumerate(pages):      # seçili bölüm gümüş metalik kutuda; yuvarlak yok
