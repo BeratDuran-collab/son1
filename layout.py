@@ -50,7 +50,7 @@ def render_sidebar(user: dict, cfg: dict) -> None:
         if user.get("is_admin"):
             st.caption("ADMIN · GELİŞTİRİCİ OTURUMU")
         st.divider()
-        pages = ui_state.PAGES + (["Geliştirici Paneli"] if user.get("is_admin") else [])
+       pages = [p for p in ui_state.PAGES if p != "Anket Değerlendirme"] + (["Geliştirici Paneli"] if user.get("is_admin") else [])
         if cfg.get("page") not in pages:
             cfg["page"] = "Analiz"
         page_icons = {
