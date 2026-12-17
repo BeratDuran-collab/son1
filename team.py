@@ -8,7 +8,7 @@ TEAM = [
      "detail": "ESP32, EKG sensörü ve OLED ekranın devre bağlantılarını, lehimleme ve donanım montajını yaptı; "
                "ölçüm cihazının çalışır hâle gelmesini sağladı."},
     {"name": "Ecrin Hatice Şahin", "role": "Veri ve Bilimsel Literatür Araştırması", "keys": ("ecrin", "hatice", "sahin"),
-     "detail": "Konuyla ilgili veri ve literatür araştırmasını yürüttü, makaleleri özetleyerek projenin bilimsel dayanağını hazırladı."},
+     "detail": "Konuyla ilgili veri ve literatür araştırmasını yürüttü, makaleleri özetleyerek projenin bilimsel dayanağını hazırladı, anket sürecini yönetti."},
 ]
 ADVISOR = {"name": "Adem Er", "role": "Danışman Öğretmen", "keys": ("adem", "danisman")}
 QUOTE = "Bütün ümidim gençliktedir."
