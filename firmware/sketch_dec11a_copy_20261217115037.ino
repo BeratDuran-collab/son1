@@ -20,8 +20,8 @@
 #define DATABASE_URL "https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app"
 
 // Firebase Authentication kullanicisi
-#define USER_EMAIL "cagdasozkan231@gmail.com"
-#define USER_PASSWORD "Esp32Veriaktarımı"
+#define USER_EMAIL "ozkancagdas95@gmail.com"
+#define USER_PASSWORD "bankai"
 
 // ==========================================
 // 2. EKG PINLERI
