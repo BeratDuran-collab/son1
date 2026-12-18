@@ -43,74 +43,77 @@ def _get(path: str, id_token: str | None, timeout: float):
     return requests.get(_db_url() + path, params=params, timeout=timeout)
 
 
-def fetch_group_data(group_id: str, uid: str | None = None, id_token: str | None = None,
-                     timeout: float = 4.0, allow_legacy_shared: bool = False):
-    """Önce oturum sahibinin alanını okur. Eski ortak ESP32 yolu yalnızca admin oturumuna açılır."""
-    # Dedicated, authenticated telemetry channel is preferred for ESP32 devices.
-    # A project member can read only the group assigned by Firebase RTDB rules.
-    paths = [f"/device_streams/{group_id}.json"] if uid else []
-    if uid:
-        paths.append(f"/users/{uid}/groups/{group_id}.json")
-    if allow_legacy_shared:
-        paths.append(f"/gruplar/{group_id}.json")
-    last = "Veri bulunamadı"
-    for path in paths:
-        try:
-            response = _get(path, id_token, timeout)
-            if response.status_code == 200:
-                data = response.json()
-                if isinstance(data, dict) and data:
-                    packet = extract_latest_packet(data)
-                    if packet:
-                        return packet, "Firebase bağlantısı aktif", True
-                last = "Yolda henüz veri yok"
-            elif response.status_code in (401, 403):
-                last = "Yetki hatası (Firebase kuralları veya oturum süresi)"
-            else:
-                last = f"HTTP {response.status_code}"
-        except requests.RequestException as exc:
-            last = f"Bağlantı hatası: {type(exc).__name__}"
-    return None, last, False
+def fetch_group_data(
+    group_id: str,
+    uid: str | None = None,
+    id_token: str | None = None,
+    timeout: float = 4.0,
+    allow_legacy_shared: bool = False
+):
+    """ESP32'nin canlı EKG paketini Firebase'den okur."""
 
+    if not id_token:
+        return None, "Firebase kullanıcı oturumu gerekli", False
 
-def fetch_group_packets(group_id: str, uid: str | None = None, id_token: str | None = None,
-                        after_seq: int | float | None = None, timeout: float = 5.0,
-                        max_packets: int = 200, allow_legacy_shared: bool = False):
-    """Fetch ordered ESP32 packets newer than after_seq; falls back to the latest legacy packet."""
-    if not uid or not id_token:
-        return [], "Doğrulanmış kullanıcı oturumu gerekli", False
-    path = f"/device_streams/{group_id}/packets.json"
-    params = {"auth": id_token, "orderBy": '"seq"'}
-    if after_seq is None:
-        params["limitToLast"] = max(1, min(500, int(max_packets)))
-    else:
-        try:
-            params["startAt"] = str(int(float(after_seq)) + 1)
-        except (TypeError, ValueError):
-            params["limitToLast"] = max(1, min(500, int(max_packets)))
-        params["limitToFirst"] = max(1, min(500, int(max_packets)))
+    path = "/devices/ESP32_01/live.json"
+
     try:
-        response = requests.get(_db_url() + path, params=params, timeout=timeout)
-        if response.status_code == 200:
-            data = response.json()
-            rows = list(data.values()) if isinstance(data, dict) else (data if isinstance(data, list) else [])
-            packets = [row for row in rows if isinstance(row, dict) and "samples" in row]
-            packets.sort(key=lambda row: float(row.get("seq", row.get("timestamp", 0)) or 0))
-            if packets:
-                return packets, "Firebase bağlantısı aktif", True
-        elif response.status_code in (401, 403):
-            # Try the user's older private path below; never weaken access rules.
-            pass
-    except (requests.RequestException, ValueError):
-        pass
-    latest, status, live = fetch_group_data(
-        group_id, uid, id_token, timeout=timeout, allow_legacy_shared=allow_legacy_shared,
+        response = _get(path, id_token, timeout)
+
+        if response.status_code in (401, 403):
+            return None, "Yetki hatası: Firebase okuma izni veya oturum kontrol edilmeli", False
+
+        if response.status_code != 200:
+            return None, f"Firebase HTTP {response.status_code}", False
+
+        data = response.json()
+
+        if not isinstance(data, dict):
+            return None, "ESP32 veri paketi beklenen biçimde değil", False
+
+        if "samples" not in data:
+            return None, "ESP32 henüz EKG örneği göndermedi", False
+
+        return data, "Firebase bağlantısı aktif", True
+
+    except (requests.RequestException, ValueError) as exc:
+        return None, f"Firebase bağlantı hatası: {type(exc).__name__}", False
+
+
+def fetch_group_packets(
+    group_id: str,
+    uid: str | None = None,
+    id_token: str | None = None,
+    after_seq: int | float | None = None,
+    timeout: float = 5.0,
+    max_packets: int = 200,
+    allow_legacy_shared: bool = False
+):
+    """ESP32'nin son canlı EKG paketini alır ve tekrarları filtreler."""
+
+    packet, status, live = fetch_group_data(
+        group_id=group_id,
+        uid=uid,
+        id_token=id_token,
+        timeout=timeout
     )
-    if live and latest:
-        seq = latest.get("seq", latest.get("timestamp"))
-        if after_seq is None or (seq is not None and str(seq) != str(after_seq)):
-            return [latest], status, True
-    return [], status, False
+
+    if not live or not packet:
+        return [], status, False
+
+    seq = packet.get("seq")
+
+    if after_seq is not None and seq is not None:
+        try:
+            if float(seq) <= float(after_seq):
+                return [], "Yeni EKG paketi bekleniyor", True
+        except (TypeError, ValueError):
+            pass
+
+    return [packet], status, True
+
+
+
 
 
 def extract_latest_packet(data):
@@ -240,4 +243,4 @@ def load_experiment_sessions(uid: str, id_token: str):
         rows = data
     else:
         raise RuntimeError("Deney geçmişi beklenen kayıt biçiminde değil.")
-    return [row for row in rows if isinstance(row, dict)]
+    return [row for row in rows if isinstance(row, dict)] bunlar eski kodlar değiştirilecek yerleri değiştir ve tekrar yaz
