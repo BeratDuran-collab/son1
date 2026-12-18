@@ -1,5 +1,4 @@
-
-"""Analiz sayfası: veri alma (ESP32/Firebase veya test sinyali), EKG analizi, öneri kartı, kayıt."""
+"""Analiz sayfası: ESP32/Firebase canlı EKG, analiz, öneri ve ölçüm kaydı."""
 from __future__ import annotations
 
 import hashlib
@@ -23,6 +22,130 @@ from zeta_context import build_analysis_context
 from record_manager import complete_measurement, next_default_name, tr_accusative
 
 
+def _to_float_array(value) -> np.ndarray:
+    """Firebase paketindeki örnekleri, mümkün olduğunca kısa paketleri de koruyarak alır."""
+    if value is None:
+        return np.asarray([], dtype=float)
+
+    if isinstance(value, dict):
+        # Firebase bazen dizileri {"0": ..., "1": ...} biçiminde döndürebilir.
+        for field in ("samples", "values", "data", "ecg"):
+            if field in value:
+                value = value[field]
+                break
+        else:
+            keys = list(value.keys())
+            try:
+                keys.sort(key=lambda item: float(item))
+                value = [value[key] for key in keys]
+            except (TypeError, ValueError):
+                return np.asarray([], dtype=float)
+
+    try:
+        arr = np.asarray(value, dtype=float).reshape(-1)
+    except (TypeError, ValueError):
+        return np.asarray([], dtype=float)
+
+    if not arr.size:
+        return np.asarray([], dtype=float)
+
+    return arr[np.isfinite(arr)]
+
+
+def _parse_packet_samples(payload) -> np.ndarray:
+    """
+    Önce projenin mevcut parser'ını kullanır.
+    Parser kısa paketleri boş döndürürse liste/dizi içeriğini doğrudan alır;
+    böylece 100 örnek birikmesi grafik için ön koşul olmaz.
+    """
+    try:
+        parsed = _to_float_array(parse_samples(payload))
+        if parsed.size:
+            return parsed
+    except Exception:
+        pass
+
+    return _to_float_array(payload)
+
+
+def _fallback_metrics(sample_count: int, fs: float, message: str) -> dict:
+    """Analiz henüz yapılamadığında arayüzün beklediği güvenli metrik yapısı."""
+    duration = sample_count / fs if fs > 0 else 0.0
+    return {
+        "is_valid": False,
+        "hrv_valid": False,
+        "bpm": None,
+        "sdnn_ms": None,
+        "rmssd_ms": None,
+        "duration_s": duration,
+        "quality": message,
+        "measurement_note": (
+            "Canlı EKG grafiği örnek gelir gelmez gösterilir. "
+            "BPM/HRV ve ölçüm kaydı için analiz modülünün yeterli ve kaliteli "
+            "veri toplaması gerekir."
+        ),
+    }
+
+
+def _safe_analysis_samples(raw_samples: np.ndarray, fs: float, smooth: bool) -> np.ndarray:
+    """Analiz için mevcut filtreyi kullanır; filtre kısa sinyali yok ederse ham veriye döner."""
+    if not raw_samples.size:
+        return raw_samples
+
+    try:
+        processed = _to_float_array(moving_average(raw_samples, fs, smooth))
+        if processed.size:
+            return processed
+    except Exception:
+        pass
+
+    return raw_samples.copy()
+
+
+def _safe_analyze(samples: np.ndarray, fs: float) -> dict:
+    """Kısa veri analiz motorunda hata oluştursa bile canlı grafik çalışmaya devam eder."""
+    if not samples.size:
+        return _fallback_metrics(0, fs, "Henüz EKG örneği alınmadı.")
+
+    try:
+        metrics = analyze_ecg_signal(samples, fs)
+        if not isinstance(metrics, dict):
+            raise TypeError("EKG analiz fonksiyonu sözlük döndürmedi.")
+
+        defaults = _fallback_metrics(
+            len(samples),
+            fs,
+            "Analiz için yeterli ve kaliteli veri bekleniyor."
+        )
+        for key, value in defaults.items():
+            metrics.setdefault(key, value)
+
+        return metrics
+
+    except Exception:
+        return _fallback_metrics(
+            len(samples),
+            fs,
+            "Canlı sinyal alınıyor; analiz için yeterli veri oluşması bekleniyor."
+        )
+
+
+def _plot_samples(raw_samples: np.ndarray, smooth: bool) -> np.ndarray:
+    """Grafik filtresini kısa örneklerde de çalıştırır; örnek sayısını düşürmez."""
+    if not smooth or len(raw_samples) < 3:
+        return raw_samples
+
+    window = min(5, len(raw_samples))
+    if window % 2 == 0:
+        window -= 1
+
+    if window < 3:
+        return raw_samples
+
+    kernel = np.ones(window, dtype=float) / window
+    return np.convolve(raw_samples, kernel, mode="same")
+
+
 def finish_measurement(cfg: dict, uid: str, metrics: dict) -> tuple[bool, str]:
     """Ölçümü kaydeder, tamponu temizler, sonraki veriye geçer."""
     if not metrics.get("is_valid"):
@@ -44,6 +167,8 @@ def finish_measurement(cfg: dict, uid: str, metrics: dict) -> tuple[bool, str]:
     st.session_state.stream_buffer = []
     st.session_state.last_seq_seen = None
     st.session_state.test_key = None
+    st.session_state.pop("last_fetch_epoch", None)
+
     cfg["record_name"] = next_default_name(
         name,
         st.session_state.record_seq
@@ -75,18 +200,25 @@ def _acquire(
     manual: bool,
     allow_legacy_shared: bool = False
 ) -> None:
-    """Test sinyalini üretir veya Firebase'den yeni paketi tampona ekler."""
-    window = int(BUFFER_SECONDS * fs)
+    """
+    Test sinyalini üretir veya her sayfa çalışmasında Firebase'den yeni paket çeker.
+    Canlı grafiğin başlaması için 100 örneğin birikmesini beklemez.
+    """
+    window = max(1, int(BUFFER_SECONDS * fs))
 
     if cfg["test_mode"]:
         key = (cfg["test_scenario"], fs)
 
-        if st.session_state.get("test_key") != key or not st.session_state.stream_buffer:
-            st.session_state.stream_buffer = test_signal.generate(
+        if (
+            st.session_state.get("test_key") != key
+            or not st.session_state.get("stream_buffer")
+        ):
+            generated = test_signal.generate(
                 cfg["test_scenario"],
                 fs,
                 75.0
-            ).tolist()
+            )
+            st.session_state.stream_buffer = _to_float_array(generated).tolist()
             st.session_state.test_key = key
 
         st.session_state.last_payload = {
@@ -96,40 +228,52 @@ def _acquire(
         st.session_state.connection_status = "Dahili test sinyali (sentetik)"
         return
 
-    if not (manual or cfg["auto_sync"]):
+    # Canlı EKG modunda auto_sync kapalı olsa bile veri çekilir.
+    # Böylece sayfa ilk açıldığında ve her otomatik yenilemede Firebase kontrol edilir.
+    try:
+        packets, status, live = fetch_group_packets(
+            cfg["group_id"],
+            uid,
+            st.session_state.auth_token,
+            after_seq=st.session_state.get("last_seq_seen"),
+            timeout=5.0,
+            allow_legacy_shared=allow_legacy_shared,
+        )
+    except Exception as exc:
+        st.session_state.connection_status = f"Firebase bağlantı hatası: {exc}"
         return
-
-    packets, status, live = fetch_group_packets(
-        cfg["group_id"],
-        uid,
-        st.session_state.auth_token,
-        after_seq=st.session_state.get("last_seq_seen"),
-        timeout=5.0,
-        allow_legacy_shared=allow_legacy_shared,
-    )
 
     st.session_state.connection_status = status
 
-    if not (live and packets):
+    if not live or not packets:
         return
 
-    for packet in packets:
-        st.session_state.last_payload = packet
-        arr = parse_samples(packet.get("samples"))
+    received_new_samples = False
 
+    for packet in packets:
+        if not isinstance(packet, dict):
+            continue
+
+        st.session_state.last_payload = packet
+        arr = _parse_packet_samples(packet.get("samples"))
+
+        # Boş/bozuk paket, mevcut canlı tamponu silmez.
         if not arr.size:
             continue
 
         seq = packet.get("seq", packet.get("timestamp"))
-
         if seq is None:
             seq = hashlib.md5(arr.tobytes()).hexdigest()
 
         if str(seq) == str(st.session_state.get("last_seq_seen")):
             continue
 
+        current_buffer = _to_float_array(
+            st.session_state.get("stream_buffer", [])
+        ).tolist()
+
         st.session_state.stream_buffer = (
-            st.session_state.stream_buffer + arr.tolist()
+            current_buffer + arr.tolist()
         )[-window:]
 
         try:
@@ -137,9 +281,10 @@ def _acquire(
         except (TypeError, ValueError):
             st.session_state.last_seq_seen = seq
 
+        received_new_samples = True
+
         try:
             pkt_fs = float(packet.get("fs") or 0)
-
             if pkt_fs and abs(pkt_fs - fs) > 0.5:
                 st.warning(
                     f"Pakette örnekleme frekansı {pkt_fs:g} Hz; "
@@ -148,7 +293,8 @@ def _acquire(
         except (TypeError, ValueError):
             pass
 
-    st.session_state.last_fetch_epoch = time.time()
+    if received_new_samples:
+        st.session_state.last_fetch_epoch = time.time()
 
 
 def _settings_column(cfg: dict) -> bool:
@@ -229,6 +375,11 @@ def _settings_column(cfg: dict) -> bool:
 
 
 def render(cfg: dict, user: dict) -> None:
+    # Beklenmeyen ilk-oturum anahtar eksiklerinde sayfanın çökmesini önle.
+    st.session_state.setdefault("stream_buffer", [])
+    st.session_state.setdefault("last_seq_seen", None)
+    st.session_state.setdefault("connection_status", "Bekleniyor")
+
     uid = user["uid"]
     fs = float(cfg["fs"])
 
@@ -251,19 +402,30 @@ def render(cfg: dict, user: dict) -> None:
 
         last = st.session_state.get("last_fetch_epoch")
 
-        if last and not cfg["test_mode"] and time.time() - last > STALE_DATA_SECONDS:
+        if (
+            last
+            and not cfg["test_mode"]
+            and time.time() - float(last) > STALE_DATA_SECONDS
+        ):
             st.warning(
-                f"Son canlı veri {int(time.time() - last)} saniye önce alındı."
+                f"Son canlı örnek {int(time.time() - float(last))} saniye önce alındı."
             )
 
-    samples = moving_average(
-        np.asarray(st.session_state.stream_buffer, dtype=float),
-        fs,
-        cfg["smooth"]
-    )
+    # Grafik ham veriden hazırlanır. Analiz/filtreleme grafiğin görünmesini engellemez.
+    raw_samples = _to_float_array(st.session_state.get("stream_buffer", []))
+    plot_data = _plot_samples(raw_samples, bool(cfg["smooth"]))
 
-    metrics = analyze_ecg_signal(samples, fs)
-    reco = recommend(metrics)
+    analysis_samples = _safe_analysis_samples(
+        raw_samples,
+        fs,
+        bool(cfg["smooth"])
+    )
+    metrics = _safe_analyze(analysis_samples, fs)
+
+    try:
+        reco = recommend(metrics) if metrics.get("is_valid") else None
+    except Exception:
+        reco = None
 
     last_fetch = st.session_state.get("last_fetch_epoch")
 
@@ -326,15 +488,19 @@ def render(cfg: dict, user: dict) -> None:
     with right:
         st.subheader(f"Canlı EKG — {cfg['record_name']}")
 
-        if samples.size:
-            seg = samples[-int(PLOT_SECONDS * fs):]
+        if plot_data.size:
+            plot_window = max(1, int(float(PLOT_SECONDS) * fs))
+            seg = plot_data[-plot_window:]
+            x_values = np.arange(len(seg), dtype=float) / fs
 
             fig = go.Figure(
                 go.Scatter(
-                    x=np.arange(len(seg)) / fs,
+                    x=x_values,
                     y=seg,
-                    mode="lines",
-                    line={"color": "#d5dae1", "width": 1.6}
+                    mode="lines" if len(seg) > 1 else "markers",
+                    line={"color": "#d5dae1", "width": 1.6},
+                    marker={"color": "#d5dae1", "size": 6},
+                    name="EKG"
                 )
             )
 
@@ -345,21 +511,24 @@ def render(cfg: dict, user: dict) -> None:
                 plot_bgcolor="#121417",
                 font_color="#e5e7eb",
                 xaxis_title=f"Zaman (s) — son {PLOT_SECONDS} sn",
-                yaxis_title="ADC / genlik"
+                yaxis_title="ADC / genlik",
+                showlegend=False
             )
 
             st.plotly_chart(fig, use_container_width=True)
 
             st.caption(
-                f"Analiz penceresi: {len(samples) / fs:.0f} sn (HRV için ≥ 60 sn gerekir)"
+                f"Canlı tampon: {len(raw_samples)} örnek · "
+                f"Gösterilen: {len(seg)} örnek · "
+                f"Süre: {len(raw_samples) / fs:.2f} sn"
             )
         else:
             st.info(
-                "Henüz EKG örneği yok. ESP32 verisi gönderin "
-                "veya mevcut test sinyali modunu açın."
+                "Henüz EKG örneği alınmadı. ESP32'nin Firebase'e veri "
+                "gönderdiğini ve yukarıdaki Firebase yolunun doğru olduğunu kontrol edin."
             )
 
-        if metrics["is_valid"]:
+        if metrics.get("is_valid"):
             a, b, c = st.columns(3)
 
             a.metric("BPM", f'{metrics["bpm"]:.1f}')
@@ -381,10 +550,17 @@ def render(cfg: dict, user: dict) -> None:
             (st.success if metrics.get("hrv_valid") else st.info)(
                 metrics["quality"]
             )
+        elif raw_samples.size:
+            st.info(
+                "EKG sinyali canlı olarak gösteriliyor. "
+                f"Analiz durumu: {metrics.get('quality', 'Veri birikiyor.')}"
+            )
         else:
-            st.warning(f'Geçersiz ölçüm: {metrics["quality"]}')
+            st.caption(metrics.get("quality", "Analiz için EKG verisi bekleniyor."))
 
-        st.caption(metrics["measurement_note"])
+        note = metrics.get("measurement_note")
+        if note:
+            st.caption(note)
 
         if reco:
             st.subheader("Zeta değerlendirmesi")
@@ -412,7 +588,7 @@ def render(cfg: dict, user: dict) -> None:
 
         if st.button(
             label,
-            disabled=samples.size == 0,
+            disabled=not bool(metrics.get("is_valid")),
             type="primary",
             key="finish_btn"
         ):
@@ -422,6 +598,9 @@ def render(cfg: dict, user: dict) -> None:
             if ok:
                 st.rerun()
 
-    if cfg["auto_sync"] and not cfg["test_mode"]:
-        time.sleep(int(cfg["poll_interval"]))
+    # Gerçek canlı akış için auto_sync ayarı kapalı olsa da periyodik yenile.
+    # En az 1 saniye beklemek gereksiz sık Firebase isteğini önler.
+    if not cfg["test_mode"]:
+        poll_interval = max(1, int(cfg.get("poll_interval", 2)))
+        time.sleep(poll_interval)
         st.rerun()
