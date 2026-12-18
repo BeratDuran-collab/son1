@@ -243,4 +243,4 @@ def load_experiment_sessions(uid: str, id_token: str):
         rows = data
     else:
         raise RuntimeError("Deney geçmişi beklenen kayıt biçiminde değil.")
-    return [row for row in rows if isinstance(row, dict)] bunlar eski kodlar değiştirilecek yerleri değiştir ve tekrar yaz
+    return [row for row in rows if isinstance(row, dict)]
