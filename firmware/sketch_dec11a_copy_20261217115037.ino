@@ -21,7 +21,7 @@
 
 // Firebase Authentication kullanicisi
 #define USER_EMAIL "ozkancagdas95@gmail.com"
-#define USER_PASSWORD "bankai"
+#define USER_PASSWORD "cagdas9002"
 
 // ==========================================
 // 2. EKG PINLERI
