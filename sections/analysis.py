@@ -41,6 +41,16 @@ def _to_float_array(value) -> np.ndarray:
             except (TypeError, ValueError):
                 return np.asarray([], dtype=float)
 
+    if isinstance(value, str):
+        # Bazı ESP32 gönderimleri [1,2,3] JSON metni veya 1,2,3 CSV metni olabilir.
+        import json
+        text_value = value.strip()
+        try:
+            value = json.loads(text_value)
+        except (json.JSONDecodeError, TypeError):
+            separators = text_value.replace(";", ",").replace("\n", ",")
+            value = [part.strip() for part in separators.split(",") if part.strip()]
+
     try:
         arr = np.asarray(value, dtype=float).reshape(-1)
     except (TypeError, ValueError):
@@ -166,6 +176,7 @@ def finish_measurement(cfg: dict, uid: str, metrics: dict) -> tuple[bool, str]:
 
     st.session_state.stream_buffer = []
     st.session_state.last_seq_seen = None
+    st.session_state.last_packet_fingerprint = None
     st.session_state.test_key = None
     st.session_state.pop("last_fetch_epoch", None)
 
@@ -248,6 +259,12 @@ def _acquire(
     if not live or not packets:
         return
 
+    # Firebase veriyi bazen liste, bazen anahtar-değer sözlüğü olarak döndürebilir.
+    if isinstance(packets, dict):
+        packets = list(packets.values())
+    elif not isinstance(packets, (list, tuple)):
+        packets = [packets]
+
     received_new_samples = False
 
     for packet in packets:
@@ -255,18 +272,27 @@ def _acquire(
             continue
 
         st.session_state.last_payload = packet
-        arr = _parse_packet_samples(packet.get("samples"))
+        arr = _parse_packet_samples(packet.get("samples", packet.get("values", packet.get("ecg"))))
 
         # Boş/bozuk paket, mevcut canlı tamponu silmez.
         if not arr.size:
             continue
 
         seq = packet.get("seq", packet.get("timestamp"))
-        if seq is None:
-            seq = hashlib.md5(arr.tobytes()).hexdigest()
-
-        if str(seq) == str(st.session_state.get("last_seq_seen")):
-            continue
+        if seq is not None:
+            # Sayısal/sıralı paket numarası varsa fetch_group_packets'e aynen aktarılır.
+            if str(seq) == str(st.session_state.get("last_seq_seen")):
+                continue
+            try:
+                st.session_state.last_seq_seen = int(float(seq))
+            except (TypeError, ValueError):
+                st.session_state.last_seq_seen = seq
+        else:
+            # Hash yalnızca tekrar paketi ayırt etmek içindir; after_seq alanına yazılmaz.
+            fingerprint = hashlib.md5(arr.tobytes()).hexdigest()
+            if fingerprint == st.session_state.get("last_packet_fingerprint"):
+                continue
+            st.session_state.last_packet_fingerprint = fingerprint
 
         current_buffer = _to_float_array(
             st.session_state.get("stream_buffer", [])
@@ -275,11 +301,6 @@ def _acquire(
         st.session_state.stream_buffer = (
             current_buffer + arr.tolist()
         )[-window:]
-
-        try:
-            st.session_state.last_seq_seen = int(float(seq))
-        except (TypeError, ValueError):
-            st.session_state.last_seq_seen = seq
 
         received_new_samples = True
 
@@ -378,6 +399,7 @@ def render(cfg: dict, user: dict) -> None:
     # Beklenmeyen ilk-oturum anahtar eksiklerinde sayfanın çökmesini önle.
     st.session_state.setdefault("stream_buffer", [])
     st.session_state.setdefault("last_seq_seen", None)
+    st.session_state.setdefault("last_packet_fingerprint", None)
     st.session_state.setdefault("connection_status", "Bekleniyor")
 
     uid = user["uid"]
@@ -601,6 +623,9 @@ def render(cfg: dict, user: dict) -> None:
     # Gerçek canlı akış için auto_sync ayarı kapalı olsa da periyodik yenile.
     # En az 1 saniye beklemek gereksiz sık Firebase isteğini önler.
     if not cfg["test_mode"]:
-        poll_interval = max(1, int(cfg.get("poll_interval", 2)))
+        try:
+            poll_interval = max(1, int(cfg.get("poll_interval", 2) or 2))
+        except (TypeError, ValueError):
+            poll_interval = 2
         time.sleep(poll_interval)
         st.rerun()
