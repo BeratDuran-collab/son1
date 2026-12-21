@@ -9,13 +9,11 @@
 <style>
 :root {
     --bg: #05070b;
-    --panel: rgba(15, 19, 27, .92);
     --silver: #c8d0dc;
     --muted: #788493;
     --cyan: #42d9f5;
     --purple: #9275ff;
     --border: rgba(190, 205, 225, .18);
-    --glow: rgba(66, 217, 245, .18);
 }
 
 * {
@@ -26,7 +24,7 @@ html, body {
     margin: 0;
     padding: 0;
     width: 100%;
-    min-height: 100%;
+    min-height: 0;
     background: transparent;
     color: var(--silver);
     font-family: Inter, "Segoe UI", Arial, sans-serif;
@@ -43,8 +41,17 @@ body {
     border: 1px solid var(--border);
     border-radius: 18px;
     background:
-        radial-gradient(circle at 50% 42%, rgba(47, 91, 125, .13), transparent 38%),
-        linear-gradient(145deg, #10151d, #070a10 65%, #0c1018);
+        radial-gradient(
+            circle at 50% 42%,
+            rgba(47, 91, 125, .13),
+            transparent 38%
+        ),
+        linear-gradient(
+            145deg,
+            #10151d,
+            #070a10 65%,
+            #0c1018
+        );
     box-shadow: 0 18px 50px rgba(0,0,0,.28);
     position: relative;
     overflow: hidden;
@@ -99,6 +106,7 @@ body {
 .zeta-orbit {
     width: 154px;
     height: 154px;
+    flex-shrink: 0;
     border-radius: 50%;
     border: 1px solid rgba(130, 160, 190, .2);
     display: flex;
@@ -106,7 +114,11 @@ body {
     justify-content: center;
     position: relative;
     background:
-        radial-gradient(circle, rgba(60, 110, 150, .12), transparent 65%);
+        radial-gradient(
+            circle,
+            rgba(60, 110, 150, .12),
+            transparent 65%
+        );
     box-shadow: 0 0 35px rgba(50, 140, 190, .08);
     transition: .3s ease;
 }
@@ -132,7 +144,13 @@ body {
     width: 58px;
     height: 58px;
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #a9efff, #3685a5 38%, #182d48 75%);
+    background:
+        radial-gradient(
+            circle at 35% 30%,
+            #a9efff,
+            #3685a5 38%,
+            #182d48 75%
+        );
     box-shadow:
         0 0 22px rgba(66, 217, 245, .3),
         inset -8px -8px 15px rgba(0,0,0,.45);
@@ -152,7 +170,13 @@ body {
 }
 
 .zeta-orbit.speaking .zeta-core {
-    background: radial-gradient(circle at 35% 30%, #d4c8ff, #8167d9 45%, #252044);
+    background:
+        radial-gradient(
+            circle at 35% 30%,
+            #d4c8ff,
+            #8167d9 45%,
+            #252044
+        );
     box-shadow: 0 0 35px rgba(146, 117, 255, .55);
 }
 
@@ -162,6 +186,7 @@ body {
     font-size: 12px;
     text-align: center;
     min-height: 18px;
+    overflow-wrap: anywhere;
 }
 
 .zeta-substatus {
@@ -169,6 +194,7 @@ body {
     color: var(--muted);
     font-size: 10px;
     text-align: center;
+    min-height: 14px;
 }
 
 .zeta-controls {
@@ -208,23 +234,12 @@ body {
     cursor: not-allowed;
 }
 
-.zeta-options {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 10px;
+.zeta-info {
     margin-top: 18px;
-    flex-wrap: wrap;
-}
-
-.zeta-select {
-    background: #111720;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: #b9c5d2;
-    padding: 8px 10px;
+    text-align: center;
+    color: #8290a0;
     font-size: 10px;
-    outline: none;
+    letter-spacing: .6px;
 }
 
 .zeta-footer {
@@ -245,22 +260,34 @@ body {
     .zeta-button {
         padding: 10px 12px;
     }
+
+    .zeta-orbit {
+        width: 140px;
+        height: 140px;
+    }
 }
 </style>
 </head>
 
 <body>
+
 <div class="zeta-shell">
 
     <div class="zeta-header">
         <div class="zeta-brand">
-            <div class="zeta-micro">SPEKTRAL NABIZ // AI INTERFACE</div>
+            <div class="zeta-micro">
+                SPEKTRAL NABIZ // AI INTERFACE
+            </div>
             <div class="zeta-title">ZETA</div>
         </div>
-        <div class="zeta-state" id="stateBadge">STANDBY</div>
+
+        <div class="zeta-state" id="stateBadge">
+            STANDBY
+        </div>
     </div>
 
     <div class="zeta-center">
+
         <div class="zeta-orbit" id="zetaOrbit">
             <div class="zeta-core"></div>
         </div>
@@ -272,38 +299,90 @@ body {
         <div class="zeta-substatus" id="subStatus">
             Mikrofon kapalı
         </div>
+
     </div>
 
     <div class="zeta-controls">
-        <button class="zeta-button primary" id="micButton" type="button">
+
+        <button
+            class="zeta-button primary"
+            id="micButton"
+            type="button"
+        >
             Mikrofonu Aç
         </button>
 
-        <button class="zeta-button" id="stopButton" type="button">
+        <button
+            class="zeta-button"
+            id="stopButton"
+            type="button"
+        >
             Durdur
         </button>
+
     </div>
 
-    <div class="zeta-options">
-        <label for="gainSel" style="font-size:10px;color:#8290a0;">
-            Mikrofon hassasiyeti
-        </label>
-
-        <select class="zeta-select" id="gainSel">
-            <option value="1">Normal</option>
-            <option value="1.5">Yüksek</option>
-            <option value="2">Çok yüksek</option>
-        </select>
+    <div class="zeta-info">
+        TÜRKÇE SES TANIMA · CHROME / EDGE
     </div>
 
     <div class="zeta-footer">
         SPEKTRAL NABIZ · TÜBİTAK 2204-A · ZETA VOICE SYSTEM
     </div>
+
 </div>
 
 <script>
 (() => {
     "use strict";
+
+    /* ----------------------------------------
+       STREAMLIT BİLEŞEN HABERLEŞMESİ
+    ---------------------------------------- */
+
+    const STREAMLIT_API_VERSION = 1;
+
+    function streamlitMessage(type, extra = {}) {
+        if (!window.parent || window.parent === window) {
+            return;
+        }
+
+        window.parent.postMessage(
+            {
+                isStreamlitMessage: true,
+                type: type,
+                ...extra
+            },
+            "*"
+        );
+    }
+
+    function setComponentValue(value) {
+        streamlitMessage("streamlit:setComponentValue", {
+            dataType: "json",
+            value: value
+        });
+    }
+
+    function setFrameHeight() {
+        const shell = document.querySelector(".zeta-shell");
+
+        if (!shell) {
+            return;
+        }
+
+        const height = Math.ceil(
+            shell.getBoundingClientRect().height
+        );
+
+        streamlitMessage("streamlit:setFrameHeight", {
+            height: height
+        });
+    }
+
+    /* ----------------------------------------
+       DOM ELEMANLARI
+    ---------------------------------------- */
 
     const statusText = document.getElementById("statusText");
     const subStatus = document.getElementById("subStatus");
@@ -311,43 +390,35 @@ body {
     const orbit = document.getElementById("zetaOrbit");
     const micButton = document.getElementById("micButton");
     const stopButton = document.getElementById("stopButton");
-    const gainSel = document.getElementById("gainSel");
+
+    /* ----------------------------------------
+       DURUM DEĞİŞKENLERİ
+    ---------------------------------------- */
 
     let recognition = null;
     let micStream = null;
-    let audioContext = null;
-    let gainNode = null;
 
     let state = "off";
     let recognitionRunning = false;
-    let restartTimer = null;
     let manuallyStopped = true;
+
+    let restartTimer = null;
     let eventCounter = 0;
+    let componentDisabled = false;
 
     const SpeechRecognition =
         window.SpeechRecognition ||
         window.webkitSpeechRecognition;
 
-    function send(data) {
-        window.parent.postMessage({
-            isStreamlitMessage: true,
-            type: "streamlit:setComponentValue",
-            dataType: "json",
-            value: data
-        }, "*");
-    }
-
-    function setFrameHeight() {
-        window.parent.postMessage({
-            isStreamlitMessage: true,
-            type: "streamlit:setFrameHeight",
-            height: document.body.scrollHeight
-        }, "*");
-    }
+    /* ----------------------------------------
+       ARAYÜZ DURUMU
+    ---------------------------------------- */
 
     function setStatus(main, sub = "") {
         statusText.textContent = main;
         subStatus.textContent = sub;
+
+        requestAnimationFrame(setFrameHeight);
     }
 
     function setState(nextState) {
@@ -355,7 +426,7 @@ body {
 
         orbit.classList.toggle(
             "awake",
-            nextState === "awake" || nextState === "clap"
+            nextState === "awake"
         );
 
         orbit.classList.toggle(
@@ -366,29 +437,73 @@ body {
         const labels = {
             off: "STANDBY",
             awake: "LISTENING",
-            clap: "CLAP MODE",
             speaking: "SPEAKING"
         };
 
-        stateBadge.textContent = labels[nextState] || "STANDBY";
+        stateBadge.textContent =
+            labels[nextState] || "STANDBY";
 
         micButton.textContent =
-            nextState === "awake" || nextState === "clap"
-                ? "Mikrofon Açık"
+            nextState === "awake"
+                ? "Mikrofonu Kapat"
                 : "Mikrofonu Aç";
+
+        requestAnimationFrame(setFrameHeight);
     }
 
     function clearRestartTimer() {
-        if (restartTimer) {
+        if (restartTimer !== null) {
             clearTimeout(restartTimer);
             restartTimer = null;
         }
     }
 
+    /* ----------------------------------------
+       STREAMLIT'E OLAY GÖNDERME
+    ---------------------------------------- */
+
+    function sendCommand(command, alternatives = []) {
+        const text = String(command || "").trim();
+
+        if (!text) {
+            return;
+        }
+
+        eventCounter++;
+
+        setComponentValue({
+            type: "command",
+            command: text,
+            heard: text,
+            alternatives: alternatives,
+            event_id:
+                "zeta-" +
+                Date.now() +
+                "-" +
+                eventCounter
+        });
+    }
+
+    function sendState(nextState) {
+        setComponentValue({
+            type: "componentState",
+            state: nextState,
+            event_id: "zeta-state-" + Date.now()
+        });
+    }
+
+    /* ----------------------------------------
+       MİKROFON
+    ---------------------------------------- */
+
     async function openMic() {
-        if (!navigator.mediaDevices ||
-            !navigator.mediaDevices.getUserMedia) {
-            throw new Error("Bu tarayıcı mikrofon erişimini desteklemiyor.");
+        if (
+            !navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia
+        ) {
+            throw new Error(
+                "Tarayıcı mikrofon erişimini desteklemiyor. HTTPS bağlantısı ve güncel Chrome/Edge kullan."
+            );
         }
 
         if (micStream && micStream.active) {
@@ -403,106 +518,109 @@ body {
             },
             video: false
         });
-
-        try {
-            audioContext = new (
-                window.AudioContext ||
-                window.webkitAudioContext
-            )();
-
-            const source = audioContext.createMediaStreamSource(micStream);
-            gainNode = audioContext.createGain();
-
-            gainNode.gain.value = Number(gainSel.value) || 1;
-
-            source.connect(gainNode);
-
-            if (audioContext.state === "suspended") {
-                await audioContext.resume();
-            }
-        } catch (error) {
-            console.warn("Ses işleme başlatılamadı:", error);
-        }
-    }
-
-    function stopRecognition() {
-        clearRestartTimer();
-
-        if (recognition) {
-            try {
-                recognition.onend = null;
-                recognition.onerror = null;
-                recognition.stop();
-            } catch (error) {
-                console.warn(error);
-            }
-        }
-
-        recognition = null;
-        recognitionRunning = false;
     }
 
     function closeMic() {
         manuallyStopped = true;
+
+        clearRestartTimer();
+
         stopRecognition();
 
         if (micStream) {
-            micStream.getTracks().forEach(track => track.stop());
+            micStream.getTracks().forEach(track => {
+                try {
+                    track.stop();
+                } catch (error) {
+                    console.warn(error);
+                }
+            });
+
             micStream = null;
         }
 
-        if (audioContext) {
-            try {
-                audioContext.close();
-            } catch (error) {
-                console.warn(error);
-            }
-
-            audioContext = null;
-            gainNode = null;
-        }
-
         setState("off");
-        setStatus("Mikrofon kapatıldı.", "Mikrofon kapalı");
 
-        send({
-            type: "componentReady",
-            state: "off"
-        });
+        setStatus(
+            "Mikrofon kapatıldı.",
+            "Mikrofon kapalı"
+        );
+
+        sendState("off");
+    }
+
+    /* ----------------------------------------
+       KONUŞMA TANIMA
+    ---------------------------------------- */
+
+    function stopRecognition() {
+        clearRestartTimer();
+
+        const currentRecognition = recognition;
+
+        recognition = null;
+        recognitionRunning = false;
+
+        if (currentRecognition) {
+            try {
+                currentRecognition.onstart = null;
+                currentRecognition.onresult = null;
+                currentRecognition.onerror = null;
+                currentRecognition.onend = null;
+
+                currentRecognition.stop();
+            } catch (error) {
+                console.warn(
+                    "Konuşma tanıma durdurulamadı:",
+                    error
+                );
+            }
+        }
     }
 
     function scheduleRecognitionRestart(delay = 700) {
         clearRestartTimer();
 
-        if (manuallyStopped || state !== "awake") {
+        if (
+            manuallyStopped ||
+            state !== "awake" ||
+            componentDisabled
+        ) {
             return;
         }
 
         restartTimer = setTimeout(() => {
+            restartTimer = null;
             startRecognition();
         }, delay);
     }
 
     function startRecognition() {
-        if (manuallyStopped || state !== "awake") {
+        if (
+            manuallyStopped ||
+            state !== "awake" ||
+            componentDisabled
+        ) {
             return;
         }
 
         if (!SpeechRecognition) {
             setStatus(
                 "Tarayıcı konuşma tanımayı desteklemiyor.",
-                "Chrome veya Edge kullanmayı deneyin."
+                "Güncel Google Chrome veya Microsoft Edge kullan."
             );
+
             return;
         }
 
-        if (recognitionRunning) {
+        if (recognitionRunning || recognition) {
             return;
         }
 
         const r = new SpeechRecognition();
 
         recognition = r;
+
         r.lang = "tr-TR";
         r.continuous = true;
         r.interimResults = true;
@@ -512,40 +630,56 @@ body {
             recognitionRunning = true;
 
             if (state === "awake") {
-                setStatus("Zeta seni dinliyor.", "Konuşabilirsin");
+                setStatus(
+                    "Zeta seni dinliyor.",
+                    "Konuşabilirsin."
+                );
             }
         };
 
         r.onresult = event => {
             let finalText = "";
             let interimText = "";
+
             const alternatives = [];
 
-            for (let i = event.resultIndex; i < event.results.length; i++) {
+            for (
+                let i = event.resultIndex;
+                i < event.results.length;
+                i++
+            ) {
                 const result = event.results[i];
 
                 if (result.isFinal) {
-                    const transcript = result[0].transcript.trim();
+                    const transcript =
+                        result[0].transcript.trim();
 
                     if (transcript) {
                         finalText += " " + transcript;
 
-                        for (let j = 0; j < Math.min(result.length, 3); j++) {
+                        for (
+                            let j = 0;
+                            j < Math.min(result.length, 3);
+                            j++
+                        ) {
                             alternatives.push({
-                                transcript: result[j].transcript,
-                                confidence: result[j].confidence
+                                transcript:
+                                    result[j].transcript,
+                                confidence:
+                                    result[j].confidence
                             });
                         }
                     }
                 } else {
-                    interimText += " " + result[0].transcript;
+                    interimText +=
+                        " " + result[0].transcript;
                 }
             }
 
             if (interimText.trim()) {
                 setStatus(
                     "Dinleniyor: " + interimText.trim(),
-                    "Konuşman algılanıyor"
+                    "Konuşman algılanıyor."
                 );
             }
 
@@ -554,18 +688,10 @@ body {
 
                 setStatus(
                     "Algılandı: " + heard,
-                    "Zeta yanıt hazırlıyor"
+                    "Zeta yanıt hazırlıyor."
                 );
 
-                eventCounter++;
-
-                send({
-                    type: "command",
-                    command: heard,
-                    alternatives: alternatives,
-                    heard: heard,
-                    event_id: "zeta-" + Date.now() + "-" + eventCounter
-                });
+                sendCommand(heard, alternatives);
             }
         };
 
@@ -574,10 +700,15 @@ body {
 
             const error = event.error || "unknown";
 
-            console.warn("SpeechRecognition error:", error);
+            console.warn(
+                "SpeechRecognition error:",
+                error
+            );
 
-            if (error === "not-allowed" ||
-                error === "service-not-allowed") {
+            if (
+                error === "not-allowed" ||
+                error === "service-not-allowed"
+            ) {
                 manuallyStopped = true;
 
                 setStatus(
@@ -593,7 +724,7 @@ body {
 
                 setStatus(
                     "Mikrofon yakalanamadı.",
-                    "Windows mikrofon ayarını ve kullanılan mikrofonu kontrol et."
+                    "Windows mikrofon ayarlarını kontrol et."
                 );
 
                 return;
@@ -604,6 +735,7 @@ body {
                     "Konuşma tanıma bağlantı hatası.",
                     "İnternet bağlantısını kontrol et."
                 );
+
                 return;
             }
 
@@ -612,12 +744,14 @@ body {
                     "Zeta seni dinliyor.",
                     "Konuşmaya başlayabilirsin."
                 );
-            } else {
-                setStatus(
-                    "Konuşma tanıma: " + error,
-                    "Yeniden deneniyor"
-                );
+
+                return;
             }
+
+            setStatus(
+                "Konuşma tanıma hatası: " + error,
+                "Yeniden deneniyor."
+            );
         };
 
         r.onend = () => {
@@ -627,52 +761,79 @@ body {
                 recognition = null;
             }
 
-            if (!manuallyStopped && state === "awake") {
+            if (
+                !manuallyStopped &&
+                state === "awake"
+            ) {
                 scheduleRecognitionRestart(700);
             }
         };
 
         try {
-            // Standart mikrofon başlatma yöntemi.
-            // İşlenmiş MediaStreamTrack verilmez.
             r.start();
         } catch (error) {
             recognitionRunning = false;
             recognition = null;
 
-            console.warn("Recognition start error:", error);
+            console.warn(
+                "Recognition start error:",
+                error
+            );
 
             setStatus(
                 "Mikrofon başlatılamadı.",
-                "Mikrofonu kapatıp tekrar açmayı dene."
+                "Biraz bekleyip tekrar dene."
             );
+
+            scheduleRecognitionRestart(1200);
         }
     }
 
+    /* ----------------------------------------
+       MİKROFONU BAŞLAT
+    ---------------------------------------- */
+
     async function startMic() {
+        if (componentDisabled) {
+            return;
+        }
+
+        if (state === "awake") {
+            return;
+        }
+
         manuallyStopped = false;
 
-        try {
-            setStatus("Mikrofon açılıyor...", "Tarayıcı izni bekleniyor");
+        micButton.disabled = true;
 
+        setStatus(
+            "Mikrofon açılıyor...",
+            "Tarayıcı izni bekleniyor."
+        );
+
+        try {
             await openMic();
+
+            if (manuallyStopped) {
+                return;
+            }
 
             setState("awake");
 
             setStatus(
                 "Zeta seni dinliyor.",
-                "Konuşabilirsin"
+                "Konuşabilirsin."
             );
 
-            send({
-                type: "componentReady",
-                state: "awake"
-            });
+            sendState("awake");
 
             startRecognition();
 
         } catch (error) {
-            console.error("Mikrofon açılamadı:", error);
+            console.error(
+                "Mikrofon açılamadı:",
+                error
+            );
 
             manuallyStopped = true;
 
@@ -684,8 +845,23 @@ body {
                     ? error.message
                     : "Mikrofon iznini kontrol et."
             );
+
+            if (micStream) {
+                micStream.getTracks().forEach(track => {
+                    track.stop();
+                });
+
+                micStream = null;
+            }
+
+        } finally {
+            micButton.disabled = false;
         }
     }
+
+    /* ----------------------------------------
+       BUTONLAR
+    ---------------------------------------- */
 
     micButton.addEventListener("click", async () => {
         if (state === "awake") {
@@ -699,14 +875,15 @@ body {
         closeMic();
     });
 
-    gainSel.addEventListener("change", () => {
-        if (gainNode) {
-            gainNode.gain.value = Number(gainSel.value) || 1;
-        }
-    });
+    /* ----------------------------------------
+       STREAMLIT'TEN GELEN MESAJLAR
+    ---------------------------------------- */
 
-    // Streamlit'ten gelen render mesajlarını karşıla.
     window.addEventListener("message", event => {
+        if (event.source !== window.parent) {
+            return;
+        }
+
         const data = event.data;
 
         if (!data || typeof data !== "object") {
@@ -716,51 +893,82 @@ body {
         if (data.type === "streamlit:render") {
             const args = data.args || {};
 
-            if (args.compact !== undefined) {
-                document.body.classList.toggle(
-                    "compact",
-                    Boolean(args.compact)
-                );
+            componentDisabled = Boolean(args.disabled);
+
+            micButton.disabled = componentDisabled;
+            stopButton.disabled = componentDisabled;
+
+            if (componentDisabled) {
+                closeMic();
             }
+
+            requestAnimationFrame(setFrameHeight);
         }
     });
 
-    // Streamlit bileşeninin hazır olduğunu bildir.
-    send({
-        type: "componentReady",
-        state: "off"
-    });
-
-    window.parent.postMessage({
-        isStreamlitMessage: true,
-        type: "streamlit:setFrameHeight",
-        height: document.body.scrollHeight
-    }, "*");
+    /* ----------------------------------------
+       DIŞARIDAN KULLANILABİLEN ARAYÜZ
+    ---------------------------------------- */
 
     window.__zeta = {
         enterAwake: startMic,
+
         closeMic: closeMic,
+
         state: () => state,
+
         submit: command => {
             if (!command || !String(command).trim()) {
                 return;
             }
 
-            send({
-                type: "command",
-                command: String(command).trim(),
-                alternatives: [],
-                heard: String(command).trim(),
-                event_id: "zeta-manual-" + Date.now()
-            });
+            sendCommand(String(command).trim());
         }
     };
 
+    /* ----------------------------------------
+       TEMİZLİK
+    ---------------------------------------- */
+
     window.addEventListener("beforeunload", () => {
-        closeMic();
+        manuallyStopped = true;
+
+        clearRestartTimer();
+        stopRecognition();
+
+        if (micStream) {
+            micStream.getTracks().forEach(track => {
+                track.stop();
+            });
+
+            micStream = null;
+        }
     });
+
+    /* ----------------------------------------
+       STREAMLIT BİLEŞENİNİ HAZIR BİLDİR
+    ---------------------------------------- */
+
+    requestAnimationFrame(() => {
+        setFrameHeight();
+
+        streamlitMessage("streamlit:componentReady", {
+            apiVersion: STREAMLIT_API_VERSION
+        });
+    });
+
+    if ("ResizeObserver" in window) {
+        const observer = new ResizeObserver(() => {
+            setFrameHeight();
+        });
+
+        observer.observe(
+            document.querySelector(".zeta-shell")
+        );
+    }
 
 })();
 </script>
+
 </body>
 </html>
