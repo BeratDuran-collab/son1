@@ -1,5 +1,5 @@
 
-"""Analiz sayfası: ESP32/Firebase canlı EKG, analiz, öneri ve ölçüm kaydı."""
+"""Analiz sayfası: ESP32/Firebase canlı EKG, Zeta değerlendirmesi ve ölçüm kaydı."""
 from __future__ import annotations
 
 import hashlib
@@ -12,7 +12,6 @@ from html import escape
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
-import streamlit.components.v1 as components
 
 import test_signal
 import ui_state
@@ -32,7 +31,7 @@ from record_manager import complete_measurement, next_default_name, tr_accusativ
 # ---------------------------------------------------------------------
 
 def _to_float_array(value) -> np.ndarray:
-    """Firebase'den gelen farklı veri biçimlerini güvenli NumPy dizisine çevirir."""
+    """Firebase verisini güvenli NumPy dizisine çevirir."""
     if value is None:
         return np.asarray([], dtype=float)
 
@@ -76,7 +75,7 @@ def _to_float_array(value) -> np.ndarray:
 
 
 def _parse_packet_samples(payload) -> np.ndarray:
-    """Önce mevcut ECG parser'ını, gerekirse doğrudan veri okumayı kullanır."""
+    """ECG parser ile veriyi okumayı dener; gerekirse doğrudan okur."""
     try:
         parsed = _to_float_array(parse_samples(payload))
         if parsed.size:
@@ -92,7 +91,7 @@ def _fallback_metrics(
     fs: float,
     message: str
 ) -> dict:
-    """Analiz henüz yapılamadığında güvenli metrik yapısı döndürür."""
+    """Analiz yapılamadığında güvenli metrik yapısı döndürür."""
     duration = sample_count / fs if fs > 0 else 0.0
 
     return {
@@ -196,7 +195,7 @@ def _plot_samples(
 
 
 def _safe_number(value, digits: int = 1, suffix: str = "") -> str:
-    """None, NaN veya hatalı metrik değerlerinin arayüzü çökertmesini önler."""
+    """Hatalı metrik değerlerini güvenli biçimde gösterir."""
     try:
         number = float(value)
 
@@ -210,7 +209,7 @@ def _safe_number(value, digits: int = 1, suffix: str = "") -> str:
 
 
 # ---------------------------------------------------------------------
-# KULLANICININ DUYGU BİLDİRİMİ
+# DUYGU BİLDİRİMİ
 # ---------------------------------------------------------------------
 
 def _normalize_emotion_text(value: str) -> str:
@@ -240,10 +239,10 @@ def _normalize_emotion_text(value: str) -> str:
 
 def _self_report_frequency(emotion_text: str):
     """
-    Frekansı EKG'den değil, kullanıcının kendi duygu bildiriminden seçer.
+    Frekans eşleştirmesini yalnızca kullanıcının duygu bildiriminden yapar.
 
-    Bu eşleştirme deneysel bir sınıflandırmadır.
-    Frekansların belirli duyguları tedavi ettiği iddiası taşımaz.
+    Bu eşleştirme deneysel niteliktedir.
+    Frekansların duyguları tedavi ettiği iddiasını taşımaz.
     """
     text_value = _normalize_emotion_text(emotion_text)
 
@@ -340,8 +339,8 @@ def _self_report_frequency(emotion_text: str):
         "label": selected["label"],
         "hz": selected["hz"],
         "message": (
-            "Frekans, EKG ölçümünden değil, kendi duygu bildiriminizden "
-            "seçilmiştir."
+            "Değerlendirme kendi duygu bildiriminize dayanmaktadır. "
+            "Frekans eşleştirmesi deneysel amaçlıdır."
         )
     }
 
@@ -351,11 +350,7 @@ def _self_report_frequency(emotion_text: str):
 # ---------------------------------------------------------------------
 
 def _emotion_recommendations(label: str) -> dict:
-    """
-    Katılımcının kendi duygu bildirimine göre günlük öneriler üretir.
-
-    Bunlar tanı veya tedavi değildir; genel iyi oluş önerileridir.
-    """
+    """Duygu bildirimine göre genel iyi oluş önerileri döndürür."""
 
     recommendations = {
         "gergin / öfkeli": {
@@ -462,354 +457,382 @@ def _emotion_recommendations(label: str) -> dict:
 
 
 # ---------------------------------------------------------------------
-# METALİK ÖNERİ KARTI
+# ÖLÇÜM KAYDI
 # ---------------------------------------------------------------------
 
-def _render_silver_card(
-    title: str,
-    items: list,
-    subtitle: str = ""
-) -> None:
-    """Metalik gümüş görünümlü öneri kartı oluşturur."""
+def finish_measurement(
+    cfg: dict,
+    uid: str,
+    metrics: dict
+) -> tuple[bool, str]:
+    """Ölçümü kaydeder ve sonraki ölçüm için tamponu temizler."""
 
-    safe_title = escape(str(title), quote=True)
-    safe_subtitle = escape(str(subtitle), quote=True)
+    if not metrics.get("is_valid"):
+        return (
+            False,
+            "Ölçüm geçerli olmadığı için kaydedilmedi: "
+            f"{metrics.get('quality', 'Analiz tamamlanmadı')}."
+        )
 
-    item_html = "".join(
-        f"""
-        <li>
-            <span class="sn-bullet"></span>
-            <span>{escape(str(item), quote=True)}</span>
-        </li>
+    name = str(cfg.get("record_name") or "Ölçüm").strip()
+
+    if not name:
+        name = "Ölçüm"
+
+    try:
+        complete_measurement(
+            name,
+            metrics,
+            cfg.get("stimulus", "")
+        )
+    except Exception as exc:
+        return False, f"Ölçüm kaydı oluşturulamadı: {exc}"
+
+    try:
+        save_subject_records(
+            uid,
+            st.session_state.get("subject_records", []),
+            st.session_state.get("auth_token")
+        )
+
+        msg = f"{name} kaydedildi ve sonraki veriye geçildi."
+
+    except Exception as exc:
+        msg = (
+            f"{name} bu oturumda kaydedildi ancak buluta "
+            f"yazılamadı: {exc}"
+        )
+
+    st.session_state.stream_buffer = []
+    st.session_state.last_seq_seen = None
+    st.session_state.last_packet_fingerprint = None
+    st.session_state.test_key = None
+    st.session_state.pop("last_fetch_epoch", None)
+
+    st.session_state.pop("zeta_self_report_result", None)
+    st.session_state.pop("zeta_self_report_text", None)
+
+    try:
+        st.session_state.record_seq = (
+            int(st.session_state.get("record_seq", 0)) + 1
+        )
+
+        cfg["record_name"] = next_default_name(
+            name,
+            st.session_state.record_seq
+        )
+
+    except Exception:
+        cfg["record_name"] = f"{name} - Sonraki"
+
+    return True, msg
+
+
+# ---------------------------------------------------------------------
+# TEK METALİK GÜMÜŞ KUTU
+# ---------------------------------------------------------------------
+
+def _render_zeta_emotion_box(reco) -> None:
+    """
+    Fizyolojik değerlendirme, duygu girişi ve bütün önerileri
+    tek bir Streamlit metalik kutusu içinde gösterir.
+    """
+
+    st.markdown(
         """
-        for item in items
-        if str(item).strip()
-    )
-
-    html_content = f"""
-    <!doctype html>
-    <html lang="tr">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-
         <style>
-            * {{
-                box-sizing: border-box;
-            }}
+        /* Tek metalik kutunun dış görünümü */
+        div[data-testid="stVerticalBlockBorderWrapper"] {
+            background:
+                linear-gradient(
+                    145deg,
+                    rgba(57,62,69,.97) 0%,
+                    rgba(27,30,35,.99) 36%,
+                    rgba(43,48,55,.98) 70%,
+                    rgba(22,25,29,.99) 100%
+                ) !important;
 
-            html, body {{
-                margin: 0;
-                padding: 0;
-                background: transparent;
-                color: #e7ebf0;
-                font-family: Manrope, Arial, sans-serif;
-            }}
+            border: 1px solid rgba(202,211,222,.43) !important;
+            border-radius: 17px !important;
 
-            .sn-card {{
-                width: 100%;
-                padding: 21px 22px;
-                border-radius: 14px;
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.15),
+                inset 0 -1px 0 rgba(0,0,0,.30),
+                0 12px 32px rgba(0,0,0,.22) !important;
+        }
 
-                background:
-                    linear-gradient(
-                        145deg,
-                        rgba(42,46,52,.98),
-                        rgba(17,19,23,.99) 52%,
-                        rgba(31,35,41,.98)
-                    );
+        /* Kutunun içindeki yazı alanı */
+        div[data-testid="stTextArea"] textarea {
+            background:
+                linear-gradient(
+                    145deg,
+                    #e5e8ec 0%,
+                    #bdc4cc 38%,
+                    #f0f2f4 62%,
+                    #aeb7c1 100%
+                ) !important;
 
-                border: 1px solid rgba(205,214,225,.27);
+            color: #171b20 !important;
+            -webkit-text-fill-color: #171b20 !important;
 
-                box-shadow:
-                    inset 0 1px 0 rgba(255,255,255,.12),
-                    inset 0 -1px 0 rgba(0,0,0,.30),
-                    0 10px 28px rgba(0,0,0,.22);
-            }}
+            border: 1px solid #8d98a5 !important;
+            border-radius: 10px !important;
 
-            .sn-eyebrow {{
-                color: #aab3bf;
-                font-size: 10px;
-                font-weight: 700;
-                letter-spacing: .17em;
-                text-transform: uppercase;
-                margin-bottom: 8px;
-            }}
+            font-family: Manrope, Arial, sans-serif !important;
+            font-size: 14px !important;
+            font-weight: 500 !important;
 
-            .sn-title {{
-                color: #f0f2f5;
-                font-size: 16px;
-                font-weight: 700;
-                line-height: 1.5;
-            }}
+            box-shadow:
+                inset 0 1px 2px rgba(255,255,255,.85),
+                inset 0 -2px 5px rgba(50,60,72,.12),
+                0 4px 12px rgba(0,0,0,.13) !important;
+        }
 
-            .sn-subtitle {{
-                color: #aeb7c2;
-                font-size: 12px;
-                line-height: 1.7;
-                margin-top: 7px;
-            }}
+        div[data-testid="stTextArea"] textarea::placeholder {
+            color: #505b67 !important;
+            -webkit-text-fill-color: #505b67 !important;
+            opacity: .9 !important;
+        }
 
-            .sn-divider {{
-                height: 1px;
-                margin: 15px 0;
-                background:
-                    linear-gradient(
-                        90deg,
-                        rgba(220,227,236,.28),
-                        rgba(220,227,236,.05)
-                    );
-            }}
+        div[data-testid="stTextArea"] textarea:focus {
+            border-color: #e0e7ef !important;
+            box-shadow:
+                0 0 0 2px rgba(215,225,237,.20),
+                inset 0 1px 2px rgba(255,255,255,.85),
+                0 4px 14px rgba(0,0,0,.16) !important;
+        }
 
-            ul {{
-                list-style: none;
-                padding: 0;
-                margin: 0;
-            }}
+        /* Kutudaki metin renkleri */
+        div[data-testid="stVerticalBlockBorderWrapper"] h3,
+        div[data-testid="stVerticalBlockBorderWrapper"] h4 {
+            color: #edf0f4 !important;
+            font-family: Manrope, Arial, sans-serif !important;
+        }
 
-            li {{
-                display: flex;
-                align-items: flex-start;
-                gap: 11px;
-                color: #d1d7df;
-                font-size: 13px;
-                line-height: 1.75;
-                margin: 9px 0;
-            }}
+        div[data-testid="stVerticalBlockBorderWrapper"] p,
+        div[data-testid="stVerticalBlockBorderWrapper"] li {
+            color: #d0d6de;
+            font-family: Manrope, Arial, sans-serif !important;
+        }
 
-            .sn-bullet {{
-                flex: 0 0 6px;
-                width: 6px;
-                height: 6px;
-                margin-top: 8px;
-                border-radius: 50%;
-                background: #c5ced9;
-                box-shadow: 0 0 7px rgba(210,220,232,.25);
-            }}
+        /* Kutunun içindeki butonlar */
+        div[data-testid="stVerticalBlockBorderWrapper"] button {
+            border-radius: 9px !important;
+            font-family: Manrope, Arial, sans-serif !important;
+            font-weight: 600 !important;
+        }
+
+        /* Sonuçların arasındaki varsayılan çizgileri gizle */
+        div[data-testid="stVerticalBlockBorderWrapper"] hr {
+            display: none !important;
+        }
         </style>
-    </head>
-
-    <body>
-        <section class="sn-card">
-            <div class="sn-eyebrow">SPEKTRAL NABIZ · ZETA</div>
-            <div class="sn-title">{safe_title}</div>
-
-            {f'<div class="sn-subtitle">{safe_subtitle}</div>' if safe_subtitle else ''}
-
-            <div class="sn-divider"></div>
-
-            <ul>
-                {item_html}
-            </ul>
-        </section>
-    </body>
-    </html>
-    """
-
-    estimated_height = max(145, 100 + len(items) * 48)
-
-    components.html(
-        html_content,
-        height=estimated_height,
-        scrolling=False
+        """,
+        unsafe_allow_html=True
     )
 
+    # Bütün Zeta ve duygu içeriği aynı container içinde.
+    with st.container(border=True):
 
-# ---------------------------------------------------------------------
-# FİZYOLOJİK DEĞERLENDİRME KARTI
-# ---------------------------------------------------------------------
+        st.markdown("### ZETA · DUYGU VE FİZYOLOJİK DEĞERLENDİRME")
 
-def _recommendation_card(reco) -> None:
-    """
-    Yalnızca fizyolojik değerlendirmeyi gösterir.
-    Duyguya özel ve günlük yaşam önerileri ayrı bölümlerdedir.
-    """
+        st.caption(
+            "Spektral Nabız · Katılımcı bildirimi ve biyometrik değerlendirme"
+        )
 
-    def get_value(name, default="—"):
-        if isinstance(reco, dict):
-            value = reco.get(name, default)
+        # ---------------------------------------------------------
+        # FİZYOLOJİK DEĞERLENDİRME
+        # ---------------------------------------------------------
+
+        if reco:
+
+            def get_value(name, default="—"):
+                if isinstance(reco, dict):
+                    value = reco.get(name, default)
+                else:
+                    value = getattr(reco, name, default)
+
+                if value is None or str(value).strip() == "":
+                    return default
+
+                return str(value)
+
+            st.markdown("#### Fizyolojik değerlendirme")
+
+            st.markdown(
+                f"**{get_value('label', 'Fizyolojik değerlendirme')}**"
+            )
+
+            st.caption(
+                f"Güven düzeyi: {get_value('confidence', 'Belirtilmedi')}"
+            )
+
+            basis = get_value("basis", "")
+            summary = get_value("summary", "")
+            breathing = get_value(
+                "breathing",
+                "Şu an özel bir nefes önerisi bulunmuyor."
+            )
+
+            if basis and basis != "—":
+                st.markdown(f"**Değerlendirme dayanağı:** {basis}")
+
+            if summary and summary != "—":
+                st.write(summary)
+
+            if breathing and breathing != "—":
+                st.markdown("**Nefes önerisi**")
+                st.write(breathing)
+
+            st.caption(
+                "EKG tek başına kişinin duygusunu belirleyemez. "
+                "Bu bölüm fizyolojik ölçüm verilerini değerlendirir."
+            )
+
         else:
-            value = getattr(reco, name, default)
 
-        if value is None or str(value).strip() == "":
-            return default
+            st.markdown("#### Fizyolojik değerlendirme")
 
-        return escape(str(value), quote=True)
+            st.caption(
+                "Fizyolojik değerlendirme için yeterli ve kaliteli "
+                "EKG verisi bekleniyor."
+            )
 
-    label = get_value("label", "Fizyolojik değerlendirme")
-    confidence = get_value("confidence", "Belirtilmedi")
-    basis = get_value("basis", "")
-    summary = get_value("summary", "")
-    breathing = get_value(
-        "breathing",
-        "Şu an özel bir nefes önerisi bulunmuyor."
-    )
+        # ---------------------------------------------------------
+        # KATILIMCININ DUYGU BİLDİRİMİ
+        # ---------------------------------------------------------
 
-    html_content = f"""
-    <!doctype html>
-    <html lang="tr">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        st.markdown("#### Nasıl hissediyorsunuz?")
 
-        <style>
-            * {{
-                box-sizing: border-box;
-            }}
+        st.write(
+            "Şu anda nasıl hissettiğinizi kendi kelimelerinizle yazın. "
+            "Zeta, değerlendirmesini bu bildirime göre oluşturacaktır."
+        )
 
-            html, body {{
-                margin: 0;
-                padding: 0;
-                background: transparent;
-                color: #e5e9ee;
-                font-family: Manrope, Arial, sans-serif;
-            }}
+        st.text_area(
+            "Duygu bildiriminiz",
+            key="zeta_self_report_text",
+            height=105,
+            placeholder=(
+                "Örneğin: Şu anda biraz gerginim ve endişeli hissediyorum..."
+            ),
+            label_visibility="collapsed"
+        )
 
-            .sn-reco-card {{
-                width: 100%;
-                padding: 22px;
-                border-radius: 15px;
+        if st.button(
+            "Duygu durumumu değerlendir",
+            key="evaluate_self_report",
+            type="primary",
+            use_container_width=True
+        ):
+            result = _self_report_frequency(
+                st.session_state.get("zeta_self_report_text", "")
+            )
 
-                background:
-                    linear-gradient(
-                        145deg,
-                        rgba(39,43,49,.98),
-                        rgba(12,14,17,.99) 58%,
-                        rgba(27,31,37,.98)
-                    );
+            st.session_state["zeta_self_report_result"] = result
 
-                border: 1px solid rgba(200,209,220,.27);
+        emotion_result = st.session_state.get(
+            "zeta_self_report_result"
+        )
 
-                box-shadow:
-                    inset 0 1px 0 rgba(255,255,255,.09),
-                    0 12px 32px rgba(0,0,0,.24);
-            }}
+        # ---------------------------------------------------------
+        # ZEТA'NIN DUYGU DEĞERLENDİRMESİ VE ÖNERİLERİ
+        # ---------------------------------------------------------
 
-            .sn-reco-top {{
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                flex-wrap: wrap;
-                gap: 10px;
-                padding-bottom: 16px;
-                border-bottom: 1px solid rgba(190,199,210,.17);
-            }}
+        if emotion_result:
 
-            .sn-reco-eyebrow {{
-                color: #aab4c0;
-                font-size: 10px;
-                letter-spacing: .16em;
-                text-transform: uppercase;
-                margin-bottom: 7px;
-            }}
+            if emotion_result.get("status") == "ok":
 
-            .sn-reco-title {{
-                color: #f0f2f5;
-                font-size: 18px;
-                font-weight: 700;
-                line-height: 1.4;
-            }}
+                selected_label = emotion_result["label"]
+                selected_hz = int(emotion_result["hz"])
 
-            .sn-reco-confidence {{
-                color: #d5dbe3;
-                border: 1px solid rgba(200,209,220,.25);
-                background: rgba(255,255,255,.055);
-                border-radius: 30px;
-                padding: 7px 12px;
-                font-size: 12px;
-                white-space: nowrap;
-            }}
+                st.markdown("#### Zeta'nın duygu değerlendirmesi")
 
-            .sn-reco-basis {{
-                margin-top: 16px;
-                padding: 11px 13px;
-                border-radius: 9px;
-                background: rgba(255,255,255,.055);
-                border: 1px solid rgba(200,209,220,.15);
-                color: #cbd3dd;
-                font-size: 12px;
-                line-height: 1.7;
-            }}
+                st.markdown(
+                    f"**Bildiriminiz:** {selected_label}"
+                )
 
-            .sn-reco-section {{
-                margin-top: 19px;
-            }}
+                st.write(
+                    "Yazdığınız ifadede bu duygu kategorisi öne çıkıyor. "
+                    "Bu sonuç, kendi beyanınıza dayalı deneysel bir "
+                    "değerlendirmedir; EKG üzerinden duygu tespiti değildir."
+                )
 
-            .sn-reco-section-title {{
-                color: #e0e5eb;
-                font-size: 14px;
-                font-weight: 700;
-                margin-bottom: 8px;
-            }}
+                emotion_data = _emotion_recommendations(
+                    selected_label
+                )
 
-            .sn-reco-text {{
-                color: #bdc6d1;
-                font-size: 13px;
-                line-height: 1.8;
-                margin: 0;
-            }}
+                # Duyguya özel öneriler
+                st.markdown("#### Size yönelik öneriler")
 
-            .sn-reco-note {{
-                margin-top: 20px;
-                padding-top: 13px;
-                border-top: 1px solid rgba(190,199,210,.15);
-                color: #929daa;
-                font-size: 11px;
-                line-height: 1.7;
-            }}
-        </style>
-    </head>
+                for item in emotion_data["immediate"]:
+                    st.markdown(f"- {item}")
 
-    <body>
-        <div class="sn-reco-card">
+                # Frekans önerisi
+                st.markdown("#### Deneysel frekans dinletisi")
 
-            <div class="sn-reco-top">
-                <div>
-                    <div class="sn-reco-eyebrow">
-                        ZETA · FİZYOLOJİK DEĞERLENDİRME
-                    </div>
-                    <div class="sn-reco-title">{label}</div>
-                </div>
+                st.markdown(
+                    f"**Önerilen deneysel frekans: {selected_hz} Hz**"
+                )
 
-                <div class="sn-reco-confidence">
-                    Güven: {confidence}
-                </div>
-            </div>
+                st.caption(
+                    "Bu frekans eşleştirmesi deneysel amaçlıdır. "
+                    "Belirli bir frekansın belirli bir duyguyu "
+                    "değiştirdiği veya tedavi ettiği kanıtlanmış değildir."
+                )
 
-            <div class="sn-reco-basis">{basis}</div>
+                if st.button(
+                    "Önerilen frekansı dinlet",
+                    key="play_self_report_frequency",
+                    type="primary",
+                    use_container_width=True
+                ):
+                    try:
+                        zeta.say(
+                            (
+                                "Kendi duygu bildiriminize göre seçilen "
+                                f"deneysel ses frekansı {selected_hz} hertz."
+                            ),
+                            tone_hz=selected_hz
+                        )
 
-            <div class="sn-reco-section">
-                <div class="sn-reco-section-title">
-                    Fizyolojik değerlendirme
-                </div>
+                        st.success(
+                            "Ses isteği Zeta'ya gönderildi."
+                        )
 
-                <p class="sn-reco-text">{summary}</p>
-            </div>
+                    except Exception as exc:
+                        st.warning(
+                            f"Ses isteği gönderilemedi: {exc}"
+                        )
 
-            <div class="sn-reco-section">
-                <div class="sn-reco-section-title">
-                    Nefes önerisi
-                </div>
+                # Günlük yaşam önerileri
+                st.markdown("#### Günlük yaşam önerileri")
 
-                <p class="sn-reco-text">{breathing}</p>
-            </div>
+                for item in emotion_data["daily"]:
+                    st.markdown(f"- {item}")
 
-            <div class="sn-reco-note">
-                Bu değerlendirme mevcut EKG ölçümünden elde edilen
-                fizyolojik verilere dayanır. EKG tek başına kişinin
-                duygusunu belirleyemez. Bu çıktı tıbbi tanı değildir.
-            </div>
+            else:
 
-        </div>
-    </body>
-    </html>
-    """
+                st.warning(
+                    emotion_result.get(
+                        "message",
+                        "Duygu bildirimi değerlendirilemedi."
+                    )
+                )
 
-    components.html(
-        html_content,
-        height=390,
-        scrolling=False
-    )
+        else:
+
+            st.caption(
+                "Duygu bildiriminizi yazıp değerlendirme düğmesine "
+                "bastığınızda Zeta'nın duyguya özel ve günlük yaşam "
+                "önerileri bu kutunun içinde görüntülenecektir."
+            )
+
+        st.caption(
+            "Bilimsel not: Duygu bildirimi katılımcının öznel beyanıdır. "
+            "Ses frekansı eşleştirmeleri deneysel niteliktedir; "
+            "tıbbi tanı veya tedavi önerisi değildir."
+        )
 
 
 # ---------------------------------------------------------------------
@@ -823,15 +846,11 @@ def _acquire(
     manual: bool,
     allow_legacy_shared: bool = False
 ) -> None:
-    """
-    Test sinyali veya Firebase verisini alır.
-    Grafik için 100 örnek birikmesini beklemez.
-    """
+    """Test sinyali veya Firebase verisini alır."""
 
     window = max(1, int(float(BUFFER_SECONDS) * fs))
 
-    # ---------------- TEST SİNYALİ ----------------
-
+    # TEST SİNYALİ
     if cfg.get("test_mode", False):
         key = (
             cfg.get("test_scenario"),
@@ -865,8 +884,7 @@ def _acquire(
 
         return
 
-    # ---------------- FIREBASE CANLI VERİ ----------------
-
+    # FIREBASE CANLI VERİ
     try:
         packets, status, live = fetch_group_packets(
             cfg.get("group_id", ""),
@@ -1128,62 +1146,7 @@ def render(cfg: dict, user: dict) -> None:
         st.error("Örnekleme frekansı geçersiz.")
         return
 
-    # -------------------------------------------------------------
-    # METALİK GÜMÜŞ DUYGU GİRİŞ ALANI TASARIMI
-    # -------------------------------------------------------------
-
-    st.markdown(
-        """
-        <style>
-        div[data-testid="stTextArea"] textarea {
-            background:
-                linear-gradient(
-                    145deg,
-                    #e2e5e9 0%,
-                    #bfc5cc 35%,
-                    #eef0f3 58%,
-                    #aeb6c0 100%
-                ) !important;
-
-            color: #171b20 !important;
-            -webkit-text-fill-color: #171b20 !important;
-
-            border: 1px solid #8e98a5 !important;
-            border-radius: 11px !important;
-
-            font-family: Manrope, Arial, sans-serif !important;
-            font-size: 14px !important;
-            font-weight: 500 !important;
-
-            box-shadow:
-                inset 0 1px 2px rgba(255,255,255,.8),
-                inset 0 -2px 5px rgba(50,60,72,.12),
-                0 5px 15px rgba(0,0,0,.16) !important;
-
-            transition: border-color .2s ease,
-                        box-shadow .2s ease !important;
-        }
-
-        div[data-testid="stTextArea"] textarea::placeholder {
-            color: #515b67 !important;
-            -webkit-text-fill-color: #515b67 !important;
-            opacity: .85 !important;
-        }
-
-        div[data-testid="stTextArea"] textarea:focus {
-            border-color: #dce4ee !important;
-
-            box-shadow:
-                0 0 0 2px rgba(190,205,222,.18),
-                inset 0 1px 2px rgba(255,255,255,.8),
-                0 5px 18px rgba(0,0,0,.20) !important;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True
-    )
-
-    # Ana kolonlar: mevcut sayfa düzeni korunur.
+    # ANA KOLONLAR
     left, right = st.columns([1, 2])
 
     with left:
@@ -1368,7 +1331,7 @@ def render(cfg: dict, user: dict) -> None:
         st.rerun()
 
     # -------------------------------------------------------------
-    # SAĞ PANEL: EKG VE ANALİZ
+    # SAĞ PANEL: EKG VE TEK METALİK ZETA KUTUSU
     # -------------------------------------------------------------
 
     with right:
@@ -1377,7 +1340,7 @@ def render(cfg: dict, user: dict) -> None:
             f"Canlı EKG — {cfg.get('record_name', 'Ölçüm')}"
         )
 
-        # İlk örnek geldiği anda grafik çizilir.
+        # 100 örnek şartı olmadan ilk veriyle grafik.
         if plot_data.size:
 
             try:
@@ -1541,143 +1504,10 @@ def render(cfg: dict, user: dict) -> None:
             st.caption(str(note))
 
         # ---------------------------------------------------------
-        # FİZYOLOJİK DEĞERLENDİRME
+        # BÜTÜN ZETA / DUYGU İÇERİĞİ TEK KUTUDA
         # ---------------------------------------------------------
 
-        if reco:
-
-            st.subheader("Zeta değerlendirmesi")
-
-            _recommendation_card(reco)
-
-        # ---------------------------------------------------------
-        # KATILIMCININ DUYGU BİLDİRİMİ
-        # ---------------------------------------------------------
-
-        st.markdown("#### Nasıl hissediyorsunuz?")
-
-        st.caption(
-            "Kendi duygu durumunuzu kendi kelimelerinizle yazın. "
-            "Bu değerlendirme EKG'den duygu çıkarmaya çalışmaz; "
-            "yazdığınız ifadeyi esas alır."
-        )
-
-        st.text_area(
-            "Duygu bildiriminiz",
-            key="zeta_self_report_text",
-            height=105,
-            placeholder=(
-                "Örneğin: Şu anda biraz gerginim ve endişeli hissediyorum..."
-            ),
-            label_visibility="collapsed"
-        )
-
-        if st.button(
-            "Duygu bildirimi değerlendir",
-            key="evaluate_self_report",
-            use_container_width=True
-        ):
-            result = _self_report_frequency(
-                st.session_state.get("zeta_self_report_text", "")
-            )
-
-            st.session_state["zeta_self_report_result"] = result
-
-        emotion_result = st.session_state.get(
-            "zeta_self_report_result"
-        )
-
-        # ---------------------------------------------------------
-        # DUYGUYA ÖZEL ÖNERİLER
-        # ---------------------------------------------------------
-
-        if emotion_result:
-
-            if emotion_result.get("status") == "ok":
-
-                selected_label = emotion_result["label"]
-                selected_hz = emotion_result["hz"]
-
-                st.markdown(" ")
-
-                st.markdown("#### Duygu bildiriminize göre öneriler")
-
-                st.success(
-                    f"Algılanan duygu bildirimi: {selected_label}"
-                )
-
-                st.caption(
-                    f"Deneysel ses frekansı eşleştirmesi: {selected_hz} Hz"
-                )
-
-                emotion_data = _emotion_recommendations(
-                    selected_label
-                )
-
-                _render_silver_card(
-                    "Şu an için öneriler",
-                    emotion_data["immediate"],
-                    "Duygu bildiriminize göre değerlendirebileceğiniz "
-                    "kısa ve uygulanabilir öneriler."
-                )
-
-                st.markdown(" ")
-
-                if st.button(
-                    "Duygu bildirimime göre sesi dinlet",
-                    key="play_self_report_frequency",
-                    type="primary",
-                    use_container_width=True
-                ):
-                    try:
-                        zeta.say(
-                            (
-                                f"Kendi duygu bildiriminize göre seçilen "
-                                f"deneysel ses frekansı "
-                                f"{selected_hz} hertz."
-                            ),
-                            tone_hz=int(selected_hz)
-                        )
-
-                        st.success(
-                            "Ses isteği Zeta'ya gönderildi."
-                        )
-
-                    except Exception as exc:
-                        st.warning(
-                            f"Ses oynatma başlatılamadı: {exc}"
-                        )
-
-                # -------------------------------------------------
-                # GÜNLÜK YAŞAM ÖNERİLERİ
-                # Duygu yazma ve değerlendirme alanının ALTINDA
-                # -------------------------------------------------
-
-                st.markdown(" ")
-                st.markdown("#### Günlük yaşam önerileri")
-
-                _render_silver_card(
-                    "Günlük rutininizde değerlendirebileceğiniz öneriler",
-                    emotion_data["daily"],
-                    "Bunlar genel iyi oluş önerileridir. "
-                    "Kişisel ihtiyaçlarınıza göre değerlendirin."
-                )
-
-            else:
-
-                st.warning(
-                    emotion_result.get(
-                        "message",
-                        "Duygu bildirimi değerlendirilemedi."
-                    )
-                )
-
-        st.caption(
-            "Bilimsel not: Duygu bildirimi katılımcının öznel beyanıdır. "
-            "Frekans eşleştirmesi deneysel amaçlıdır. Belirli bir "
-            "frekansın duyguyu değiştirdiği veya tedavi ettiği "
-            "kanıtlanmış değildir. EKG tek başına duygu belirlemez."
-        )
+        _render_zeta_emotion_box(reco)
 
         # ---------------------------------------------------------
         # ÖLÇÜMÜ BİTİR
@@ -1723,75 +1553,3 @@ def render(cfg: dict, user: dict) -> None:
 
         time.sleep(poll_interval)
         st.rerun()
-
-
-# ---------------------------------------------------------------------
-# ÖLÇÜM KAYDI
-# ---------------------------------------------------------------------
-
-def finish_measurement(
-    cfg: dict,
-    uid: str,
-    metrics: dict
-) -> tuple[bool, str]:
-    """Ölçümü kaydeder ve sonraki ölçüm için tamponu temizler."""
-
-    if not metrics.get("is_valid"):
-        return (
-            False,
-            "Ölçüm geçerli olmadığı için kaydedilmedi: "
-            f"{metrics.get('quality', 'Analiz tamamlanmadı')}."
-        )
-
-    name = str(cfg.get("record_name") or "Ölçüm").strip()
-
-    if not name:
-        name = "Ölçüm"
-
-    try:
-        complete_measurement(
-            name,
-            metrics,
-            cfg.get("stimulus", "")
-        )
-    except Exception as exc:
-        return False, f"Ölçüm kaydı oluşturulamadı: {exc}"
-
-    try:
-        save_subject_records(
-            uid,
-            st.session_state.get("subject_records", []),
-            st.session_state.get("auth_token")
-        )
-
-        msg = f"{name} kaydedildi ve sonraki veriye geçildi."
-
-    except Exception as exc:
-        msg = (
-            f"{name} bu oturumda kaydedildi ancak buluta "
-            f"yazılamadı: {exc}"
-        )
-
-    st.session_state.stream_buffer = []
-    st.session_state.last_seq_seen = None
-    st.session_state.last_packet_fingerprint = None
-    st.session_state.test_key = None
-    st.session_state.pop("last_fetch_epoch", None)
-
-    st.session_state.pop("zeta_self_report_result", None)
-    st.session_state.pop("zeta_self_report_text", None)
-
-    try:
-        st.session_state.record_seq = (
-            int(st.session_state.get("record_seq", 0)) + 1
-        )
-
-        cfg["record_name"] = next_default_name(
-            name,
-            st.session_state.record_seq
-        )
-
-    except Exception:
-        cfg["record_name"] = f"{name} - Sonraki"
-
-    return True, msg
