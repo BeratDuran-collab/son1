@@ -1,4 +1,3 @@
-
 """Zeta: sesli komut arayüzü, komut yürütme ve sesli yanıt sistemi.
 
 Akış:
@@ -38,10 +37,58 @@ from voice_service import (
 )
 
 
+# ------------------------------------------------------------------
+# Dosya yolları
+# ------------------------------------------------------------------
+
 ROOT = Path(__file__).resolve().parent
+
 ANTHEM_FILE = ROOT / "assets" / "audio" / "tony_stark.mp3"
+
 ZETA_COMPONENT_DIR = ROOT / "zeta_component"
 ZETA_PLAYER_DIR = ROOT / "zeta_player"
+
+
+# ------------------------------------------------------------------
+# Genel yardımcılar
+# ------------------------------------------------------------------
+
+def _session_value(key: str, default=None):
+    """Session State içinden güvenli değer okur."""
+    return st.session_state.get(key, default)
+
+
+def _ensure_cfg() -> dict:
+    """Uygulama ayar sözlüğünü güvenli biçimde hazırlar."""
+
+    cfg = st.session_state.get("cfg")
+
+    if not isinstance(cfg, dict):
+        cfg = {}
+
+    defaults = {
+        "test_mode": False,
+        "auto_sync": False,
+        "smooth": True,
+        "page": "Analiz",
+        "poll_interval": 3,
+        "fs": 250,
+        "stimulus": "Dinlenme (Baseline)",
+        "group_id": "",
+        "record_name": "",
+    }
+
+    for key, value in defaults.items():
+        cfg.setdefault(key, value)
+
+    st.session_state["cfg"] = cfg
+
+    return cfg
+
+
+def _error_text(exc: Exception, limit: int = 240) -> str:
+    """Hata mesajını güvenli ve kısa biçimde hazırlar."""
+    return f"{type(exc).__name__}: {str(exc)[:limit]}"
 
 
 # ------------------------------------------------------------------
@@ -50,29 +97,48 @@ ZETA_PLAYER_DIR = ROOT / "zeta_player"
 
 @st.cache_resource(show_spinner=False)
 def _registered_component(name: str, directory: str):
-    """Bileşeni ilk ihtiyaç duyulduğunda mutlak dizin yolu ile kaydeder."""
+    """Bileşeni mutlak dizin yolu ile kaydeder."""
 
     folder = Path(directory).expanduser().resolve()
     entry = folder / "index.html"
 
-    if not folder.is_dir() or not entry.is_file():
+    if not folder.is_dir():
         raise FileNotFoundError(
-            f"{name} bileşeni için index.html bulunamadı: {folder}"
+            f"{name} bileşen klasörü bulunamadı: {folder}"
         )
 
-    return declare_component(name, path=str(folder))
+    if not entry.is_file():
+        raise FileNotFoundError(
+            f"{name} bileşeninin index.html dosyası bulunamadı: {entry}"
+        )
+
+    return declare_component(
+        name,
+        path=str(folder),
+    )
 
 
 def _get_component(name: str, directory: Path):
-    """Bileşen kaydı başarısız olursa uygulamanın tamamının açılmasını engellemez."""
+    """Bileşen kaydı başarısız olursa uygulamanın tamamını durdurmaz."""
 
     try:
-        return _registered_component(name, str(directory.resolve()))
+        component = _registered_component(
+            name,
+            str(directory.resolve()),
+        )
+
+        st.session_state.pop(
+            f"component_error_{name}",
+            None,
+        )
+
+        return component
 
     except Exception as exc:
         st.session_state[f"component_error_{name}"] = (
-            f"{type(exc).__name__}: {str(exc)[:240]}"
+            _error_text(exc)
         )
+
         return None
 
 
@@ -111,32 +177,47 @@ def say(
 ) -> None:
     """Zeta'nın sesli yanıtını oturum kuyruğuna ekler."""
 
-    st.session_state.zeta_say = {
+    text = str(text or "")
+
+    st.session_state["zeta_say"] = {
         "id": uuid.uuid4().hex[:12],
-        "text": str(text or ""),
+        "text": text,
         "tone": tone_hz,
         "kind": kind,
         "payload": None,
     }
 
-    st.session_state.pop("zeta_voice_error", None)
+    st.session_state.pop(
+        "zeta_voice_error",
+        None,
+    )
 
     if kind == "anthem":
-        st.session_state.zeta_last_reply = "♪ Ses kaydı çalınıyor"
+        st.session_state["zeta_last_reply"] = (
+            "♪ Ses kaydı çalınıyor"
+        )
 
-    if kind == "speak":
-        st.session_state.zeta_last_reply = str(text or "")
-        st.session_state.zeta_last_spoken = {
-            "text": str(text or ""),
+    elif kind == "speak":
+        st.session_state["zeta_last_reply"] = text
+
+        st.session_state["zeta_last_spoken"] = {
+            "text": text,
             "tone": tone_hz,
         }
 
-        history = st.session_state.setdefault("zeta_history", [])
+        history = st.session_state.setdefault(
+            "zeta_history",
+            [],
+        )
+
+        if not isinstance(history, list):
+            history = []
+            st.session_state["zeta_history"] = history
 
         history.append({
             "t": time.strftime("%H:%M:%S"),
             "heard": st.session_state.get("zeta_heard", ""),
-            "reply": str(text or ""),
+            "reply": text,
         })
 
         del history[:-8]
@@ -144,9 +225,16 @@ def say(
 
 @st.cache_resource(show_spinner=False)
 def _anthem_b64() -> str:
-    """Proje ses kaydını önbelleğe alarak Base64 biçiminde döndürür."""
+    """Proje ses kaydını Base64 biçiminde döndürür."""
 
-    return base64.b64encode(ANTHEM_FILE.read_bytes()).decode("ascii")
+    if not ANTHEM_FILE.is_file():
+        raise FileNotFoundError(
+            f"Ses dosyası bulunamadı: {ANTHEM_FILE}"
+        )
+
+    return base64.b64encode(
+        ANTHEM_FILE.read_bytes()
+    ).decode("ascii")
 
 
 def _player_payload(say_obj: dict) -> dict:
@@ -160,7 +248,7 @@ def _player_payload(say_obj: dict) -> dict:
 
     if kind == "stop":
         return {
-            "id": say_obj["id"],
+            "id": say_obj.get("id", uuid.uuid4().hex),
             "kind": "stop",
             "text": "",
             "audio": "",
@@ -171,7 +259,7 @@ def _player_payload(say_obj: dict) -> dict:
         try:
             audio_b64 = _anthem_b64()
 
-        except OSError as exc:
+        except Exception as exc:
             error = (
                 "Ses dosyası okunamadı: "
                 f"{type(exc).__name__}"
@@ -191,16 +279,18 @@ def _player_payload(say_obj: dict) -> dict:
                     "Ses servisi boş bir ses dosyası döndürdü."
                 )
 
-            audio_b64 = base64.b64encode(audio_bytes).decode("ascii")
+            audio_b64 = base64.b64encode(
+                audio_bytes
+            ).decode("ascii")
 
         except Exception as exc:
-            error = f"{type(exc).__name__}: {str(exc)[:300]}"
+            error = _error_text(exc, 300)
 
     if error:
-        st.session_state.zeta_voice_error = error
+        st.session_state["zeta_voice_error"] = error
 
     return {
-        "id": say_obj["id"],
+        "id": say_obj.get("id", uuid.uuid4().hex),
         "text": text,
         "audio": audio_b64,
         "tone": say_obj.get("tone"),
@@ -215,7 +305,7 @@ def render_player() -> None:
     say_obj = st.session_state.get("zeta_say")
     payload = None
 
-    if say_obj:
+    if isinstance(say_obj, dict):
         if say_obj.get("payload") is None:
             say_obj["payload"] = _player_payload(say_obj)
 
@@ -237,7 +327,7 @@ def render_player() -> None:
         except Exception as exc:
             st.session_state[
                 "component_error_spektral_zeta_player"
-            ] = f"{type(exc).__name__}: {str(exc)[:200]}"
+            ] = _error_text(exc, 200)
 
     # Oynatıcı bileşeni yüklenemezse temel ses oynatıcı yedeği.
     if payload and payload.get("audio"):
@@ -267,11 +357,39 @@ def render_player() -> None:
 # Zeta tarayıcı bileşeni
 # ------------------------------------------------------------------
 
+def _text_command_fallback(form_key: str):
+    """Ses bileşeni kullanılamadığında yazılı komut alanını gösterir."""
+
+    with st.form(
+        form_key,
+        clear_on_submit=True,
+    ):
+        command = st.text_input(
+            "Zeta'ya komut verin",
+            placeholder="Örn. canlı EKG verisini analiz et",
+        )
+
+        submitted = st.form_submit_button("Gönder")
+
+    if submitted and command.strip():
+        clean_command = command.strip()
+
+        return {
+            "type": "command",
+            "command": clean_command,
+            "alternatives": [clean_command],
+            "heard": clean_command,
+            "event_id": uuid.uuid4().hex,
+        }
+
+    return None
+
+
 def render_zeta(compact: bool):
     """Mikrofon ve animasyon bileşenini oluşturur."""
 
     local_stt_enabled = (
-        secret("ZETA_LOCAL_STT", "false").lower()
+        str(secret("ZETA_LOCAL_STT", "false")).lower()
         in ("1", "true", "yes", "on")
     )
 
@@ -286,27 +404,9 @@ def render_zeta(compact: bool):
             "Metin komutları kullanılabilir."
         )
 
-        with st.form(
-            "zeta_component_fallback",
-            clear_on_submit=True,
-        ):
-            command = st.text_input(
-                "Zeta'ya komut verin",
-                placeholder="Örn. canlı EKG verisini analiz et",
-            )
-
-            submitted = st.form_submit_button("Gönder")
-
-        if submitted and command.strip():
-            return {
-                "type": "command",
-                "command": command.strip(),
-                "alternatives": [command.strip()],
-                "heard": command.strip(),
-                "event_id": uuid.uuid4().hex,
-            }
-
-        return None
+        return _text_command_fallback(
+            "zeta_component_fallback"
+        )
 
     try:
         event = component(
@@ -321,34 +421,16 @@ def render_zeta(compact: bool):
     except Exception as exc:
         st.session_state[
             "component_error_spektral_zeta"
-        ] = f"{type(exc).__name__}: {str(exc)[:200]}"
+        ] = _error_text(exc, 200)
 
         st.info(
             "Zeta sesli arayüzü bu oturumda yüklenemedi. "
             "Metin komutları kullanılabilir."
         )
 
-        with st.form(
-            "zeta_component_runtime_fallback",
-            clear_on_submit=True,
-        ):
-            command = st.text_input(
-                "Zeta'ya komut verin",
-                placeholder="Örn. canlı EKG verisini analiz et",
-            )
-
-            submitted = st.form_submit_button("Gönder")
-
-        if submitted and command.strip():
-            return {
-                "type": "command",
-                "command": command.strip(),
-                "alternatives": [command.strip()],
-                "heard": command.strip(),
-                "event_id": uuid.uuid4().hex,
-            }
-
-        return None
+        return _text_command_fallback(
+            "zeta_component_runtime_fallback"
+        )
 
 
 # ------------------------------------------------------------------
@@ -356,7 +438,7 @@ def render_zeta(compact: bool):
 # ------------------------------------------------------------------
 
 def process_event(event: dict | None) -> bool:
-    """Tarayıcı metnini veya isteğe bağlı yerel Whisper kaydını işler."""
+    """Tarayıcı metnini veya isteğe bağlı yerel ses kaydını işler."""
 
     if not isinstance(event, dict):
         return False
@@ -366,7 +448,9 @@ def process_event(event: dict | None) -> bool:
     if event_type not in ("command", "voice_audio"):
         return False
 
-    event_id = str(event.get("event_id", "")).strip()
+    event_id = str(
+        event.get("event_id", "")
+    ).strip()
 
     if not event_id:
         return False
@@ -374,16 +458,25 @@ def process_event(event: dict | None) -> bool:
     if event_id == st.session_state.get("zeta_last_event"):
         return False
 
-    st.session_state.zeta_last_event = event_id
+    st.session_state["zeta_last_event"] = event_id
 
     if event_type == "voice_audio":
-        transcript, note = transcribe_audio_base64(
-            event.get("audio", ""),
-            event.get("mime", "audio/webm"),
-        )
+        try:
+            transcript, note = transcribe_audio_base64(
+                event.get("audio", ""),
+                event.get("mime", "audio/webm"),
+            )
+
+        except Exception as exc:
+            say(
+                "Ses kaydı çözümlenirken bir hata oluştu. "
+                "Lütfen tekrar deneyin."
+            )
+            st.session_state["zeta_voice_error"] = _error_text(exc)
+            return True
 
         if transcript:
-            st.session_state.zeta_heard = transcript
+            st.session_state["zeta_heard"] = transcript
 
             run_command(
                 [transcript],
@@ -404,6 +497,9 @@ def process_event(event: dict | None) -> bool:
     raw_alternatives = event.get("alternatives") or [
         event.get("command", "")
     ]
+
+    if not isinstance(raw_alternatives, list):
+        raw_alternatives = [event.get("command", "")]
 
     alternatives = [
         item.strip()
@@ -446,7 +542,7 @@ def run_command(
         say(UNKNOWN_REPLY)
         return
 
-    st.session_state.zeta_heard = heard or alternatives[0]
+    st.session_state["zeta_heard"] = heard or alternatives[0]
 
     awaiting = st.session_state.get("zeta_confirm")
 
@@ -546,7 +642,7 @@ def _answer_voice_question(question: str) -> None:
         project_notes = retrieve_project_knowledge(question)
 
         if project_notes:
-            context += "\n\n" + project_notes
+            context += "\n\n" + str(project_notes)
 
     except Exception:
         pass
@@ -587,9 +683,9 @@ def _answer_voice_question(question: str) -> None:
         "content": answer[:14000],
     })
 
-    st.session_state.zeta_voice_messages = history[-10:]
+    st.session_state["zeta_voice_messages"] = history[-10:]
 
-    st.session_state.zeta_voice_qa = {
+    st.session_state["zeta_voice_qa"] = {
         "question": str(question)[:500],
         "answer": answer[:14000],
         "sources": (
@@ -634,26 +730,29 @@ def execute(
 ) -> None:
     """Tanımlanmış Zeta komutlarını uygulama oturumunda yürütür."""
 
-    cfg = st.session_state.cfg
+    cfg = _ensure_cfg()
 
     name = intent.name
-    params = intent.params
+    params = intent.params or {}
 
     if name == "unknown":
         say(UNKNOWN_REPLY)
 
     elif name in PHRASES and name not in ("help", "greet"):
+
         if name == "test_on":
             cfg["test_mode"] = True
             cfg["page"] = "Analiz"
-            st.session_state.connection_status = (
+
+            st.session_state["connection_status"] = (
                 "Dahili test sinyali etkin"
             )
 
         elif name == "test_off":
             cfg["test_mode"] = False
-            st.session_state.stream_buffer = []
-            st.session_state.connection_status = (
+            st.session_state["stream_buffer"] = []
+
+            st.session_state["connection_status"] = (
                 "Test sinyali durduruldu"
             )
 
@@ -671,7 +770,7 @@ def execute(
 
         elif name == "fetch_now":
             cfg["page"] = "Analiz"
-            st.session_state.do_fetch = True
+            st.session_state["do_fetch"] = True
 
         _reply(PHRASES[name])
 
@@ -680,7 +779,7 @@ def execute(
         cfg["page"] = "Analiz"
 
         if not cfg["test_mode"]:
-            st.session_state.stream_buffer = []
+            st.session_state["stream_buffer"] = []
 
         _reply(
             "Test sinyalini başlatıyorum."
@@ -695,28 +794,59 @@ def execute(
         say(PHRASES["greet"])
 
     elif name == "navigate":
-        page = params["page"]
+        page = params.get("page")
+
+        if page not in zeta_nlu.PAGES:
+            say("Bu sayfa adı tanınmadı.")
+            return
+
         cfg["page"] = page
         _reply(f"{page} bölümünü açıyorum.")
 
     elif name == "set_poll":
-        value = int(params["value"])
+        try:
+            value = int(params["value"])
+        except (KeyError, TypeError, ValueError):
+            say("Yenileme aralığı geçersiz.")
+            return
+
+        if not 1 <= value <= 10:
+            say("Yenileme aralığı 1 ile 10 saniye arasında olmalı.")
+            return
+
         cfg["poll_interval"] = value
+
         _reply(
             f"Yenileme aralığını {value} saniye yapıyorum."
         )
 
     elif name == "set_fs":
-        value = float(params["value"])
+        try:
+            value = float(params["value"])
+        except (KeyError, TypeError, ValueError):
+            say("Örnekleme frekansı geçersiz.")
+            return
+
+        if not 20 <= value <= 2000:
+            say("Örnekleme frekansı 20 ile 2000 hertz arasında olmalı.")
+            return
+
         cfg["fs"] = value
+
         _reply(
             f"Örnekleme frekansını {int(value)} hertz yapıyorum."
         )
 
     elif name == "set_stimulus":
-        value = params["value"]
+        value = params.get("value")
+
+        if value not in zeta_nlu.STIMULI:
+            say("Deney aşaması tanınmadı.")
+            return
+
         cfg["stimulus"] = value
         cfg["page"] = "Analiz"
+
         _reply(
             f"Deney aşamasını {value} olarak ayarlıyorum."
         )
@@ -724,7 +854,10 @@ def execute(
     elif name == "set_path":
         from ui_state import clean_group_id
 
-        group_id = clean_group_id(params["value"])
+        group_id = clean_group_id(
+            params.get("value", "")
+        )
+
         cfg["group_id"] = group_id
 
         _reply(
@@ -732,7 +865,12 @@ def execute(
         )
 
     elif name == "set_name":
-        value = params["value"]
+        value = str(params.get("value", "")).strip()
+
+        if not value:
+            say("Grup adı boş bırakılamaz.")
+            return
+
         cfg["record_name"] = value
         cfg["page"] = "Analiz"
 
@@ -749,7 +887,7 @@ def execute(
     ):
         cfg["page"] = "Analiz"
 
-        st.session_state.zeta_deferred = {
+        st.session_state["zeta_deferred"] = {
             "kind": name,
             **params,
         }
@@ -774,7 +912,7 @@ def execute(
         )
 
     elif name == "reset_records":
-        st.session_state.zeta_confirm = {
+        st.session_state["zeta_confirm"] = {
             "action": "reset_records",
         }
 
@@ -784,7 +922,7 @@ def execute(
         )
 
     elif name == "logout":
-        st.session_state.zeta_confirm = {
+        st.session_state["zeta_confirm"] = {
             "action": "logout",
         }
 
@@ -796,13 +934,16 @@ def execute(
     elif name == "confirm_yes" and awaiting:
         st.session_state.pop("zeta_confirm", None)
 
-        if awaiting["action"] == "reset_records":
-            st.session_state.zeta_persist_reset = True
+        if awaiting.get("action") == "reset_records":
+            st.session_state["zeta_persist_reset"] = True
             _reply("Tüm ölçüm kayıtlarını siliyorum.")
 
-        else:
-            st.session_state.zeta_do_logout = True
+        elif awaiting.get("action") == "logout":
+            st.session_state["zeta_do_logout"] = True
             _reply("Oturumu kapatıyorum.")
+
+        else:
+            say("Onaylanacak işlem bulunamadı.")
 
     elif name == "confirm_no":
         st.session_state.pop("zeta_confirm", None)
@@ -813,7 +954,7 @@ def execute(
 
         if last:
             say(
-                last["text"],
+                last.get("text", ""),
                 last.get("tone"),
             )
         else:
@@ -867,7 +1008,7 @@ def _explain(name: str, params: dict) -> None:
                 f"{ACK} {content.FREQUENCY_GENERAL}"
             )
 
-            st.session_state.cfg["page"] = "Frekans Rehberi"
+            _ensure_cfg()["page"] = "Frekans Rehberi"
 
 
 # ------------------------------------------------------------------
@@ -885,10 +1026,10 @@ def resolve_deferred(
         None,
     )
 
-    if not deferred:
+    if not isinstance(deferred, dict):
         return
 
-    kind = deferred["kind"]
+    kind = deferred.get("kind")
     valid = bool(metrics.get("is_valid"))
 
     recommendation = recommend(metrics)
@@ -902,8 +1043,6 @@ def resolve_deferred(
             )
 
         else:
-            hrv = ""
-
             if (
                 metrics.get("hrv_valid")
                 and metrics.get("rmssd_ms") is not None
@@ -954,11 +1093,17 @@ def resolve_deferred(
         )
 
         if hz:
+            try:
+                hz = int(hz)
+            except (TypeError, ValueError):
+                hz = None
+
+        if hz and 1 <= hz <= 20000:
             say(
-                f"{ACK} {int(hz)} hertz deneysel tonu "
+                f"{ACK} {hz} hertz deneysel tonu "
                 "düşük ses seviyesinde çalıyorum. "
                 "Rahatsızlık hissederseniz durdurun.",
-                tone_hz=int(hz),
+                tone_hz=hz,
             )
 
         else:
@@ -968,8 +1113,21 @@ def resolve_deferred(
             )
 
     elif kind == "finish":
-        ok, message = finish_callback()
-        say(f"{ACK} {message}")
+        try:
+            result = finish_callback()
+
+            if isinstance(result, tuple) and len(result) >= 2:
+                ok, message = result[0], result[1]
+                say(f"{ACK} {message}")
+
+            else:
+                say(f"{ACK} İşlem tamamlandı.")
+
+        except Exception as exc:
+            say(
+                "İşlem tamamlanamadı. "
+                f"Hata türü: {type(exc).__name__}."
+            )
 
 
 # ------------------------------------------------------------------
@@ -977,7 +1135,7 @@ def resolve_deferred(
 # ------------------------------------------------------------------
 
 def render_status_ui() -> None:
-    """Zeta'nın komut geçmişini, yanıtlarını ve sunucu ses durumunu gösterir."""
+    """Zeta'nın komut geçmişini, yanıtlarını ve ses durumunu gösterir."""
 
     heard = st.session_state.get("zeta_heard")
     reply = st.session_state.get("zeta_last_reply")
@@ -1002,30 +1160,35 @@ def render_status_ui() -> None:
                 str(voice_qa.get("answer", ""))
             )
 
-            for index, source in enumerate(
-                voice_qa.get("sources", [])[:8],
-                1,
-            ):
-                if (
-                    isinstance(source, dict)
-                    and str(source.get("url", "")).startswith(
-                        ("https://", "http://")
-                    )
+            sources = voice_qa.get("sources", [])
+
+            if isinstance(sources, list):
+                for index, source in enumerate(
+                    sources[:8],
+                    1,
                 ):
-                    title = source.get("title") or "Kaynak"
+                    if not isinstance(source, dict):
+                        continue
 
-                    st.markdown(
-                        f"[{index}] [{title}]({source['url']})"
-                    )
+                    url = str(source.get("url", ""))
 
-                    st.caption(
-                        "Yayın tarihi: "
-                        f"{source.get('published') or 'belirtilmemiş'}"
-                    )
+                    if url.startswith(("https://", "http://")):
+                        title = str(
+                            source.get("title") or "Kaynak"
+                        )
+
+                        st.markdown(
+                            f"[{index}] [{title}]({url})"
+                        )
+
+                        st.caption(
+                            "Yayın tarihi: "
+                            f"{source.get('published') or 'belirtilmemiş'}"
+                        )
 
             if voice_qa.get("research_note"):
                 st.caption(
-                    voice_qa["research_note"]
+                    str(voice_qa["research_note"])
                 )
 
     if st.session_state.get("zeta_confirm"):
@@ -1040,7 +1203,8 @@ def render_status_ui() -> None:
             "ElevenLabs ses üretimi başarısız oldu. "
             "Sunucu ses ayarlarını kontrol edin."
         )
-        st.caption(voice_error)
+
+        st.caption(str(voice_error))
 
     with st.expander("Zeta · komut ve ses durumu"):
         with st.form(
@@ -1063,6 +1227,7 @@ def render_status_ui() -> None:
                 [command.strip()],
                 heard=command.strip(),
             )
+
             st.rerun()
 
         # Kullanıcıdan API Key veya Voice ID istenmez.
@@ -1070,10 +1235,14 @@ def render_status_ui() -> None:
         try:
             voice_status = voice_config()
 
-            has_key = bool(voice_status.get("has_key"))
+            has_key = bool(
+                voice_status.get("has_key")
+            )
+
             has_voice_id = bool(
                 voice_status.get("has_voice_id")
             )
+
             model = str(
                 voice_status.get("model") or "varsayılan"
             )
@@ -1107,14 +1276,21 @@ def render_status_ui() -> None:
 
             st.rerun()
 
-        for item in reversed(
-            st.session_state.get("zeta_history", [])
-        ):
-            st.caption(
-                f"{item.get('t', '')} · "
-                f"“{item.get('heard', '')}” → "
-                f"{str(item.get('reply', ''))[:140]}"
-            )
+        history = st.session_state.get(
+            "zeta_history",
+            [],
+        )
+
+        if isinstance(history, list):
+            for item in reversed(history):
+                if not isinstance(item, dict):
+                    continue
+
+                st.caption(
+                    f"{item.get('t', '')} · "
+                    f"“{item.get('heard', '')}” → "
+                    f"{str(item.get('reply', ''))[:140]}"
+                )
 
 
 # ------------------------------------------------------------------
@@ -1148,6 +1324,7 @@ _LLM_SYSTEM = (
     "sınıflandırma; unknown döndür. "
     "Bilgi sorularını komut sanma. Emin değilsen unknown döndür."
 )
+
 
 _ALLOWED = {
     "test_on",
