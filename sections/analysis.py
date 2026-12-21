@@ -285,64 +285,270 @@ def finish_measurement(
 # ---------------------------------------------------------------------
 
 def _recommendation_card(reco) -> None:
-    """Öneri kartını mevcut metalik site tasarımına uygun gösterir."""
-    val = lambda item: escape(str(item), quote=True)
+    """Zeta değerlendirmesini metalik siyah-gümüş arayüzde gösterir."""
 
-    tips_data = getattr(reco, "tips", []) or []
+    def get_value(name, default="—"):
+        if isinstance(reco, dict):
+            value = reco.get(name, default)
+        else:
+            value = getattr(reco, name, default)
 
-    tips = "".join(
-        f"<li>{val(tip)}</li>"
-        for tip in tips_data
+        if value is None or str(value).strip() == "":
+            return default
+
+        return escape(str(value), quote=True)
+
+    label = get_value("label", "Fizyolojik değerlendirme")
+    confidence = get_value("confidence", "Belirtilmedi")
+    hz = get_value("hz", "—")
+    basis = get_value("basis", "")
+    summary = get_value("summary", "")
+    hz_reason = get_value("hz_reason", "")
+    breathing = get_value(
+        "breathing",
+        "Şu an özel bir nefes önerisi bulunmuyor."
     )
+
+    tips_data = (
+        reco.get("tips", [])
+        if isinstance(reco, dict)
+        else getattr(reco, "tips", [])
+    ) or []
+
+    if isinstance(tips_data, str):
+        tips_data = [tips_data]
+
+    tips_html = "".join(
+        f"<li>{escape(str(tip), quote=True)}</li>"
+        for tip in tips_data
+        if str(tip).strip()
+    )
+
+    if not tips_html:
+        tips_html = (
+            '<li>Ölçüm sonuçlarını dikkate alarak '
+            'günlük rutininizi dengeli sürdürün.</li>'
+        )
 
     st.markdown(
         f"""
-        <div class="sn-card">
-            <div>
-                <span class="sn-hz">{val(getattr(reco, "hz", "—"))} Hz</span>
-                <span class="sn-chip">deneysel öneri</span>
+        <style>
+        .sn-reco-card {{
+            width: 100%;
+            box-sizing: border-box;
+            padding: 22px;
+            border-radius: 15px;
+            background:
+                linear-gradient(
+                    145deg,
+                    rgba(29,32,37,.98),
+                    rgba(11,13,16,.99) 58%,
+                    rgba(20,23,28,.98)
+                );
+            border: 1px solid rgba(190,199,210,.20);
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.055),
+                0 12px 32px rgba(0,0,0,.24);
+            color: #e5e9ee;
+            font-family: Manrope, Arial, sans-serif;
+        }}
+
+        .sn-reco-top {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(190,199,210,.14);
+        }}
+
+        .sn-reco-eyebrow {{
+            color: #929eac;
+            font-size: .68rem;
+            letter-spacing: .16em;
+            text-transform: uppercase;
+            margin-bottom: 7px;
+        }}
+
+        .sn-reco-title {{
+            color: #f0f2f5;
+            font-size: 1.12rem;
+            font-weight: 700;
+            line-height: 1.4;
+        }}
+
+        .sn-reco-confidence {{
+            color: #d0d6df;
+            border: 1px solid rgba(190,199,210,.23);
+            background: rgba(255,255,255,.045);
+            border-radius: 30px;
+            padding: 7px 12px;
+            font-size: .76rem;
+            white-space: nowrap;
+        }}
+
+        .sn-reco-metrics {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+            margin: 17px 0;
+        }}
+
+        .sn-reco-metric {{
+            padding: 9px 13px;
+            border-radius: 9px;
+            background: rgba(255,255,255,.045);
+            border: 1px solid rgba(190,199,210,.12);
+            color: #cbd2dc;
+            font-size: .82rem;
+        }}
+
+        .sn-reco-frequency {{
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 11px;
+            background: linear-gradient(
+                110deg,
+                rgba(177,190,207,.11),
+                rgba(255,255,255,.025)
+            );
+            border: 1px solid rgba(190,199,210,.16);
+        }}
+
+        .sn-reco-hz {{
+            color: #edf1f6;
+            font-size: 1.65rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }}
+
+        .sn-reco-hz small {{
+            color: #9ba6b4;
+            font-size: .72rem;
+            font-weight: 500;
+        }}
+
+        .sn-reco-section {{
+            margin-top: 19px;
+        }}
+
+        .sn-reco-section-title {{
+            color: #dce2e9;
+            font-size: .88rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }}
+
+        .sn-reco-text {{
+            color: #b9c1cb;
+            font-size: .88rem;
+            line-height: 1.75;
+            margin: 0;
+        }}
+
+        .sn-reco-tips {{
+            padding-left: 20px;
+            margin: 8px 0 0;
+            color: #cbd2dc;
+            font-size: .86rem;
+            line-height: 1.8;
+        }}
+
+        .sn-reco-tips li {{
+            padding-left: 3px;
+            margin-bottom: 5px;
+        }}
+
+        .sn-reco-note {{
+            margin-top: 20px;
+            padding-top: 13px;
+            border-top: 1px solid rgba(190,199,210,.13);
+            color: #8994a2;
+            font-size: .73rem;
+            line-height: 1.7;
+        }}
+
+        @media (max-width: 600px) {{
+            .sn-reco-card {{
+                padding: 16px;
+            }}
+
+            .sn-reco-frequency {{
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 7px;
+            }}
+        }}
+        </style>
+
+        <div class="sn-reco-card">
+
+            <div class="sn-reco-top">
+                <div>
+                    <div class="sn-reco-eyebrow">
+                        ZETA · FİZYOLOJİK DEĞERLENDİRME
+                    </div>
+                    <div class="sn-reco-title">{label}</div>
+                </div>
+
+                <div class="sn-reco-confidence">
+                    Güven: {confidence}
+                </div>
             </div>
 
-            <p>
-                <b>{val(getattr(reco, "label", "Öneri"))}</b>
-                · Güven: {val(getattr(reco, "confidence", "—"))}
-                · <span style="color:#9aa3ae">
-                    {val(getattr(reco, "basis", "—"))}
-                  </span>
-            </p>
+            <div class="sn-reco-metrics">
+                <div class="sn-reco-metric">{basis}</div>
+            </div>
 
-            <p>{val(getattr(reco, "summary", ""))}</p>
+            <div class="sn-reco-section">
+                <div class="sn-reco-section-title">
+                    Değerlendirme
+                </div>
+                <p class="sn-reco-text">{summary}</p>
+            </div>
 
-            <p>
-                <b>Frekans gerekçesi:</b>
-                {val(getattr(reco, "hz_reason", ""))}
-            </p>
+            <div class="sn-reco-frequency">
+                <div class="sn-reco-hz">
+                    {hz} <small>Hz</small>
+                </div>
 
-            <p><b>Günlük yaşam önerileri</b></p>
+                <div>
+                    <div class="sn-reco-section-title">
+                        Deneysel ses önerisi
+                    </div>
+                    <p class="sn-reco-text">{hz_reason}</p>
+                </div>
+            </div>
 
-            <ul style="
-                margin:.2rem 0 .4rem 1.1rem;
-                color:#cfd4da;
-                font-size:.9rem;
-            ">
-                {tips}
-            </ul>
+            <div class="sn-reco-section">
+                <div class="sn-reco-section-title">
+                    Günlük yaşam önerileri
+                </div>
 
-            <p>
-                <b>Nefes:</b>
-                {val(getattr(reco, "breathing", "—"))}
-            </p>
+                <ul class="sn-reco-tips">
+                    {tips_html}
+                </ul>
+            </div>
 
-            <p style="
-                font-size:.78rem;
-                color:#8d95a0;
-            ">
-                EKG tek başına duyguyu belirleyemez.
-                Bu çıktı fizyolojik ölçümlere dayalı deneysel
-                bir değerlendirmedir; tıbbi tanı değildir.
+            <div class="sn-reco-section">
+                <div class="sn-reco-section-title">
+                    Nefes önerisi
+                </div>
+                <p class="sn-reco-text">{breathing}</p>
+            </div>
+
+            <div class="sn-reco-note">
+                EKG tek başına duyguyu belirleyemez. Bu çıktı,
+                fizyolojik ölçümlere dayalı deneysel bir
+                değerlendirmedir; tıbbi tanı değildir.
                 Önerilen ses frekanslarının tedavi etkisi
                 kanıtlanmış değildir.
-            </p>
+            </div>
+
         </div>
         """,
         unsafe_allow_html=True
@@ -913,8 +1119,8 @@ def render(cfg: dict, user: dict) -> None:
                     "b": 10
                 },
 
-                paper_bgcolor="#0b0c0e",
-                plot_bgcolor="#121417",
+                paper_bgcolor="#080a0d",
+                plot_bgcolor="#0e1115",
 
                 font={
                     "color": "#e5e7eb",
