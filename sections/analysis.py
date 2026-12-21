@@ -5,12 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+import unicodedata
 from datetime import datetime
 from html import escape
 
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
 
 import test_signal
 import ui_state
@@ -74,10 +76,7 @@ def _to_float_array(value) -> np.ndarray:
 
 
 def _parse_packet_samples(payload) -> np.ndarray:
-    """
-    Önce mevcut ECG parser'ını kullanır.
-    Parser kısa paketleri boş döndürürse doğrudan veriyi okumayı dener.
-    """
+    """Önce mevcut ECG parser'ını, gerekirse doğrudan veri okumayı kullanır."""
     try:
         parsed = _to_float_array(parse_samples(payload))
         if parsed.size:
@@ -211,6 +210,143 @@ def _safe_number(value, digits: int = 1, suffix: str = "") -> str:
 
 
 # ---------------------------------------------------------------------
+# KULLANICININ DUYGU BİLDİRİMİNDEN DENEYSEL FREKANS SEÇİMİ
+# ---------------------------------------------------------------------
+
+def _normalize_emotion_text(value: str) -> str:
+    """Türkçe metni anahtar kelime eşleştirmesi için normalize eder."""
+    text_value = str(value or "").strip().casefold()
+
+    replacements = {
+        "ı": "i",
+        "ş": "s",
+        "ğ": "g",
+        "ü": "u",
+        "ö": "o",
+        "ç": "c",
+    }
+
+    for old, new in replacements.items():
+        text_value = text_value.replace(old, new)
+
+    text_value = unicodedata.normalize("NFKD", text_value)
+    text_value = "".join(
+        char for char in text_value
+        if not unicodedata.combining(char)
+    )
+
+    return " ".join(text_value.split())
+
+
+def _self_report_frequency(emotion_text: str):
+    """
+    Frekansı EKG'den değil, kullanıcının kendi duygu bildiriminden seçer.
+
+    Bu eşleştirme deneysel bir sınıflandırmadır.
+    Frekansların belirli duyguları tedavi ettiği iddiası taşımaz.
+    """
+    text_value = _normalize_emotion_text(emotion_text)
+
+    if not text_value:
+        return {
+            "status": "empty",
+            "message": "Lütfen önce nasıl hissettiğinizi yazın."
+        }
+
+    categories = {
+        "gergin / öfkeli": {
+            "hz": 174,
+            "keywords": (
+                "gergin", "stres", "sinirli", "sinirlendim",
+                "ofkeli", "ofke", "kizgin", "kizdim",
+                "tahammulsuz", "gerildim"
+            ),
+        },
+        "kaygılı / endişeli": {
+            "hz": 396,
+            "keywords": (
+                "kayg", "endise", "endisel", "kork",
+                "tedirgin", "huzursuz", "panik", "evham"
+            ),
+        },
+        "odaklanmış": {
+            "hz": 741,
+            "keywords": (
+                "odak", "konsantre", "dikkatimi topladim",
+                "dikkatliyim", "calisiyorum", "calismaya"
+            ),
+        },
+        "mutlu / enerjik": {
+            "hz": 639,
+            "keywords": (
+                "mutlu", "neseli", "keyifli", "sevincli",
+                "heyecanli", "enerjik", "coskulu", "harika"
+            ),
+        },
+        "üzgün / yorgun": {
+            "hz": 528,
+            "keywords": (
+                "uzgun", "mutsuz", "moralim bozuk", "yorgun",
+                "bitkin", "isteksiz", "uzul", "keyifsiz"
+            ),
+        },
+        "sakin / rahat": {
+            "hz": 432,
+            "keywords": (
+                "sakin", "rahat", "huzurlu", "dingin",
+                "normal", "notr", "iyi hissediyorum",
+                "iyim", "rahatlamis"
+            ),
+        },
+    }
+
+    matches = []
+
+    for label, data in categories.items():
+        if any(
+            keyword in text_value
+            for keyword in data["keywords"]
+        ):
+            matches.append({
+                "label": label,
+                "hz": data["hz"]
+            })
+
+    if not matches:
+        return {
+            "status": "not_found",
+            "message": (
+                "Yazdığınız ifadeyle eşleşen bir kategori bulunamadı. "
+                "Duygunuzu biraz daha açık ifade edin. "
+                "Örneğin: gerginim, kaygılıyım, mutluyum veya sakinim."
+            )
+        }
+
+    if len(matches) > 1:
+        labels = ", ".join(item["label"] for item in matches)
+
+        return {
+            "status": "ambiguous",
+            "message": (
+                f"Birden fazla duygu kategorisi algılandı ({labels}). "
+                "Lütfen şu anda baskın olan duygunuzu tek başına yazın."
+            )
+        }
+
+    selected = matches[0]
+
+    return {
+        "status": "ok",
+        "label": selected["label"],
+        "hz": selected["hz"],
+        "message": (
+            "Frekans, EKG ölçümünden değil, kendi duygu bildiriminizden "
+            "seçilmiştir."
+        )
+    }
+
+
+# ---------------------------------------------------------------------
 # ÖLÇÜM KAYDI
 # ---------------------------------------------------------------------
 
@@ -264,6 +400,10 @@ def finish_measurement(
     st.session_state.test_key = None
     st.session_state.pop("last_fetch_epoch", None)
 
+    # Önceki kişinin duygu bildirimi sonraki ölçüme taşınmasın.
+    st.session_state.pop("zeta_self_report_result", None)
+    st.session_state.pop("zeta_self_report_text", None)
+
     try:
         st.session_state.record_seq = (
             int(st.session_state.get("record_seq", 0)) + 1
@@ -285,7 +425,12 @@ def finish_measurement(
 # ---------------------------------------------------------------------
 
 def _recommendation_card(reco) -> None:
-    """Zeta değerlendirmesini metalik siyah-gümüş arayüzde gösterir."""
+    """
+    Fizyolojik değerlendirmeyi HTML bileşeni içinde gösterir.
+
+    Burada duyguya ait frekans gösterilmez.
+    Frekans, kullanıcının kendi duygu bildirimi sonrasında belirlenir.
+    """
 
     def get_value(name, default="—"):
         if isinstance(reco, dict):
@@ -300,10 +445,8 @@ def _recommendation_card(reco) -> None:
 
     label = get_value("label", "Fizyolojik değerlendirme")
     confidence = get_value("confidence", "Belirtilmedi")
-    hz = get_value("hz", "—")
     basis = get_value("basis", "")
     summary = get_value("summary", "")
-    hz_reason = get_value("hz_reason", "")
     breathing = get_value(
         "breathing",
         "Şu an özel bir nefes önerisi bulunmuyor."
@@ -326,165 +469,140 @@ def _recommendation_card(reco) -> None:
 
     if not tips_html:
         tips_html = (
-            '<li>Ölçüm sonuçlarını dikkate alarak '
-            'günlük rutininizi dengeli sürdürün.</li>'
+            "<li>Ölçüm sonuçlarını dikkate alarak "
+            "günlük rutininizi dengeli sürdürün.</li>"
         )
 
-    st.markdown(
-        f"""
+    html_content = f"""
+    <!doctype html>
+    <html lang="tr">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
-        .sn-reco-card {{
-            width: 100%;
-            box-sizing: border-box;
-            padding: 22px;
-            border-radius: 15px;
-            background:
-                linear-gradient(
-                    145deg,
-                    rgba(29,32,37,.98),
-                    rgba(11,13,16,.99) 58%,
-                    rgba(20,23,28,.98)
-                );
-            border: 1px solid rgba(190,199,210,.20);
-            box-shadow:
-                inset 0 1px 0 rgba(255,255,255,.055),
-                0 12px 32px rgba(0,0,0,.24);
-            color: #e5e9ee;
-            font-family: Manrope, Arial, sans-serif;
-        }}
+            * {{
+                box-sizing: border-box;
+            }}
 
-        .sn-reco-top {{
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            padding-bottom: 16px;
-            border-bottom: 1px solid rgba(190,199,210,.14);
-        }}
+            html, body {{
+                margin: 0;
+                padding: 0;
+                background: transparent;
+                color: #e5e9ee;
+                font-family: Manrope, Arial, sans-serif;
+            }}
 
-        .sn-reco-eyebrow {{
-            color: #929eac;
-            font-size: .68rem;
-            letter-spacing: .16em;
-            text-transform: uppercase;
-            margin-bottom: 7px;
-        }}
-
-        .sn-reco-title {{
-            color: #f0f2f5;
-            font-size: 1.12rem;
-            font-weight: 700;
-            line-height: 1.4;
-        }}
-
-        .sn-reco-confidence {{
-            color: #d0d6df;
-            border: 1px solid rgba(190,199,210,.23);
-            background: rgba(255,255,255,.045);
-            border-radius: 30px;
-            padding: 7px 12px;
-            font-size: .76rem;
-            white-space: nowrap;
-        }}
-
-        .sn-reco-metrics {{
-            display: flex;
-            flex-wrap: wrap;
-            gap: 9px;
-            margin: 17px 0;
-        }}
-
-        .sn-reco-metric {{
-            padding: 9px 13px;
-            border-radius: 9px;
-            background: rgba(255,255,255,.045);
-            border: 1px solid rgba(190,199,210,.12);
-            color: #cbd2dc;
-            font-size: .82rem;
-        }}
-
-        .sn-reco-frequency {{
-            display: flex;
-            align-items: center;
-            gap: 15px;
-            padding: 15px;
-            margin: 15px 0;
-            border-radius: 11px;
-            background: linear-gradient(
-                110deg,
-                rgba(177,190,207,.11),
-                rgba(255,255,255,.025)
-            );
-            border: 1px solid rgba(190,199,210,.16);
-        }}
-
-        .sn-reco-hz {{
-            color: #edf1f6;
-            font-size: 1.65rem;
-            font-weight: 700;
-            white-space: nowrap;
-        }}
-
-        .sn-reco-hz small {{
-            color: #9ba6b4;
-            font-size: .72rem;
-            font-weight: 500;
-        }}
-
-        .sn-reco-section {{
-            margin-top: 19px;
-        }}
-
-        .sn-reco-section-title {{
-            color: #dce2e9;
-            font-size: .88rem;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }}
-
-        .sn-reco-text {{
-            color: #b9c1cb;
-            font-size: .88rem;
-            line-height: 1.75;
-            margin: 0;
-        }}
-
-        .sn-reco-tips {{
-            padding-left: 20px;
-            margin: 8px 0 0;
-            color: #cbd2dc;
-            font-size: .86rem;
-            line-height: 1.8;
-        }}
-
-        .sn-reco-tips li {{
-            padding-left: 3px;
-            margin-bottom: 5px;
-        }}
-
-        .sn-reco-note {{
-            margin-top: 20px;
-            padding-top: 13px;
-            border-top: 1px solid rgba(190,199,210,.13);
-            color: #8994a2;
-            font-size: .73rem;
-            line-height: 1.7;
-        }}
-
-        @media (max-width: 600px) {{
             .sn-reco-card {{
-                padding: 16px;
+                width: 100%;
+                padding: 22px;
+                border-radius: 15px;
+                background:
+                    linear-gradient(
+                        145deg,
+                        rgba(29,32,37,.98),
+                        rgba(11,13,16,.99) 58%,
+                        rgba(20,23,28,.98)
+                    );
+                border: 1px solid rgba(190,199,210,.20);
+                box-shadow:
+                    inset 0 1px 0 rgba(255,255,255,.055),
+                    0 12px 32px rgba(0,0,0,.24);
             }}
 
-            .sn-reco-frequency {{
-                align-items: flex-start;
-                flex-direction: column;
-                gap: 7px;
+            .sn-reco-top {{
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 10px;
+                padding-bottom: 16px;
+                border-bottom: 1px solid rgba(190,199,210,.14);
             }}
-        }}
+
+            .sn-reco-eyebrow {{
+                color: #929eac;
+                font-size: 11px;
+                letter-spacing: .16em;
+                text-transform: uppercase;
+                margin-bottom: 7px;
+            }}
+
+            .sn-reco-title {{
+                color: #f0f2f5;
+                font-size: 18px;
+                font-weight: 700;
+                line-height: 1.4;
+            }}
+
+            .sn-reco-confidence {{
+                color: #d0d6df;
+                border: 1px solid rgba(190,199,210,.23);
+                background: rgba(255,255,255,.045);
+                border-radius: 30px;
+                padding: 7px 12px;
+                font-size: 12px;
+                white-space: nowrap;
+            }}
+
+            .sn-reco-metrics {{
+                display: flex;
+                flex-wrap: wrap;
+                gap: 9px;
+                margin: 17px 0;
+            }}
+
+            .sn-reco-metric {{
+                padding: 9px 13px;
+                border-radius: 9px;
+                background: rgba(255,255,255,.045);
+                border: 1px solid rgba(190,199,210,.12);
+                color: #cbd2dc;
+                font-size: 13px;
+            }}
+
+            .sn-reco-section {{
+                margin-top: 19px;
+            }}
+
+            .sn-reco-section-title {{
+                color: #dce2e9;
+                font-size: 14px;
+                font-weight: 700;
+                margin-bottom: 8px;
+            }}
+
+            .sn-reco-text {{
+                color: #b9c1cb;
+                font-size: 13px;
+                line-height: 1.75;
+                margin: 0;
+            }}
+
+            .sn-reco-tips {{
+                padding-left: 20px;
+                margin: 8px 0 0;
+                color: #cbd2dc;
+                font-size: 13px;
+                line-height: 1.8;
+            }}
+
+            .sn-reco-tips li {{
+                padding-left: 3px;
+                margin-bottom: 5px;
+            }}
+
+            .sn-reco-note {{
+                margin-top: 20px;
+                padding-top: 13px;
+                border-top: 1px solid rgba(190,199,210,.13);
+                color: #8994a2;
+                font-size: 11px;
+                line-height: 1.7;
+            }}
         </style>
+    </head>
 
+    <body>
         <div class="sn-reco-card">
 
             <div class="sn-reco-top">
@@ -506,22 +624,9 @@ def _recommendation_card(reco) -> None:
 
             <div class="sn-reco-section">
                 <div class="sn-reco-section-title">
-                    Değerlendirme
+                    Fizyolojik değerlendirme
                 </div>
                 <p class="sn-reco-text">{summary}</p>
-            </div>
-
-            <div class="sn-reco-frequency">
-                <div class="sn-reco-hz">
-                    {hz} <small>Hz</small>
-                </div>
-
-                <div>
-                    <div class="sn-reco-section-title">
-                        Deneysel ses önerisi
-                    </div>
-                    <p class="sn-reco-text">{hz_reason}</p>
-                </div>
             </div>
 
             <div class="sn-reco-section">
@@ -545,13 +650,21 @@ def _recommendation_card(reco) -> None:
                 EKG tek başına duyguyu belirleyemez. Bu çıktı,
                 fizyolojik ölçümlere dayalı deneysel bir
                 değerlendirmedir; tıbbi tanı değildir.
-                Önerilen ses frekanslarının tedavi etkisi
-                kanıtlanmış değildir.
+                Duygu bildirimi katılımcının kendi ifadesidir.
+                Ses frekansı eşleştirmeleri deneysel niteliktedir;
+                frekansların tedavi etkisi kanıtlanmış değildir.
             </div>
 
         </div>
-        """,
-        unsafe_allow_html=True
+    </body>
+    </html>
+    """
+
+    # HTML, Markdown metni olarak değil ayrı HTML bileşeni olarak çizilir.
+    components.html(
+        html_content,
+        height=620,
+        scrolling=True
     )
 
 
@@ -805,14 +918,17 @@ def _settings_column(cfg: dict) -> bool:
 
     if cfg.get("test_mode"):
 
+        scenario = cfg.get("test_scenario")
+
+        if scenario not in test_signal.SCENARIOS:
+            scenario = next(iter(test_signal.SCENARIOS))
+
         st.selectbox(
             "Test senaryosu (yalnızca gösterim)",
             list(test_signal.SCENARIOS),
             key="w_test_scenario",
             on_change=ui_state.writeback("test_scenario"),
-            help=test_signal.SCENARIOS[
-                cfg["test_scenario"]
-            ][2]
+            help=test_signal.SCENARIOS[scenario][2]
         )
 
     voice_fetch = st.session_state.pop(
@@ -837,7 +953,6 @@ def _settings_column(cfg: dict) -> bool:
 def render(cfg: dict, user: dict) -> None:
     """Analiz sayfasının ana giriş noktası."""
 
-    # İlk oturumda eksik anahtarların hata oluşturmasını engelle.
     defaults = {
         "stream_buffer": [],
         "last_seq_seen": None,
@@ -845,6 +960,7 @@ def render(cfg: dict, user: dict) -> None:
         "connection_status": "Bekleniyor",
         "last_fetch_epoch": None,
         "test_key": None,
+        "zeta_self_report_text": "",
     }
 
     for key, value in defaults.items():
@@ -1002,18 +1118,15 @@ def render(cfg: dict, user: dict) -> None:
         "quality": metrics.get("quality"),
         "measurement_note": metrics.get("measurement_note"),
 
-        "recommendation_key": (
+        # Bu alanlar yalnızca fizyolojik öneri bilgisidir.
+        # Duygu bildirimi veya duygu frekansı olarak kullanılmaz.
+        "physiological_recommendation_key": (
             getattr(reco, "key", None)
             if reco else None
         ),
 
-        "recommendation": (
+        "physiological_recommendation": (
             getattr(reco, "label", None)
-            if reco else None
-        ),
-
-        "recommended_hz": (
-            getattr(reco, "hz", None)
             if reco else None
         ),
 
@@ -1234,7 +1347,7 @@ def render(cfg: dict, user: dict) -> None:
             st.caption(str(note))
 
         # ---------------------------------------------------------
-        # ZETA DEĞERLENDİRMESİ
+        # ZETA FİZYOLOJİK DEĞERLENDİRMESİ
         # ---------------------------------------------------------
 
         if reco:
@@ -1243,28 +1356,90 @@ def render(cfg: dict, user: dict) -> None:
 
             _recommendation_card(reco)
 
-            if st.button(
-                "Önerilen frekansı dinlet (düşük ses)",
-                key="play_reco"
-            ):
+        # ---------------------------------------------------------
+        # KATILIMCININ KENDİ DUYGU BİLDİRİMİ
+        # ---------------------------------------------------------
 
-                try:
-                    zeta.say(
-                        f"{reco.hz} hertz deneysel ton çalıyor. "
-                        "Ses seviyesini düşük tutun.",
-                        tone_hz=reco.hz
-                    )
+        st.markdown("#### Nasıl hissediyorsunuz?")
 
-                except Exception as exc:
-                    st.warning(
-                        f"Ses oynatma başlatılamadı: {exc}"
-                    )
+        st.caption(
+            "Bu alan test sinyali ve gerçek EKG ölçümünde aynı şekilde "
+            "kullanılır. Kendi duygu durumunuzu kendi kelimelerinizle yazın. "
+            "Frekans seçimi EKG değerinden değil, bu bildiriminizden yapılır."
+        )
 
-            st.caption(
-                "İpucu: “Zeta, günlük yaşam önerilerini söyle”, "
-                "“nefes önerisini söyle”, “BPM'imi söyle” gibi "
-                "sorular sorabilirsiniz."
+        st.text_area(
+            "Duygu bildiriminiz",
+            key="zeta_self_report_text",
+            height=95,
+            placeholder=(
+                "Örneğin: Şu anda biraz gerginim ve endişeli hissediyorum..."
+            ),
+            label_visibility="collapsed"
+        )
+
+        if st.button(
+            "Duygu bildirimi değerlendir",
+            key="evaluate_self_report",
+            use_container_width=True
+        ):
+            result = _self_report_frequency(
+                st.session_state.get("zeta_self_report_text", "")
             )
+
+            st.session_state["zeta_self_report_result"] = result
+
+        emotion_result = st.session_state.get(
+            "zeta_self_report_result"
+        )
+
+        if emotion_result:
+
+            if emotion_result.get("status") == "ok":
+
+                st.success(
+                    f"Bildiriminiz: {emotion_result['label']} "
+                    f"· Deneysel frekans: {emotion_result['hz']} Hz"
+                )
+
+                st.caption(emotion_result["message"])
+
+                if st.button(
+                    "Duygu bildirime göre sesi dinlet",
+                    key="play_self_report_frequency",
+                    type="primary",
+                    use_container_width=True
+                ):
+                    try:
+                        zeta.say(
+                            (
+                                f"Kendi duygu bildiriminize göre seçilen "
+                                f"deneysel ses frekansı "
+                                f"{emotion_result['hz']} hertz."
+                            ),
+                            tone_hz=int(emotion_result["hz"])
+                        )
+
+                        st.success(
+                            "Ses isteği Zeta'ya gönderildi."
+                        )
+
+                    except Exception as exc:
+                        st.warning(
+                            f"Ses oynatma başlatılamadı: {exc}"
+                        )
+
+            else:
+                st.warning(emotion_result.get(
+                    "message",
+                    "Duygu bildirimi değerlendirilemedi."
+                ))
+
+        st.caption(
+            "Not: Duygu bildirimi katılımcının öznel beyanıdır. "
+            "Bu eşleştirme deneysel amaçlıdır; belirli bir frekansın "
+            "duyguyu değiştirdiği veya tedavi ettiği anlamına gelmez."
+        )
 
         # ---------------------------------------------------------
         # ÖLÇÜMÜ BİTİR
