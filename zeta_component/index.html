@@ -1,4 +1,123 @@
-
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--silver:#dce1e8;--mid:#929ba7;--dark:#070809}
+*{box-sizing:border-box}
+body{margin:0;background:transparent;color:#e8ebef;font-family:Manrope,Arial,sans-serif;font-weight:300}
+/* ---------- metal çerçeve ---------- */
+.panel{position:relative;min-height:840px;width:100%;overflow:hidden;border-radius:14px;padding:24px 22px 22px;border:2px solid transparent;
+ background:radial-gradient(ellipse at 50% 38%,#3a4048 0%,#1b1f24 26%,#0b0d10 66%,#050607 100%) padding-box,
+ linear-gradient(135deg,#f4f6f9 0%,#8b929c 18%,#dfe3e8 34%,#5d646d 52%,#c9cfd6 68%,#6b727c 84%,#eef1f4 100%) border-box;
+ box-shadow:inset 0 1px 0 #ffffff33,inset 0 -40px 80px #000c,0 24px 70px #000c}
+.panel:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;
+ background:repeating-linear-gradient(112deg,transparent 0 3px,#fff 4px,transparent 5px 8px);mask-image:linear-gradient(120deg,#000,transparent 55%,#000)}
+.panel:after{content:"";position:absolute;top:-30%;bottom:-30%;width:26%;left:-40%;pointer-events:none;transform:skewX(-18deg);
+ background:linear-gradient(90deg,transparent,#ffffff1f,transparent);animation:sheen 9s ease-in-out infinite}
+@keyframes sheen{0%,55%{left:-40%}100%{left:130%}}
+.corner{position:absolute;width:26px;height:26px;border:1px solid #c3cad4aa;z-index:6;pointer-events:none}
+.c1{top:10px;left:10px;border-right:0;border-bottom:0}.c2{top:10px;right:10px;border-left:0;border-bottom:0}
+.c3{bottom:10px;left:10px;border-right:0;border-top:0}.c4{bottom:10px;right:10px;border-left:0;border-top:0}
+.topline{position:relative;z-index:6;display:flex;justify-content:space-between;align-items:center;text-transform:uppercase;letter-spacing:.24em;font-size:10px;color:#b4bbc5}
+.live{display:flex;align-items:center;gap:8px}.dot{width:6px;height:6px;border-radius:50%;background:#aab2bd;box-shadow:0 0 10px #e3e9f2}
+.panel.active .dot{background:#fff;animation:blink 1.4s infinite}@keyframes blink{50%{opacity:.3}}
+/* ---------- sahne ---------- */
+.stage{position:relative;height:540px;display:grid;place-items:center;margin:6px auto 0;max-width:860px}
+.dial,.dial2,.sweep,.halo,.grid{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.dial{width:min(88vw,560px);aspect-ratio:1;animation:spin 90s linear infinite;opacity:.85}
+.dial2{width:min(78vw,500px);aspect-ratio:1;animation:spinr 60s linear infinite;opacity:.7}
+.dial svg,.dial2 svg{width:100%;height:100%;display:block}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes spinr{to{transform:translate(-50%,-50%) rotate(-360deg)}}
+.sweep{width:min(70vw,440px);aspect-ratio:1;background:conic-gradient(from 0deg,transparent 0deg,#e8edf500 250deg,#e8edf530 340deg,#ffffff66 360deg);
+ mask-image:radial-gradient(circle,transparent 30%,#000 32%);-webkit-mask-image:radial-gradient(circle,transparent 30%,#000 32%);animation:spin 5.5s linear infinite;opacity:.55}
+.halo{width:min(76vw,480px);aspect-ratio:1;border:1px solid #c3cad355;box-shadow:0 0 90px #dce3f01c,inset 0 0 70px #dce3f018}
+.grid{width:min(66vw,420px);aspect-ratio:1;opacity:.22;background:
+ repeating-radial-gradient(circle,transparent 0 22px,#cfd6df 22px 23px),
+ linear-gradient(#cfd6df 1px,transparent 1px) center/100% 100% no-repeat,linear-gradient(90deg,#cfd6df 1px,transparent 1px) center/100% 100% no-repeat}
+.logo{position:relative;width:min(58vw,380px);height:min(58vw,380px);object-fit:contain;z-index:2;mix-blend-mode:screen;
+ filter:grayscale(1) saturate(.05) contrast(1.2) brightness(1.15);animation:breath 5s ease-in-out infinite}
+@keyframes breath{0%,100%{filter:grayscale(1) contrast(1.15) brightness(1.02);transform:scale(.985)}50%{filter:grayscale(1) contrast(1.28) brightness(1.3);transform:scale(1.018)}}
+.orbit{position:absolute;left:50%;top:50%;width:min(80vw,590px);height:205px;border:2px solid #e0e5ed9c;border-radius:50%;transform:translate(-50%,-50%) rotate(-24deg);
+ box-shadow:0 0 9px #e8edf866,inset 0 0 10px #dce2eb55;z-index:3;pointer-events:none}
+.orbit:before{content:"";position:absolute;inset:7px 2px;border:1px solid #9da6b4a6;border-radius:50%}
+.orbit:after{content:"";position:absolute;left:50%;top:-6px;width:11px;height:11px;margin-left:-5px;border-radius:50%;
+ background:radial-gradient(circle at 35% 30%,#fff,#aeb7c4 55%,#4d5560);box-shadow:0 0 12px 3px #e8edf8aa}
+.orbit.a{animation:oa 13s linear infinite}.orbit.b{width:min(49vw,350px);height:430px;transform:translate(-50%,-50%) rotate(28deg);border-color:#c4ccd799;animation:ob 17s linear infinite}
+.orbit.c{width:min(67vw,480px);height:270px;transform:translate(-50%,-50%) rotate(68deg);border-style:double;border-color:#eef2f577;animation:oc 21s linear infinite}
+.orbit.d{width:min(60vw,400px);height:120px;transform:translate(-50%,-50%) rotate(-62deg);border-width:1px;border-color:#b9c2cf88;animation:od 11s linear infinite}
+@keyframes oa{to{transform:translate(-50%,-50%) rotate(336deg)}}@keyframes ob{to{transform:translate(-50%,-50%) rotate(388deg)}}
+@keyframes oc{to{transform:translate(-50%,-50%) rotate(-292deg)}}@keyframes od{to{transform:translate(-50%,-50%) rotate(-422deg)}}
+.spark{position:absolute;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 8px 3px #e8edf8,0 0 25px 8px #b9c5d7;z-index:4;animation:tw 2.4s ease-in-out infinite}
+.s1{top:12%;left:48%}.s2{top:48%;right:8%;animation-delay:.7s}.s3{bottom:13%;left:19%;animation-delay:1.2s}.s4{top:27%;right:21%;animation-delay:1.7s}.s5{top:34%;left:14%;animation-delay:.3s}.s6{bottom:22%;right:24%;animation-delay:2s}
+@keyframes tw{0%,100%{opacity:.2;transform:scale(.5)}50%{opacity:1;transform:scale(1.7)}}
+.energy{position:absolute;inset:4%;border-radius:50%;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 43%,#f3f6ff25 57%,transparent 70%);transform:scale(.8)}
+.panel.talking .energy{animation:en .85s ease-out infinite}@keyframes en{0%{opacity:.8;transform:scale(.82)}100%{opacity:0;transform:scale(1.25)}}
+.wave{position:absolute;top:50%;transform:translateY(-50%);width:31%;height:270px;z-index:2;pointer-events:none;opacity:.95}.wl{left:.5%}.wr{right:.5%}
+.hud{position:absolute;top:9%;z-index:5;font-size:9px;letter-spacing:.2em;color:#9aa3af;text-transform:uppercase;line-height:2.1;pointer-events:none}
+.hud b{display:block;color:#e6eaef;font-weight:400;font-size:13px;letter-spacing:.12em}
+.hl{left:2%;text-align:left;border-left:1px solid #8c95a1;padding-left:10px}.hr{right:2%;text-align:right;border-right:1px solid #8c95a1;padding-right:10px}
+.brand{position:relative;z-index:6;text-align:center;margin-top:-6px;font-family:'Cormorant Garamond',Georgia,serif;font-size:47px;font-style:italic;letter-spacing:.24em;
+ background:linear-gradient(180deg,#fff,#aeb6c1 55%,#eef1f5);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 12px #e4e9f055)}
+.subtitle{text-align:center;color:#939ca8;font-size:9px;letter-spacing:.35em;margin-top:2px;position:relative;z-index:6}
+.controls{position:relative;z-index:7;display:flex;align-items:center;justify-content:center;gap:10px;margin:18px auto 8px;flex-wrap:wrap}
+button,select{border:1px solid #c7ced8;background:linear-gradient(145deg,#eef1f4,#a3abb6 45%,#7d8591);color:#080a0c;padding:11px 20px;border-radius:4px;letter-spacing:.1em;text-transform:uppercase;font-size:10px;font-weight:500;cursor:pointer;box-shadow:inset 0 1px 0 #fff9,0 5px 18px #0008}
+button.ghost{background:linear-gradient(145deg,#2a2f35,#14171a);color:#d3d9e0;border-color:#6c7480;box-shadow:0 5px 18px #0008}
+select{text-transform:none;letter-spacing:.04em;padding:10px 10px}
+button:hover{filter:brightness(1.12)}button:disabled{opacity:.5;cursor:default}
+.state{font-size:11px;color:#d0d6de;letter-spacing:.035em;min-width:240px;max-width:520px;text-align:center}
+.scope{position:relative;z-index:6;display:block;width:100%;max-width:640px;height:64px;margin:8px auto 0;border-top:1px solid #ffffff22}
+.meter{position:relative;z-index:6;height:34px;display:flex;align-items:center;justify-content:center;gap:4px;margin:4px auto 0;max-width:590px}
+.meter i{display:block;width:3px;height:5px;border-radius:2px;background:linear-gradient(#fff,#818c9a);opacity:.35;transform:scaleY(.3);transition:transform .045s linear,opacity .045s linear;box-shadow:0 0 7px #dfe6f044}
+.panel.active .meter i{opacity:.95}
+.hint{text-align:center;color:#89919c;font-size:9px;letter-spacing:.13em;margin-top:6px;position:relative;z-index:6}
+/* ---------- kompakt mod (Analiz dışındaki sayfalar) ----------
+   Kompakt görünümde de dalgalar korunur: sahne kutunun tamamına yayılır,
+   halkalar merkezde küçük kalır ve iki dalga kutunun iki ucuna uzanır. */
+body.compact .panel{min-height:250px;padding:10px 16px 12px;display:block}
+body.compact .topline,body.compact .hud,body.compact .subtitle,body.compact .hint,
+body.compact .halo,body.compact .grid,body.compact .spark,body.compact .orbit.c,body.compact .orbit.d{display:none}
+body.compact .stage{height:142px;width:100%;max-width:none;margin:0 auto}
+body.compact .logo{width:92px;height:92px}
+body.compact .dial{width:150px}body.compact .dial2{width:132px}body.compact .sweep{width:122px}
+body.compact .orbit.a{width:174px;height:60px}body.compact .orbit.b{width:94px;height:126px}
+body.compact .wave{display:block;width:39%;height:122px;opacity:.9}
+body.compact .center{margin:0 auto;position:relative;z-index:4;text-align:center}
+body.compact .brand{font-size:25px;margin:0;text-align:center;letter-spacing:.2em}
+body.compact .controls{justify-content:center;margin:4px auto 2px;gap:6px}
+body.compact .controls button,body.compact .controls select{padding:8px 10px;font-size:9px}
+body.compact .state{text-align:center;min-width:100%;max-width:none;font-size:10px}
+body.compact .scope{height:22px;margin:2px auto 0;max-width:420px}
+body.compact .meter{display:none}
+@media(max-width:900px){.wave{width:23%}body.compact .wave{width:39%}}
+@media(max-width:640px){.wave{width:22%;height:100px}.panel{min-height:760px;padding:16px 10px}.stage{height:440px}.logo{width:min(78vw,340px);height:min(78vw,340px)}.brand{font-size:36px}.orbit{height:150px}.orbit.b{height:320px}
+ .hud{display:none}.state{min-width:100%}body.compact .panel{min-height:258px;padding:8px 10px 10px}body.compact .stage{width:100%;height:112px}body.compact .logo{width:76px;height:76px}body.compact .dial{width:122px}body.compact .dial2{width:108px}body.compact .sweep{width:96px}body.compact .orbit.a{width:142px;height:46px}body.compact .orbit.b{width:78px;height:102px}body.compact .wave{width:22%;height:96px}}
+</style></head><body>
+<div class="panel" id="panel">
+ <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
+ <div class="topline"><span>ZETA / NEURAL INTERFACE</span><span class="live"><i class="dot"></i><span id="mode">STANDBY</span></span></div>
+ <div class="stage">
+  <div class="dial" id="dial"></div><div class="dial2" id="dial2"></div><div class="grid"></div><div class="halo"></div><div class="sweep"></div>
+  <div class="orbit a"></div><div class="orbit b"></div><div class="orbit c"></div><div class="orbit d"></div>
+  <span class="spark s1"></span><span class="spark s2"></span><span class="spark s3"></span><span class="spark s4"></span><span class="spark s5"></span><span class="spark s6"></span>
+  <div class="hud hl">MODE<b id="hMode">OFF</b>LEVEL<b id="hLevel">— dB</b></div>
+  <div class="hud hr">LANG<b>TR · tr-TR</b>ENGINE<b id="hEngine">WEB SPEECH</b></div>
+  <canvas class="wave wl" id="wl" width="460" height="300"></canvas><canvas class="wave wr" id="wr" width="460" height="300"></canvas>
+  <div class="energy"></div><img class="logo" src="logo.png" alt="Spektral Nabız logosu">
+ </div>
+ <div class="center">
+  <div class="brand">Zeta</div><div class="subtitle">VOICE · INTELLIGENCE · INTERFACE</div>
+  <div class="controls">
+   <button id="start">Mikrofonu etkinleştir</button>
+   <button id="direct" class="ghost" title="Alkış beklemeden doğrudan dinlemeye başla">Alkışsız başlat</button>
+   <select id="gain" title="Mikrofon hassasiyeti (uzaktan konuşma için yükseltin)">
+    <option value="1.5">Hassasiyet: normal</option><option value="3" selected>Hassasiyet: yüksek</option><option value="5">Hassasiyet: çok yüksek</option>
+   </select>
+   <div class="state" id="status">Mikrofon beklemede</div>
+  </div>
+  <canvas class="scope" id="scope" width="1280" height="128"></canvas>
+  <div class="meter" id="meter" aria-label="Canlı ses seviyesi"></div>
+  <div class="hint" id="hint">İKİ ALKIŞ · SONRA DOĞAL CÜMLELERLE KONUŞ · KAPATANA KADAR DİNLER</div>
+ </div>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 
