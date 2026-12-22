@@ -2,6 +2,7 @@
 """Katılımcı öz bildirimi ile EKG metriklerinin betimsel ilişkisini gösterir."""
 from __future__ import annotations
 
+import json
 import math
 from typing import Any
 
@@ -20,7 +21,7 @@ ACCENT = "#9eabc0"
 
 def _number(value: Any) -> float | None:
     """Sonlu ve geçerli sayısal değer döndürür."""
-    if value is None:
+    if value is None or isinstance(value, bool):
         return None
 
     try:
@@ -32,7 +33,6 @@ def _number(value: Any) -> float | None:
 
 
 def _text(value: Any, fallback: str = "") -> str:
-    """None ve eksik metinleri güvenli biçimde işler."""
     if value is None:
         return fallback
 
@@ -45,7 +45,6 @@ def _text(value: Any, fallback: str = "") -> str:
 
 
 def _flag(value: Any) -> bool:
-    """Boolean, metin ve sayısal sentetik kayıt değerlerini işler."""
     if isinstance(value, bool):
         return value
 
@@ -74,13 +73,77 @@ def _records_from_session() -> list[dict]:
     return [row for row in source if isinstance(row, dict)]
 
 
+def _extract_samples(value: Any) -> list[float]:
+    """
+    Kayıttaki EKG örneklerini sayısal listeye dönüştürür.
+    Liste, sözlük veya JSON metni biçimlerini destekler.
+    """
+    if value is None:
+        return []
+
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return []
+
+        try:
+            value = json.loads(raw)
+        except (json.JSONDecodeError, TypeError):
+            try:
+                value = [
+                    part.strip()
+                    for part in raw.replace(";", ",").split(",")
+                    if part.strip()
+                ]
+            except Exception:
+                return []
+
+    if isinstance(value, dict):
+        for key in ("samples", "values", "data", "EKG Örnekleri"):
+            if key in value:
+                value = value[key]
+                break
+
+    if not isinstance(value, (list, tuple)):
+        return []
+
+    samples = []
+
+    for item in value:
+        if isinstance(item, dict):
+            item = (
+                item.get("value")
+                if "value" in item
+                else item.get("sample")
+            )
+
+        number = _number(item)
+
+        if number is not None:
+            samples.append(number)
+
+    return samples
+
+
+def _sampling_rate(row: dict) -> float:
+    """Kayıttaki örnekleme hızını bulur."""
+    fs = _number(row.get("EKG Örnekleme Hz"))
+
+    if fs is None or fs <= 0:
+        fs = _number(row.get("Orijinal Örnekleme Hz"))
+
+    if fs is None or fs <= 0:
+        fs = 100.0
+
+    return fs
+
+
 def _make_figure_layout(
     fig: go.Figure,
     *,
     height: int = 320,
     horizontal: bool = False,
 ) -> go.Figure:
-    """Tüm grafiklerde ortak görsel dili uygular."""
     fig.update_layout(
         height=height,
         margin={
@@ -131,8 +194,70 @@ def _make_figure_layout(
     return fig
 
 
+def _ecg_figure(samples: list[float], fs: float) -> go.Figure:
+    """Gerçek EKG örneklerinden zaman eksenli dalga grafiği oluşturur."""
+    time_axis = [
+        index / fs
+        for index in range(len(samples))
+    ]
+
+    fig = go.Figure()
+
+    fig.add_trace(
+        go.Scatter(
+            x=time_axis,
+            y=samples,
+            mode="lines",
+            line={
+                "color": "#c4ccd6",
+                "width": 1.5,
+            },
+            name="EKG",
+            hovertemplate=(
+                "Zaman: %{x:.3f} sn<br>"
+                "Örnek değeri: %{y:.1f}"
+                "<extra></extra>"
+            ),
+        )
+    )
+
+    fig.update_layout(
+        height=350,
+        margin={"l": 48, "r": 20, "t": 18, "b": 48},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor=BG,
+        font={
+            "color": TEXT,
+            "family": "Manrope, Arial, sans-serif",
+            "size": 12,
+        },
+        showlegend=False,
+        hovermode="x unified",
+        xaxis_title="Zaman (saniye)",
+        yaxis_title="EKG örnek değeri (ADC)",
+        hoverlabel={
+            "bgcolor": "#171c23",
+            "bordercolor": "#657181",
+            "font": {"color": TEXT},
+        },
+    )
+
+    fig.update_xaxes(
+        showgrid=True,
+        gridcolor=GRID,
+        zeroline=False,
+    )
+
+    fig.update_yaxes(
+        showgrid=True,
+        gridcolor=GRID,
+        zeroline=False,
+    )
+
+    return fig
+
+
 def _category_count_chart(counts: pd.Series) -> go.Figure:
-    """Duygu kategorilerinin dağılım grafiğini oluşturur."""
     labels = counts.index.astype(str).tolist()
     values = counts.astype(int).tolist()
 
@@ -176,7 +301,6 @@ def _metric_chart(
     color: str,
     unit: str,
 ) -> go.Figure | None:
-    """Kategori ortalamalarını dar ve okunaklı sütunlarla gösterir."""
     chart_data = data.dropna(subset=[field]).copy()
 
     if chart_data.empty:
@@ -200,9 +324,7 @@ def _metric_chart(
                     "width": 0.5,
                 },
             },
-            text=[
-                f"{value:.2f}" for value in values
-            ],
+            text=[f"{value:.2f}" for value in values],
             textposition="outside",
             cliponaxis=False,
             customdata=counts,
@@ -229,6 +351,19 @@ def _metric_chart(
     return _make_figure_layout(fig, height=300)
 
 
+def _plot_config(filename: str) -> dict:
+    return {
+        "displayModeBar": True,
+        "responsive": True,
+        "displaylogo": False,
+        "toImageButtonOptions": {
+            "format": "png",
+            "filename": filename,
+            "scale": 2,
+        },
+    }
+
+
 def render() -> None:
     """Duygu-EKG ilişki haritası sayfasını oluşturur."""
 
@@ -240,7 +375,6 @@ def render() -> None:
     )
 
     all_records = _records_from_session()
-
     records = []
 
     for row in all_records:
@@ -257,6 +391,8 @@ def render() -> None:
             "Adlandırılmamış",
         )
 
+        samples = _extract_samples(row.get("EKG Örnekleri"))
+
         records.append({
             "Grup Adı": group_name,
             "Duygu kategorisi": label,
@@ -272,6 +408,8 @@ def render() -> None:
             ),
             "Uyaran": _text(row.get("Uyaran"), "—"),
             "Sentetik": _flag(row.get("Sentetik")),
+            "EKG Örnekleri": samples,
+            "Örnekleme Hz": _sampling_rate(row),
         })
 
     if not records:
@@ -284,7 +422,7 @@ def render() -> None:
 
     df = pd.DataFrame(records)
 
-    # Filtreler yalnızca analiz edilebilir kayıtlar üzerinden oluşturulur.
+    # Araştırma filtreleri.
     st.markdown("### Araştırma filtreleri")
 
     group_options = ["Tüm gruplar"] + sorted(
@@ -358,6 +496,113 @@ def render() -> None:
             "sensör verileri ayrıca incelenmelidir."
         )
 
+    # Genel ortalama fizyolojik değerler.
+    st.markdown("---")
+    st.markdown("### Genel EKG ölçüm ortalamaları")
+
+    average_columns = st.columns(3)
+
+    average_definitions = [
+        ("BPM", "Ortalama BPM", "atım/dk"),
+        ("SDNN (ms)", "Ortalama SDNN", "ms"),
+        ("RMSSD (ms)", "Ortalama RMSSD", "ms"),
+    ]
+
+    for column, (field, title, unit) in zip(
+        average_columns,
+        average_definitions,
+    ):
+        average = df[field].mean()
+
+        with column:
+            column.metric(
+                title,
+                f"{average:.2f} {unit}" if pd.notna(average) else "—",
+            )
+
+    # Gerçek EKG dalga grafiği.
+    st.markdown("---")
+    st.markdown("### EKG dalga grafiği")
+
+    waveform_indices = [
+        index
+        for index, row in df.iterrows()
+        if isinstance(row["EKG Örnekleri"], list)
+        and len(row["EKG Örnekleri"]) > 0
+    ]
+
+    if not waveform_indices:
+        st.info(
+            "Seçili duygu etiketli kayıtlarda görüntülenebilir "
+            "EKG örneği bulunamadı. Yeni ölçümlerin kaydedilirken "
+            "'EKG Örnekleri' alanını da içermesi gerekir. "
+            "Eski kayıtlarda örnekler saklanmadıysa dalga grafiği "
+            "geriye dönük oluşturulamaz."
+        )
+    else:
+        def waveform_label(index: int) -> str:
+            row = df.iloc[index]
+            source = "Sentetik" if row["Sentetik"] else "Gerçek sensör"
+
+            return (
+                f"{row['Duygu kategorisi']} · "
+                f"{row['Kayıt zamanı']} · "
+                f"BPM {row['BPM'] if pd.notna(row['BPM']) else '—'} · "
+                f"{source}"
+            )
+
+        selected_waveform = st.selectbox(
+            "Gösterilecek ölçüm",
+            waveform_indices,
+            format_func=waveform_label,
+            key="emotion_map_ecg_record",
+        )
+
+        selected_record = df.iloc[selected_waveform]
+        selected_samples = selected_record["EKG Örnekleri"]
+        selected_fs = float(selected_record["Örnekleme Hz"])
+
+        ecg_fig = _ecg_figure(selected_samples, selected_fs)
+
+        st.plotly_chart(
+            ecg_fig,
+            use_container_width=True,
+            config=_plot_config("spektral_nabiz_ekg_dalgasi"),
+        )
+
+        waveform_info = st.columns(4)
+        waveform_info[0].metric(
+            "Örnek sayısı",
+            len(selected_samples),
+        )
+        waveform_info[1].metric(
+            "Örnekleme hızı",
+            f"{selected_fs:g} Hz",
+        )
+        waveform_info[2].metric(
+            "Kayıt süresi",
+            f"{len(selected_samples) / selected_fs:.2f} sn",
+        )
+        waveform_info[3].metric(
+            "Ölçüm BPM",
+            (
+                f"{selected_record['BPM']:.1f}"
+                if pd.notna(selected_record["BPM"])
+                else "—"
+            ),
+        )
+
+        if selected_record["Sentetik"]:
+            st.caption(
+                "Bu dalga grafiği sentetik test kaydına aittir; "
+                "gerçek sensör ölçümü olarak değerlendirilmemelidir."
+            )
+        else:
+            st.caption(
+                "Grafik, seçilen ölçüm kaydında saklanan EKG "
+                "örneklerinden oluşturulmuştur."
+            )
+
     # Duygu dağılımı.
     st.markdown("---")
     st.markdown("### 1. Duygu kategorilerinin dağılımı")
@@ -373,16 +618,7 @@ def render() -> None:
     st.plotly_chart(
         count_fig,
         use_container_width=True,
-        config={
-            "displayModeBar": True,
-            "responsive": True,
-            "displaylogo": False,
-            "toImageButtonOptions": {
-                "format": "png",
-                "filename": "spektral_nabiz_duygu_dagilimi",
-                "scale": 2,
-            },
-        },
+        config=_plot_config("spektral_nabiz_duygu_dagilimi"),
     )
 
     if categories == 1:
@@ -470,19 +706,9 @@ def render() -> None:
                 st.plotly_chart(
                     fig,
                     use_container_width=True,
-                    config={
-                        "displayModeBar": True,
-                        "responsive": True,
-                        "displaylogo": False,
-                        "toImageButtonOptions": {
-                            "format": "png",
-                            "filename": (
-                                "spektral_nabiz_"
-                                + title.lower().replace(" ", "_")
-                            ),
-                            "scale": 2,
-                        },
-                    },
+                    config=_plot_config(
+                        "spektral_nabiz_" + title.lower().replace(" ", "_")
+                    ),
                 )
 
     # Örnek sayısı uyarıları.
