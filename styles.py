@@ -9,7 +9,12 @@ import streamlit as st
 GLOBAL_BACKGROUND_FIX = r"""
 <style>
 
-/* Genel uygulama zemini */
+/* ---------------------------------------------------------
+   GENEL UYGULAMA ZEMİNİ
+--------------------------------------------------------- */
+
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap');
+
 html,
 body,
 [data-testid="stApp"],
@@ -17,6 +22,7 @@ body,
     background-color: #090a0c !important;
     color: #e5e8ec !important;
     color-scheme: dark;
+    font-family: 'Manrope', sans-serif !important;
 }
 
 /* Ana uygulama katmanları */
@@ -144,12 +150,90 @@ section[data-testid="stMain"],
     border-color: #626b77;
 }
 
-/* Mobil görünüm */
+
+/* ---------------------------------------------------------
+   GİRİŞ EKRANI - BAŞLIK VE AÇIKLAMA
+--------------------------------------------------------- */
+
+/* Giriş ekranındaki özel kapsayıcı */
+.auth-shell {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    text-align: center !important;
+    font-family: 'Manrope', sans-serif !important;
+}
+
+/* Giriş ekranı başlığı */
+.auth-shell h1,
+.auth-shell h2,
+.auth-shell .auth-title,
+.auth-shell .sn-title {
+    width: 100% !important;
+    text-align: center !important;
+    font-family: 'Manrope', sans-serif !important;
+    font-weight: 700 !important;
+    letter-spacing: -1.2px !important;
+    color: #e5e8ec !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+}
+
+/* Giriş ekranı açıklaması */
+.auth-shell p,
+.auth-shell .auth-description,
+.auth-shell .sn-description {
+    width: 100% !important;
+    max-width: 680px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    text-align: center !important;
+    font-family: 'Manrope', sans-serif !important;
+    font-weight: 400 !important;
+    line-height: 1.8 !important;
+    color: #aeb6c1 !important;
+}
+
+/* Giriş ekranındaki başlık ve açıklama içeren
+   Streamlit HTML bloklarının hizası */
+[data-testid="stMain"] .auth-shell {
+    text-align: center !important;
+}
+
+/* Giriş ekranında genel hizalama */
+.auth-shell * {
+    box-sizing: border-box;
+}
+
+
+/* ---------------------------------------------------------
+   MOBİL GÖRÜNÜM
+--------------------------------------------------------- */
+
 @media (max-width: 768px) {
     .block-container {
         padding-top: 1rem !important;
         padding-left: 1rem !important;
         padding-right: 1rem !important;
+    }
+
+    .auth-shell {
+        padding-left: 8px !important;
+        padding-right: 8px !important;
+    }
+
+    .auth-shell h1,
+    .auth-shell h2,
+    .auth-shell .auth-title,
+    .auth-shell .sn-title {
+        letter-spacing: -0.6px !important;
+    }
+
+    .auth-shell p,
+    .auth-shell .auth-description,
+    .auth-shell .sn-description {
+        font-size: 14px !important;
     }
 }
 
