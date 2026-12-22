@@ -1,10 +1,14 @@
 
+import streamlit as st
+
+
 # ---------------------------------------------------------
 # STREAMLIT ANA ARKA PLAN VE KATMAN DÜZELTMESİ
 # ---------------------------------------------------------
 
 GLOBAL_BACKGROUND_FIX = r"""
 <style>
+
 /* Tarayıcı ve Streamlit ana uygulama zemini */
 html,
 body,
@@ -26,7 +30,7 @@ section[data-testid="stMain"],
     color: #e5e8ec !important;
 }
 
-/* İçerik alanına mevcut metalik siyah arka planı uygula */
+/* Metalik siyah ana arka plan */
 .stApp {
     background:
         linear-gradient(
@@ -53,10 +57,11 @@ section[data-testid="stMain"],
             #0b0c0f 72%,
             #030304 100%
         ) !important;
+
     background-attachment: fixed !important;
 }
 
-/* Ana içerik kutusu şeffaf kalmalı */
+/* Ana içerik kutusu */
 [data-testid="stMain"] > div,
 [data-testid="stMainBlockContainer"],
 .main .block-container {
@@ -69,20 +74,20 @@ section[data-testid="stMain"],
     background: transparent !important;
 }
 
-/* Alt durum ve araç çubukları */
+/* Alt araç çubukları */
 [data-testid="stBottom"],
 [data-testid="stStatusWidget"] {
     background-color: transparent !important;
 }
 
-/* Sol menü arka planını koru */
+/* Sol menü */
 [data-testid="stSidebar"],
 [data-testid="stSidebarContent"] {
     background-color: #0b0c0f !important;
     color: #e5e8ec !important;
 }
 
-/* Genel metin renkleri */
+/* Genel metinler */
 [data-testid="stMain"] p,
 [data-testid="stMain"] span,
 [data-testid="stMain"] label,
@@ -109,14 +114,14 @@ section[data-testid="stMain"],
     border-color: #555e69 !important;
 }
 
-/* Grafiklerin dış alanı */
+/* Grafik dış alanları */
 [data-testid="stPlotlyChart"],
 [data-testid="stVegaLiteChart"],
 [data-testid="stArrowVegaLiteChart"] {
     background: transparent !important;
 }
 
-/* Tablo dış alanları */
+/* Tablo alanları */
 [data-testid="stDataFrame"],
 [data-testid="stTable"] {
     background-color: #111418 !important;
@@ -129,7 +134,7 @@ section[data-testid="stMain"],
     color: #e5e8ec !important;
 }
 
-/* Beyaz arka planı zorlayan genel içerik kapsayıcılarını engelle */
+/* İç dikey bloklar */
 [data-testid="stMain"] [data-testid="stVerticalBlock"] {
     background-color: transparent;
 }
@@ -142,6 +147,7 @@ section[data-testid="stMain"],
         padding-right: 1rem !important;
     }
 }
+
 </style>
 """
 
