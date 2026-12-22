@@ -1,21 +1,28 @@
-# Secrets / credentials
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Streamlit / local environment secrets
 .streamlit/secrets.toml
-secrets.toml
 .env
 .env.*
 !.env.example
-*.pem
-*.key
-*service-account*.json
-credentials*.json
-
-# Python / local artifacts
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.DS_Store
-*.log
 
 # ESP32 device credentials
 firmware/secrets.h
+
+# Private keys / service credentials
+*.pem
+*.key
+serviceAccount*.json
+*service-account*.json
+
+# Local outputs
+*.log
+.DS_Store
+Thumbs.db

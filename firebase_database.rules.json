@@ -15,18 +15,15 @@
       }
     },
     "device_accounts": {
-      "$group": {
+      "ESP32_01": {
         ".read": false,
         ".write": false
       }
     },
-    "device_streams": {
-      "$group": {
-        ".read": "auth != null && root.child('project_members').child(auth.uid).child($group).val() === true",
-        ".write": "auth != null && auth.uid === root.child('device_accounts').child($group).val()",
-        "packets": {
-          ".indexOn": ["seq"]
-        }
+    "devices": {
+      "ESP32_01": {
+        ".read": "auth != null && (auth.uid === root.child('device_accounts').child('ESP32_01').val() || root.child('project_members').child(auth.uid).child('grup1').val() === true)",
+        ".write": "auth != null && auth.uid === root.child('device_accounts').child('ESP32_01').val()"
       }
     }
   }

@@ -266,9 +266,16 @@ def _set_user_tokens(result: dict) -> None:
 
 def logout():
     for key in list(st.session_state.keys()):
-        if key.startswith("auth_") or key in ("refresh_token", "subject_records", "record_seq",
-                                                  "user_elevenlabs_api_key", "user_elevenlabs_voice_id",
-                                                  "zeta_voice_api_input", "zeta_voice_id_input"):
+        if key.startswith("auth_") or key in (
+            "refresh_token", "subject_records", "record_seq", "stream_buffer",
+            "last_seq_seen", "last_payload", "last_packet_fingerprint",
+            "frequency_lab_experiment", "frequency_lab_phase", "records_sync_pending",
+            "zeta_self_report_text", "zeta_self_report_result",
+            "history_selected_index", "compare_record_a", "compare_record_b", "compare_group",
+            "emotion_map_group", "emotion_map_source",
+            "user_elevenlabs_api_key", "user_elevenlabs_voice_id",
+            "zeta_voice_api_input", "zeta_voice_id_input",
+        ):
             st.session_state.pop(key, None)
 
 

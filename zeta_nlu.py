@@ -29,10 +29,13 @@ def normalize(text: str) -> str:
 
 PAGES = {
     "Analiz": ("analiz sayfasi", "canli ekg", "ana sayfa", "ana ekran", "canli"),
-    "Geçmiş / Raporlar": ("gecmis", "rapor", "kayitlar", "kayit listesi"),
+    "Akıllı EKG Geçmişi": ("gecmis", "rapor", "kayitlar", "kayit listesi", "ekg arsivi"),
+    "Ölçüm Karşılaştırma": ("olcum karsilastirma", "olcumleri karsilastir", "iki olcum", "karsilastirma laboratuvari"),
+    "Duygu–EKG İlişki Haritası": ("duygu ekg", "duygu haritasi", "iliski haritasi", "duygu iliskisi"),
+    "Frekans Laboratuvarı": ("frekans laboratuvari", "frekans lab", "ton laboratuvari", "deneysel frekans"),
     "Dosyadan EKG Analizi": ("dosya", "dosyadan analiz", "dosyadan ekg", "dosya analiz", "yukle"),
     "Donanım & Ön İşleme": ("donanim", "on isleme", "esp32", "devre", "sensor sayfasi"),
-    "Frekans Rehberi": ("frekans rehber", "frekanslar sayfasi", "frekans sayfasi", "rehber"),
+    "Frekans Rehberi": ("frekans rehber", "frekanslar sayfasi", "rehber"),
     "Proje & Bilimsel Notlar": ("bilimsel not", "proje sayfasi", "proje notlari", "notlar", "kaynakca"),
     "Görsel Uyaran Deneyi": ("gorsel uyaran", "deney akisi", "katilimci deneyi", "deney sayfasi", "30 denek"),
     "Zeta Sohbet": ("zeta sohbet", "asistan sohbet", "yapay zeka sohbet"),

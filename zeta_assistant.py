@@ -72,7 +72,7 @@ def _ensure_cfg() -> dict:
         "smooth": True,
         "page": "Analiz",
         "poll_interval": 3,
-        "fs": 250,
+        "fs": 100,
         "stimulus": "Dinlenme (Baseline)",
         "group_id": "",
         "record_name": "",
@@ -904,7 +904,7 @@ def execute(
         say(f"{ACK} {reply_text}")
 
     elif name == "download_hint":
-        cfg["page"] = "Geçmiş / Raporlar"
+        cfg["page"] = "Akıllı EKG Geçmişi"
 
         _reply(
             "Raporlar bölümünü açıyorum. "
@@ -1309,7 +1309,8 @@ _LLM_SYSTEM = (
     "explain_both, explain_purpose, explain_run, "
     "explain_pipeline, explain_frequencies, navigate, "
     "set_poll, set_fs, set_stimulus, set_path, set_name, unknown. "
-    "navigate params.page yalnızca: Analiz, Geçmiş / Raporlar, "
+    "navigate params.page yalnızca: Analiz, Akıllı EKG Geçmişi, "
+    "Ölçüm Karşılaştırma, Duygu–EKG İlişki Haritası, Frekans Laboratuvarı, "
     "Dosyadan EKG Analizi, Donanım & Ön İşleme, Frekans Rehberi, "
     "Proje & Bilimsel Notlar, Görsel Uyaran Deneyi, Zeta Sohbet. "
     "set_poll params.value 1-10 tam sayı; "

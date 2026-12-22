@@ -8,15 +8,25 @@ from __future__ import annotations
 import streamlit as st
 from config import DEFAULT_GROUP_ID, DEFAULT_RECORD_NAME
 
-PAGES = ["Analiz", "Geçmiş / Raporlar", "Dosyadan EKG Analizi", "Donanım & Ön İşleme",
-         "Frekans Rehberi", "Proje & Bilimsel Notlar", "Anket Değerlendirme" ]
+PAGES = [
+    "Analiz",
+    "Akıllı EKG Geçmişi",
+    "Ölçüm Karşılaştırma",
+    "Duygu–EKG İlişki Haritası",
+    "Frekans Laboratuvarı",
+    "Dosyadan EKG Analizi",
+    "Donanım & Ön İşleme",
+    "Frekans Rehberi",
+    "Proje & Bilimsel Notlar",
+    "Görsel Uyaran Deneyi",
+]
 STIMULI = ["Dinlenme (Baseline)", "Aşama — Sakin Doğa", "Aşama — Odak / Görev",
            "Aşama — Yüksek Tempo"]
 
 DEFAULTS = {
     "page": "Analiz", "auto_sync": True, "poll_interval": 1, "smooth": True, "test_mode": False,
     "test_scenario": "Dengeli", "group_id": DEFAULT_GROUP_ID, "record_name": DEFAULT_RECORD_NAME,
-    "stimulus": STIMULI[0], "fs": 250.0,
+    "stimulus": STIMULI[0], "fs": 100.0,
 }
 
 

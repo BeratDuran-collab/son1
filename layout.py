@@ -54,9 +54,16 @@ def render_sidebar(user: dict, cfg: dict) -> None:
         if cfg.get("page") not in pages:
             cfg["page"] = "Analiz"
         page_icons = {
-            "Analiz": ":material/monitor_heart:", "Geçmiş / Raporlar": ":material/query_stats:",
-            "Dosyadan EKG Analizi": ":material/ecg:", "Donanım & Ön İşleme": ":material/developer_board:",
-            "Frekans Rehberi": ":material/waves:", "Proje & Bilimsel Notlar": ":material/science:",
+            "Analiz": ":material/monitor_heart:",
+            "Akıllı EKG Geçmişi": ":material/history:",
+            "Ölçüm Karşılaştırma": ":material/compare_arrows:",
+            "Duygu–EKG İlişki Haritası": ":material/insights:",
+            "Frekans Laboratuvarı": ":material/graphic_eq:",
+            "Dosyadan EKG Analizi": ":material/ecg:",
+            "Donanım & Ön İşleme": ":material/developer_board:",
+            "Frekans Rehberi": ":material/waves:",
+            "Proje & Bilimsel Notlar": ":material/science:",
+            "Görsel Uyaran Deneyi": ":material/experiment:",
             "Geliştirici Paneli": ":material/settings:",
         }
         for i, page in enumerate(pages):      # seçili bölüm gümüş metalik kutuda; yuvarlak yok

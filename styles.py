@@ -172,5 +172,27 @@ CSS = CSS.replace("</style>", r"""
 </style>""")
 
 
+# ---------- araştırma laboratuvarı bileşenleri ----------
+CSS = CSS.replace("</style>", r"""
+/* Yeni araştırma sayfaları: mevcut siyah-krom görsel diline bağlı, kontrollü geçişler. */
+@keyframes snResearchEnter{from{opacity:0;transform:translateY(8px);filter:blur(1.5px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+.sn-research-kicker{display:inline-block;margin:2px 0 12px;padding:5px 9px;border:1px solid #525d6a;border-radius:5px;background:linear-gradient(145deg,#222830,#101419);color:#aeb9c8;font-size:9px;letter-spacing:.2em;font-weight:600;animation:snResearchEnter .45s cubic-bezier(.2,.7,.2,1) both}
+.sn-frequency-readout{position:relative;overflow:hidden;margin:10px 0 14px;padding:18px 20px;border:1px solid transparent;border-radius:12px;background:linear-gradient(145deg,#252b33,#11161c 62%,#20262e) padding-box,var(--chrome) border-box;box-shadow:inset 0 1px 0 #ffffff18,0 12px 30px #0007;animation:snResearchEnter .45s cubic-bezier(.2,.7,.2,1) both}
+.sn-frequency-readout:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 22%,#ffffff0c 39%,transparent 53%);transform:translateX(-110%);animation:snResearchSweep 8s ease-in-out infinite}
+.sn-frequency-readout span,.sn-phase-status span{display:block;color:#9eabb9;font-size:9px;letter-spacing:.2em;font-weight:600}
+.sn-frequency-readout strong{display:block;margin:5px 0 2px;color:#e8edf3;font-size:34px;font-weight:500;letter-spacing:.04em;text-shadow:0 2px 12px #0008}
+.sn-frequency-readout strong small{display:inline;color:#9faab8;font-size:15px}
+.sn-frequency-readout p{margin:2px 0 0;color:#aeb8c4;font-size:12px}
+.sn-phase-status{margin:9px 0 12px;padding:12px 14px;border-left:2px solid #b9c3cf;border-radius:4px;background:linear-gradient(100deg,#20262d,#11161b);box-shadow:inset 0 1px 0 #ffffff0d}
+.sn-phase-status b{display:block;margin:4px 0;color:#eef2f6;font-size:15px;font-weight:600}
+.sn-phase-status small{display:block;color:#929daa;font-size:10px}
+[data-testid="stPlotlyChart"]{transition:filter .25s ease,transform .25s ease}
+[data-testid="stPlotlyChart"]:hover{filter:brightness(1.045)}
+[data-testid="stDataFrame"],[data-testid="stTable"]{border:1px solid #343c46;border-radius:8px;overflow:hidden;box-shadow:inset 0 1px 0 #ffffff0c}
+@keyframes snResearchSweep{0%,72%{transform:translateX(-110%)}100%{transform:translateX(125%)}}
+@media(prefers-reduced-motion:reduce){.sn-research-kicker,.sn-frequency-readout,.sn-frequency-readout:after,[data-testid="stPlotlyChart"]{animation:none!important;transition:none!important}}
+</style>""")
+
+
 def apply_theme():
     st.markdown(CSS, unsafe_allow_html=True)
