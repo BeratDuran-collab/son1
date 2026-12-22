@@ -3,13 +3,13 @@ import streamlit as st
 
 
 # ---------------------------------------------------------
-# STREAMLIT ANA ARKA PLAN VE KATMAN DÜZELTMESİ
+# SPEKTRAL NABIZ - GLOBAL ARKA PLAN VE TEMA
 # ---------------------------------------------------------
 
 GLOBAL_BACKGROUND_FIX = r"""
 <style>
 
-/* Tarayıcı ve Streamlit ana uygulama zemini */
+/* Genel uygulama zemini */
 html,
 body,
 [data-testid="stApp"],
@@ -19,7 +19,7 @@ body,
     color-scheme: dark;
 }
 
-/* Ana uygulama içerik katmanları */
+/* Ana uygulama katmanları */
 [data-testid="stAppViewContainer"],
 [data-testid="stMain"],
 section[data-testid="stMain"],
@@ -30,7 +30,7 @@ section[data-testid="stMain"],
     color: #e5e8ec !important;
 }
 
-/* Metalik siyah ana arka plan */
+/* Metalik siyah arka plan */
 .stApp {
     background:
         linear-gradient(
@@ -61,14 +61,14 @@ section[data-testid="stMain"],
     background-attachment: fixed !important;
 }
 
-/* Ana içerik kutusu */
+/* Ana içerik alanı */
 [data-testid="stMain"] > div,
 [data-testid="stMainBlockContainer"],
 .main .block-container {
     background: transparent !important;
 }
 
-/* Üst Streamlit başlığı */
+/* Üst başlık ve araç çubukları */
 [data-testid="stHeader"],
 [data-testid="stToolbar"] {
     background: transparent !important;
@@ -105,7 +105,7 @@ section[data-testid="stMain"],
     color: #e7ebf0 !important;
 }
 
-/* Form ve giriş alanları */
+/* Giriş alanları */
 [data-testid="stMain"] input,
 [data-testid="stMain"] textarea,
 [data-testid="stMain"] [data-baseweb="select"] > div {
@@ -114,7 +114,7 @@ section[data-testid="stMain"],
     border-color: #555e69 !important;
 }
 
-/* Grafik dış alanları */
+/* Grafik alanları */
 [data-testid="stPlotlyChart"],
 [data-testid="stVegaLiteChart"],
 [data-testid="stArrowVegaLiteChart"] {
@@ -134,9 +134,14 @@ section[data-testid="stMain"],
     color: #e5e8ec !important;
 }
 
-/* İç dikey bloklar */
+/* İç bloklar */
 [data-testid="stMain"] [data-testid="stVerticalBlock"] {
     background-color: transparent;
+}
+
+/* Butonlar */
+[data-testid="stMain"] button {
+    border-color: #626b77;
 }
 
 /* Mobil görünüm */
@@ -158,6 +163,6 @@ section[data-testid="stMain"],
 
 def apply_theme():
     st.markdown(
-        CSS + GLOBAL_BACKGROUND_FIX,
+        GLOBAL_BACKGROUND_FIX,
         unsafe_allow_html=True
     )
