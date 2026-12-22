@@ -147,6 +147,7 @@ SESSION_DEFAULTS = {
     "last_seq_seen": None,
     "last_payload": None,
     "record_seq": 1,
+    "records_sync_pending": False,
 }
 
 for key, default in SESSION_DEFAULTS.items():
@@ -300,7 +301,10 @@ layout.render_sidebar(user, cfg)
 
 PAGE_NAMES = (
     "Analiz",
-    "Geçmiş / Raporlar",
+    "Akıllı EKG Geçmişi",
+    "Ölçüm Karşılaştırma",
+    "Duygu–EKG İlişki Haritası",
+    "Frekans Laboratuvarı",
     "Dosyadan EKG Analizi",
     "Donanım & Ön İşleme",
     "Frekans Rehberi",
@@ -337,10 +341,28 @@ if selected_page == "Analiz":
     analysis.render(cfg, user)
 
 
-elif selected_page == "Geçmiş / Raporlar":
+elif selected_page == "Akıllı EKG Geçmişi":
 
     reports = load_section_module("reports")
     reports.render(user["uid"])
+
+
+elif selected_page == "Ölçüm Karşılaştırma":
+
+    compare = load_section_module("measurement_compare")
+    compare.render()
+
+
+elif selected_page == "Duygu–EKG İlişki Haritası":
+
+    emotion_map = load_section_module("emotion_correlation")
+    emotion_map.render()
+
+
+elif selected_page == "Frekans Laboratuvarı":
+
+    frequency_lab = load_section_module("frequency_lab")
+    frequency_lab.render()
 
 
 elif selected_page == "Dosyadan EKG Analizi":
