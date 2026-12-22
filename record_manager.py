@@ -1,3 +1,4 @@
+```python
 from __future__ import annotations
 
 import math
@@ -25,16 +26,20 @@ def tr_accusative(name: str) -> str:
     name = (name or "").strip()
     if not name:
         return "Ölçümü"
+
     spoken = name.rstrip(" .")
     if not spoken:
         return "Ölçümü"
+
     last = spoken[-1]
     if last.isdigit():
         spoken = _DIGIT_WORDS[last]
+
     low = spoken.lower().replace("i̇", "i")
     vowel = next((char for char in reversed(low) if char in _VOWELS), "i")
     suffix = _HARMONY[vowel]
     ends_vowel = low[-1] in _VOWELS
+
     return f"{name}'{'y' if ends_vowel else ''}{suffix}"
 
 
@@ -46,43 +51,60 @@ def next_default_name(name: str, seq: int) -> str:
 
 
 def _finite_float(value: Any) -> float | None:
+    """Değeri sonlu bir float sayısına dönüştürür."""
     try:
         number = float(value)
     except (TypeError, ValueError, OverflowError):
         return None
+
     return number if math.isfinite(number) else None
+
+
+def _safe_length(value: Any) -> int:
+    """Liste veya NumPy dizisinin uzunluğunu güvenli biçimde döndürür."""
+    if value is None:
+        return 0
+
+    try:
+        return len(value)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _compact_signal(
     samples: Any,
     max_points: int = MAX_STORED_SIGNAL_POINTS,
 ) -> tuple[list[float], int, int]:
-    """Sinyali sınırlı boyutta saklar; zaman ekseninin örnekleme hızını korur."""
+    """EKG sinyalini sınırlı boyutta saklar ve örnekleme oranını korur."""
     if samples is None:
         return [], 1, 0
 
     if hasattr(samples, "tolist"):
-        samples = samples.tolist()
+        try:
+            samples = samples.tolist()
+        except (TypeError, ValueError):
+            return [], 1, 0
 
     try:
         values = [float(value) for value in samples]
     except (TypeError, ValueError, OverflowError):
         return [], 1, 0
 
-    # NaN/Inf değerleri kaldırılır; normal ADC ölçümlerinde bu işlem örnek sayısını değiştirmez.
     values = [value for value in values if math.isfinite(value)]
     original_count = len(values)
+
     if original_count == 0:
         return [], 1, 0
 
     try:
         limit = max(2, int(max_points))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         limit = MAX_STORED_SIGNAL_POINTS
 
     stride = max(1, math.ceil(original_count / limit))
     compact = values[::stride]
-    if compact and compact[-1] != values[-1]:
+
+    if len(compact) > 0 and compact[-1] != values[-1]:
         compact.append(values[-1])
 
     return [round(value, 5) for value in compact], stride, original_count
@@ -98,18 +120,28 @@ def complete_measurement(
     self_report: dict | None = None,
     frequency_experiment: dict | None = None,
 ) -> dict:
-    """Metrikleri ve geçmiş raporda çizilecek EKG örneklerini tek kayda ekler.
+    """Metrikleri ve geçmiş raporda çizilecek EKG örneklerini kaydeder."""
 
-    raw_samples ve fs verilirse EKG dalgası saklanır. Eski çağrılar geriye dönük
-    uyumluluk için çalışmaya devam eder; ancak ham örnek verilmezse dalga kaydedilemez.
-    """
     if not isinstance(metrics, dict):
         raise TypeError("metrics bir sözlük olmalıdır.")
 
     valid = bool(metrics.get("is_valid"))
     reco = recommend(metrics) if valid else None
+
     seq = int(st.session_state.get("record_seq", 1))
     now = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+    # NumPy dizileri için 'or []' kullanılmaz.
+    peaks = metrics.get("peaks")
+    peak_count = _safe_length(peaks)
+
+    quality = metrics.get("quality")
+    if quality is None:
+        quality = "Belirtilmedi"
+
+    cfg = st.session_state.get("cfg")
+    if not isinstance(cfg, dict):
+        cfg = {}
 
     record = {
         "Kayıt ID": uuid.uuid4().hex,
@@ -122,18 +154,21 @@ def complete_measurement(
         "RMSSD (ms)": _finite_float(metrics.get("rmssd_ms")) if valid else None,
         "Durum Etiketi": getattr(reco, "label", None) if reco else None,
         "Önerilen Frekans (Hz)": getattr(reco, "hz", None) if reco else None,
-        "Sinyal Kalitesi": str(metrics.get("quality") or "Belirtilmedi")[:100],
-        "R Tepe Sayısı": len(metrics.get("peaks") or []) if metrics.get("peaks") is not None else 0,
+        "Sinyal Kalitesi": str(quality)[:100],
+        "R Tepe Sayısı": peak_count,
         "Kayıt Süresi (sn)": _finite_float(metrics.get("duration_s")),
         "Kayıt Zamanı": now,
         "Bilimsel Not": str(metrics.get("measurement_note", ""))[:1000],
-        "Sentetik": bool(st.session_state.get("cfg", {}).get("test_mode", False)),
+        "Sentetik": bool(cfg.get("test_mode", False)),
     }
 
+    # EKG ham verisini kaydet.
     signal, stride, original_count = _compact_signal(raw_samples)
     source_fs = _finite_float(fs)
-    if signal and source_fs is not None and source_fs > 0:
+
+    if len(signal) > 0 and source_fs is not None and source_fs > 0:
         stored_fs = source_fs / stride
+
         record.update({
             "EKG Örnekleri": signal,
             "EKG Örnekleme Hz": round(stored_fs, 6),
@@ -143,33 +178,55 @@ def complete_measurement(
             "EKG Saklanan Örnek Sayısı": len(signal),
         })
 
+    # Katılımcının duygu bildirimi.
     report = self_report if isinstance(self_report, dict) else {}
-    report_text = str(report.get("text") or "").strip()
-    report_result = report.get("result") if isinstance(report.get("result"), dict) else {}
+
+    report_text = report.get("text")
+    report_text = str(report_text).strip() if report_text is not None else ""
+
+    report_result = report.get("result")
+    if not isinstance(report_result, dict):
+        report_result = {}
+
     if report_text:
         record["Katılımcı Duygu Bildirimi"] = report_text[:1200]
+
     if report_result.get("status") == "ok":
         record["Duygu Kategorisi"] = str(report_result.get("label") or "")[:100]
+
         report_hz = _finite_float(report_result.get("hz"))
         if report_hz is not None:
             record["Duyguya Göre Deneysel Frekans (Hz)"] = int(report_hz)
 
+    # Frekans laboratuvarı deney bilgileri.
     experiment = frequency_experiment if isinstance(frequency_experiment, dict) else {}
+
     experiment_hz = _finite_float(experiment.get("hz"))
-    if experiment.get("session_id") and experiment_hz is not None and experiment_hz > 0:
+    session_id = experiment.get("session_id")
+
+    if session_id and experiment_hz is not None and experiment_hz > 0:
         record.update({
-            "Frekans Deney Oturum ID": str(experiment.get("session_id"))[:64],
+            "Frekans Deney Oturum ID": str(session_id)[:64],
             "Frekans Deney Kategorisi": str(experiment.get("label") or "")[:100],
             "Deneysel Frekans (Hz)": int(experiment_hz),
             "Deney Aşaması": str(experiment.get("phase") or "Öncesi")[:30],
         })
 
-    st.session_state.setdefault("subject_records", []).append(record)
+    # Kaydı oturuma ekle.
+    records = st.session_state.get("subject_records")
+
+    if not isinstance(records, list):
+        records = []
+        st.session_state.subject_records = records
+
+    records.append(record)
     st.session_state.record_seq = seq + 1
+
     return record
 
 
 def reset_records() -> None:
+    """Ölçüm geçmişini ve ilgili oturum değişkenlerini sıfırlar."""
     st.session_state.subject_records = []
     st.session_state.record_seq = 1
     st.session_state.stream_buffer = []
@@ -178,3 +235,4 @@ def reset_records() -> None:
     st.session_state.frequency_lab_experiment = None
     st.session_state.frequency_lab_phase = "Öncesi"
     st.session_state["records_sync_pending"] = False
+```
