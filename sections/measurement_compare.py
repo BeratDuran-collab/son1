@@ -132,7 +132,7 @@ def render() -> None:
             xaxis={"gridcolor": "#29313b", "zerolinecolor": "#46515f"},
             yaxis={"gridcolor": "#29313b", "zerolinecolor": "#46515f"},
         )
-        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": True, "responsive": True})
+        st.plotly_chart(fig, width="stretch", config={"displayModeBar": True, "responsive": True})
     elif not signal_a.size or not signal_b.size:
         st.info("Seçilen kayıtlardan en az birinde EKG dalga örneği saklanmamış. Metrik karşılaştırması kullanılabilir; dalga karşılaştırması için yeni kayıt alın.")
     else:

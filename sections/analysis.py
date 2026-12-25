@@ -18,12 +18,13 @@ import ui_state
 import zeta_assistant as zeta
 
 from config import BUFFER_SECONDS, PLOT_SECONDS, STALE_DATA_SECONDS
-from database import fetch_group_packets, save_subject_records
+from database import fetch_group_packets, save_subject_record, save_subject_records
 from ecg_processing import analyze_ecg_signal, moving_average, parse_samples
 from recommendations import recommend
 from emotion_classifier import classify_emotion
 from zeta_context import build_analysis_context
 from record_manager import complete_measurement, next_default_name
+from physiological_change import detect_physiological_change
 
 
 # ---------------------------------------------------------------------
@@ -466,6 +467,7 @@ def finish_measurement(
     metrics: dict,
     raw_samples: np.ndarray | None = None,
     fs: float | None = None,
+    physiological_change: dict | None = None,
 ) -> tuple[bool, str]:
     """Ölçüm özetini, EKG dalga örneklerini ve deney etiketlerini kaydeder."""
 
@@ -492,25 +494,33 @@ def finish_measurement(
             fs=fs,
             self_report=self_report,
             frequency_experiment=frequency_experiment,
+            physiological_change=physiological_change,
         )
     except Exception as exc:
         return False, f"Ölçüm kaydı oluşturulamadı: {exc}"
 
+    records = st.session_state.get("subject_records", [])
     try:
-        save_subject_records(
-            uid,
-            st.session_state.get("subject_records", []),
-            st.session_state.get("auth_token")
-        )
+        if st.session_state.get("records_sync_pending"):
+            # Önceki başarısız kayıtlar varsa onları da aynı anda yeniden eşitle.
+            save_subject_records(uid, records, st.session_state.get("auth_token"))
+        else:
+            # Normal durumda yalnızca yeni ölçümü yazar; diğer sekmelerdeki
+            # kayıtların üzerine yazmaz ve ağ yükünü azaltır.
+            new_record = records[-1] if records else None
+            if not isinstance(new_record, dict):
+                raise RuntimeError("Yeni ölçüm kaydı oturum arşivinde bulunamadı.")
+            save_subject_record(uid, new_record, st.session_state.get("auth_token"))
         st.session_state["records_sync_pending"] = False
+        st.session_state["subject_records_owner_uid"] = uid
         cloud_saved = True
-        msg = f"{name}, EKG grafik verisi ve deney etiketleri Firebase'e kaydedildi."
+        msg = f"{name}, EKG dalga formu ve ölçüm değerleri Firebase hesabınıza kaydedildi."
     except Exception as exc:
         st.session_state["records_sync_pending"] = True
         cloud_saved = False
         msg = (
-            f"{name} bu oturumda geçici olarak korundu ancak Firebase'e yazılamadı: {exc}. "
-            "Bağlantıyı düzelttikten sonra Akıllı EKG Geçmişi bölümünden bulut eşitlemesini deneyin."
+            f"{name} bu oturumda korundu ancak Firebase'e yazılamadı: {exc}. "
+            "Kayıt silinmedi; bağlantı düzeldiğinde Akıllı EKG Geçmişi bölümünden yeniden eşitleyin."
         )
 
     st.session_state.stream_buffer = []
@@ -520,6 +530,7 @@ def finish_measurement(
     st.session_state.pop("last_fetch_epoch", None)
     st.session_state.pop("zeta_self_report_result", None)
     st.session_state.pop("zeta_self_report_text", None)
+    st.session_state["phys_change_alert_latched"] = False
 
     # record_seq complete_measurement içinde yalnızca bir kez artırılır.
     try:
@@ -537,7 +548,7 @@ def finish_measurement(
 # TEK METALİK GÜMÜŞ KUTU
 # ---------------------------------------------------------------------
 
-def _render_zeta_emotion_box(reco) -> None:
+def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
     """
     Fizyolojik değerlendirme, duygu girişi ve bütün önerileri
     tek bir Streamlit metalik kutusu içinde gösterir.
@@ -704,15 +715,39 @@ def _render_zeta_emotion_box(reco) -> None:
             )
 
         # ---------------------------------------------------------
-        # KATILIMCININ DUYGU BİLDİRİMİ
+        # OTOMATİK DEĞİŞİM BİLDİRİMİ VE KATILIMCI SORUSU
         # ---------------------------------------------------------
 
-        st.markdown("#### Nasıl hissediyorsunuz?")
-
-        st.write(
-            "Şu anda nasıl hissettiğinizi kendi kelimelerinizle yazın. "
-            "Zeta, değerlendirmesini bu bildirime göre oluşturacaktır."
-        )
+        change_info = change_info if isinstance(change_info, dict) else {}
+        if change_info.get("detected"):
+            st.markdown(
+                """
+                <div style="border:1px solid rgba(163,230,53,.72);border-left:4px solid #a3e635;border-radius:11px;padding:13px 15px;margin:12px 0 14px;background:linear-gradient(110deg,rgba(132,204,22,.14),rgba(20,25,20,.38));box-shadow:0 0 18px rgba(163,230,53,.09);">
+                  <div style="color:#bef264;font-weight:750;letter-spacing:.05em;">FİZYOLOJİK DEĞİŞİM ALGILANDI</div>
+                  <div style="color:#edf3e8;margin-top:6px;">Önceki başlangıç aralığınıza göre kalp atımları arasındaki sürelerde sürdürülen bir değişim gözlemlendi.</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            before_bpm = _safe_number(change_info.get("baseline_bpm"), 1)
+            now_bpm = _safe_number(change_info.get("current_bpm"), 1)
+            percent = _safe_number(abs(change_info.get("change_percent", 0.0)), 1)
+            st.caption(
+                f"Değişim yönü: {change_info.get('direction', 'Belirtilmedi')} · "
+                f"Önceki yaklaşık {before_bpm} BPM → Güncel yaklaşık {now_bpm} BPM · "
+                f"RR aralığı farkı: {percent}%"
+            )
+            st.markdown("#### Şu anda kendinizi nasıl hissediyorsunuz?")
+            st.write(
+                "Zeta ölçümde bir değişim algıladı. Bu değişimin o anki durumunuzla "
+                "ilişkisini anlayabilmek için nasıl hissettiğinizi kendi kelimelerinizle paylaşın."
+            )
+        else:
+            st.markdown("#### Nasıl hissediyorsunuz?")
+            st.write(
+                "Şu anda nasıl hissettiğinizi kendi kelimelerinizle yazın. "
+                "Zeta, değerlendirmesini bu bildirime göre oluşturacaktır."
+            )
 
         st.text_area(
             "Duygu bildiriminiz",
@@ -728,7 +763,7 @@ def _render_zeta_emotion_box(reco) -> None:
             "Duygu durumumu değerlendir",
             key="evaluate_self_report",
             type="primary",
-            use_container_width=True
+            width="stretch"
         ):
             result = _self_report_frequency(
                 st.session_state.get("zeta_self_report_text", "")
@@ -790,7 +825,7 @@ def _render_zeta_emotion_box(reco) -> None:
                     "Frekans bilgisini Zeta'ya seslendir",
                     key="play_self_report_frequency",
                     type="primary",
-                    use_container_width=True
+                    width="stretch"
                 ):
                     try:
                         zeta.say(
@@ -1053,12 +1088,8 @@ def _settings_column(cfg: dict) -> bool:
             cfg.get("group_id", "")
         )
 
-    st.selectbox(
-        "Deney aşaması",
-        ui_state.STIMULI,
-        key="w_stimulus",
-        on_change=ui_state.writeback("stimulus")
-    )
+    # Geçmiş kayıtlarla uyumluluk için sabit dinlenme etiketi kullanılır.
+    cfg["stimulus"] = "Dinlenme (Baseline)"
 
     st.number_input(
         "Örnekleme frekansı (Hz)",
@@ -1105,7 +1136,7 @@ def _settings_column(cfg: dict) -> bool:
     manual_fetch = st.button(
         "Veriyi şimdi çek",
         type="primary",
-        use_container_width=True,
+        width="stretch",
         key="fetch_btn"
     )
 
@@ -1127,6 +1158,7 @@ def render(cfg: dict, user: dict) -> None:
         "last_fetch_epoch": None,
         "test_key": None,
         "zeta_self_report_text": "",
+        "phys_change_alert_latched": False,
     }
 
     for key, value in defaults.items():
@@ -1218,6 +1250,31 @@ def render(cfg: dict, user: dict) -> None:
         fs
     )
 
+    # Oturum başlangıcındaki kişisel RR referansına göre değişimi izle.
+    # Algoritma yalnızca kaliteli sinyal ve birden fazla tutarlı atımda uyarır.
+    try:
+        change_info = detect_physiological_change(raw_samples, fs)
+    except Exception:
+        change_info = {
+            "detected": False,
+            "reason": "Fizyolojik değişim değerlendirmesi tamamlanamadı.",
+        }
+    change_detected = bool(change_info.get("detected"))
+    was_latched = bool(st.session_state.get("phys_change_alert_latched", False))
+    if change_detected and not was_latched:
+        st.session_state["phys_change_alert_latched"] = True
+        if not cfg.get("test_mode", False):
+            try:
+                zeta.say(
+                    "Kalp atımlarınız arasındaki sürelerde önceki başlangıç "
+                    "ölçümüne göre bir değişim algılandı. Şu anda kendinizi "
+                    "nasıl hissediyorsunuz? Lütfen duygu bildiriminizi paylaşın."
+                )
+            except Exception:
+                pass
+    elif not change_detected:
+        st.session_state["phys_change_alert_latched"] = False
+
     try:
         reco = (
             recommend(metrics)
@@ -1295,6 +1352,8 @@ def render(cfg: dict, user: dict) -> None:
         ),
 
         "synthetic": bool(cfg.get("test_mode", False)),
+        "physiological_change_detected": change_detected,
+        "physiological_change": change_info,
     }
 
     try:
@@ -1321,6 +1380,7 @@ def render(cfg: dict, user: dict) -> None:
             metrics,
             raw_samples=raw_samples,
             fs=fs,
+            physiological_change=change_info,
         )
 
         st.session_state.rerun_after_zeta = result[0]
@@ -1352,18 +1412,31 @@ def render(cfg: dict, user: dict) -> None:
         if plot_data.size:
 
             try:
-                plot_window = max(
-                    1,
-                    int(float(PLOT_SECONDS) * fs)
-                )
+                plot_window = max(1, int(float(PLOT_SECONDS) * fs))
             except (TypeError, ValueError):
                 plot_window = len(plot_data)
 
-            seg = plot_data[-plot_window:]
+            # Değişim başlangıcı son görünüm penceresinden daha gerideyse,
+            # olayın başlangıcını da gösterecek kadar grafiği genişlet.
+            window_start = max(0, len(plot_data) - plot_window)
+            if change_detected:
+                try:
+                    detected_start = int(change_info.get("start_index", -1))
+                    if 0 <= detected_start < len(plot_data):
+                        context_samples = max(1, int(2.0 * fs))
+                        window_start = min(
+                            window_start,
+                            max(0, detected_start - context_samples),
+                        )
+                except (TypeError, ValueError, OverflowError):
+                    pass
 
-            x_values = (
-                np.arange(len(seg), dtype=float) / fs
-            )
+            seg = plot_data[window_start:]
+            x_values = np.arange(
+                window_start,
+                window_start + len(seg),
+                dtype=float,
+            ) / fs
 
             fig = go.Figure()
 
@@ -1388,6 +1461,41 @@ def render(cfg: dict, user: dict) -> None:
                 )
             )
 
+            # Değişim aralığını gerçek sinyal çizgisinin üzerinde fosforlu
+            # yeşil olarak göster. Başlangıç/bitiş indeksleri tampon indeksidir.
+            if change_detected:
+                try:
+                    mark_start = int(change_info.get("start_index", -1)) - window_start
+                    mark_end = int(change_info.get("end_index", -1)) - window_start
+                    mark_start = max(0, mark_start)
+                    mark_end = min(len(seg) - 1, mark_end)
+                    if mark_end > mark_start:
+                        highlighted = [
+                            float(value) if mark_start <= idx <= mark_end else None
+                            for idx, value in enumerate(seg)
+                        ]
+                        fig.add_trace(go.Scatter(
+                            x=x_values,
+                            y=highlighted,
+                            mode="lines",
+                            name="Fizyolojik değişim",
+                            line={"color": "#a3e635", "width": 3.2},
+                            connectgaps=False,
+                            hovertemplate="Değişim bölgesi<br>%{x:.2f} sn · %{y:.1f} ADC<extra></extra>",
+                        ))
+                        # Vurgulama aralığı yerel seg indeksidir; x ekseni ise
+                        # tamponun mutlak zamanını kullanır. Bu nedenle vrect
+                        # sınırlarını x_values üzerinden alarak kaymayı önle.
+                        fig.add_vrect(
+                            x0=float(x_values[mark_start]),
+                            x1=float(x_values[mark_end]),
+                            fillcolor="rgba(163,230,53,.08)",
+                            line_width=0,
+                            layer="below",
+                        )
+                except (TypeError, ValueError, IndexError):
+                    pass
+
             fig.update_layout(
                 height=320,
                 margin={
@@ -1405,13 +1513,11 @@ def render(cfg: dict, user: dict) -> None:
                     "family": "Manrope, Arial, sans-serif"
                 },
 
-                xaxis_title=(
-                    f"Zaman (s) — son {PLOT_SECONDS} sn"
-                ),
+                xaxis_title="Zaman (s) — ölçüm başlangıcından",
 
                 yaxis_title="ADC / genlik",
 
-                showlegend=False,
+                showlegend=change_detected,
 
                 xaxis={
                     "gridcolor": "#292e35",
@@ -1428,7 +1534,7 @@ def render(cfg: dict, user: dict) -> None:
 
             st.plotly_chart(
                 fig,
-                use_container_width=True,
+                width="stretch",
                 config={
                     "displayModeBar": False,
                     "responsive": True
@@ -1440,6 +1546,13 @@ def render(cfg: dict, user: dict) -> None:
                 f"Gösterilen: {len(seg)} örnek · "
                 f"Süre: {len(raw_samples) / fs:.2f} sn"
             )
+            if change_detected:
+                st.caption(
+                    f"Fosforlu yeşil: {change_info.get('direction', 'Fizyolojik değişim')} bölgesi · "
+                    f"önceki {change_info.get('baseline_bpm', '—')} BPM → "
+                    f"güncel {change_info.get('current_bpm', '—')} BPM. "
+                    "Bu işaret tıbbi ritim bozukluğu tanısı değildir."
+                )
 
         else:
 
@@ -1515,7 +1628,7 @@ def render(cfg: dict, user: dict) -> None:
         # BÜTÜN ZETA / DUYGU İÇERİĞİ TEK KUTUDA
         # ---------------------------------------------------------
 
-        _render_zeta_emotion_box(reco)
+        _render_zeta_emotion_box(reco, change_info)
 
         # ---------------------------------------------------------
         # ÖLÇÜMÜ BİTİR
@@ -1536,6 +1649,7 @@ def render(cfg: dict, user: dict) -> None:
                 metrics,
                 raw_samples=raw_samples,
                 fs=fs,
+                physiological_change=change_info,
             )
 
             if ok:

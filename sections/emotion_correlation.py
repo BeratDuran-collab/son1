@@ -566,7 +566,7 @@ def render() -> None:
 
         st.plotly_chart(
             ecg_fig,
-            use_container_width=True,
+            width="stretch",
             config=_plot_config("spektral_nabiz_ekg_dalgasi"),
         )
 
@@ -617,7 +617,7 @@ def render() -> None:
 
     st.plotly_chart(
         count_fig,
-        use_container_width=True,
+        width="stretch",
         config=_plot_config("spektral_nabiz_duygu_dagilimi"),
     )
 
@@ -659,7 +659,7 @@ def render() -> None:
 
     st.dataframe(
         display_grouped,
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -705,7 +705,7 @@ def render() -> None:
             else:
                 st.plotly_chart(
                     fig,
-                    use_container_width=True,
+                    width="stretch",
                     config=_plot_config(
                         "spektral_nabiz_" + title.lower().replace(" ", "_")
                     ),
@@ -747,7 +747,7 @@ def render() -> None:
 
     st.dataframe(
         detail,
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -783,7 +783,7 @@ def render() -> None:
 
         st.dataframe(
             real_summary,
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 

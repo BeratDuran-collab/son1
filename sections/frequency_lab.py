@@ -217,7 +217,7 @@ def render() -> None:
     if "frequency_lab_phase" not in st.session_state:
         st.session_state["frequency_lab_phase"] = "Öncesi"
 
-    if st.button("Bu frekans için yeni deney oturumu başlat", type="primary", use_container_width=True, key="frequency_lab_start"):
+    if st.button("Bu frekans için yeni deney oturumu başlat", type="primary", width="stretch", key="frequency_lab_start"):
         experiment = {
             "session_id": uuid.uuid4().hex,
             "label": selected_label,
@@ -259,5 +259,5 @@ def render() -> None:
         {"Katılımcı duygu bildirimi": label, "Deneysel frekans": f"{data['hz']} Hz", "Not": data["note"]}
         for label, data in FREQUENCIES.items()
     ]
-    st.dataframe(table_rows, use_container_width=True, hide_index=True)
+    st.dataframe(table_rows, width="stretch", hide_index=True)
     st.caption("Ölçümlerin karşılaştırılabilir olması için öncesi ve sonrası aşamalarında oturma pozisyonu, kayıt süresi, elektrot yerleşimi ve ortam koşullarını mümkün olduğunca aynı tutun. Bu arayüz bir tıbbi uygulama değildir.")
