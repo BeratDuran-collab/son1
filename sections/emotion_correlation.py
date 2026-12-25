@@ -17,10 +17,11 @@ TEXT = "#dce2e9"
 MUTED = "#929daa"
 SILVER = "#c4ccd6"
 ACCENT = "#9eabc0"
-GOLD = "#E6B422"
-GOLD_LIGHT = "#FFF1A8"
-GOLD_DARK = "#A87500"
-GOLD_PALETTE = ["#F5C542", "#E5AC16", "#FFD95A", "#D99A00", "#F0B82D"]
+# Külçe altın görünümü: doygun sarı-altın, sıcak gölgeler ve parlak yansımalar.
+GOLD = "#D99A00"
+GOLD_LIGHT = "#FFF4B0"
+GOLD_DARK = "#805000"
+GOLD_PALETTE = ["#E7AD16", "#F4C542", "#D99A00", "#F0B82D", "#C88700"]
 
 
 def _number(value: Any) -> float | None:
@@ -245,6 +246,38 @@ def _ecg_figure(
     return fig
 
 
+def _add_gold_reflections(fig: go.Figure, positions: list[int], values: list[float]) -> None:
+    """Sütunların üzerinde külçe altın hissi veren ince, dikey ışık yansımaları."""
+    for x, value in zip(positions, values):
+        if not math.isfinite(float(value)) or value <= 0:
+            continue
+        # Ana parlak yansıma ve iki daha ince kenar parıltısı.
+        fig.add_trace(go.Scatter(
+            x=[x - 0.075, x - 0.075],
+            y=[0, value],
+            mode="lines",
+            line={"color": "rgba(255,244,176,0.62)", "width": 2.2},
+            hoverinfo="skip",
+            showlegend=False,
+        ))
+        fig.add_trace(go.Scatter(
+            x=[x + 0.025, x + 0.025],
+            y=[0, value],
+            mode="lines",
+            line={"color": "rgba(255,255,220,0.48)", "width": 3.0},
+            hoverinfo="skip",
+            showlegend=False,
+        ))
+        fig.add_trace(go.Scatter(
+            x=[x + 0.105, x + 0.105],
+            y=[0, value],
+            mode="lines",
+            line={"color": "rgba(128,80,0,0.42)", "width": 1.5},
+            hoverinfo="skip",
+            showlegend=False,
+        ))
+
+
 def _category_count_chart(counts: pd.Series) -> go.Figure:
     labels = counts.index.astype(str).tolist()
     values = counts.astype(int).tolist()
@@ -252,14 +285,14 @@ def _category_count_chart(counts: pd.Series) -> go.Figure:
     colors = [GOLD_PALETTE[i % len(GOLD_PALETTE)] for i in positions]
 
     fig = go.Figure()
-    # Tek katman: doygun metalik altın. Opak gölge/parıltı katmanı kullanılmaz.
     fig.add_trace(go.Bar(
         x=positions,
         y=values,
-        width=0.22,
+        width=0.38,
         marker={
             "color": colors,
-            "line": {"color": GOLD_LIGHT, "width": 1.15},
+            "cornerradius": "7px",
+            "line": {"color": GOLD_LIGHT, "width": 1.35},
         },
         text=values,
         textposition="outside",
@@ -269,13 +302,15 @@ def _category_count_chart(counts: pd.Series) -> go.Figure:
         hovertemplate="<b>%{customdata}</b><br>%{y} ölçüm<extra></extra>",
         showlegend=False,
     ))
+    _add_gold_reflections(fig, positions, values)
     fig.update_layout(
         xaxis={"tickmode": "array", "tickvals": positions, "ticktext": labels},
         xaxis_title="Katılımcının bildirdiği duygu",
         yaxis_title="Ölçüm sayısı",
-        bargap=0.62,
+        bargap=0.48,
     )
     return _make_figure_layout(fig, height=320)
+
 
 def _metric_chart(
     data: pd.DataFrame,
@@ -295,14 +330,14 @@ def _metric_chart(
     colors = [GOLD_PALETTE[i % len(GOLD_PALETTE)] for i in positions]
 
     fig = go.Figure()
-    # Gölge izi yok; ince, parlak kenarlı ve doygun altın sütunlar.
     fig.add_trace(go.Bar(
         x=positions,
         y=values,
-        width=0.22,
+        width=0.38,
         marker={
             "color": colors,
-            "line": {"color": GOLD_LIGHT, "width": 1.1},
+            "cornerradius": "7px",
+            "line": {"color": GOLD_LIGHT, "width": 1.3},
         },
         text=[f"{value:.2f}" for value in values],
         textposition="outside",
@@ -315,14 +350,16 @@ def _metric_chart(
         ),
         showlegend=False,
     ))
+    _add_gold_reflections(fig, positions, values)
     fig.update_layout(
-        bargap=0.62,
+        bargap=0.48,
         title={"text": title, "x": 0.02, "xanchor": "left", "font": {"size": 14, "color": GOLD_LIGHT}},
         xaxis={"tickmode": "array", "tickvals": positions, "ticktext": labels},
         xaxis_title="Duygu kategorisi",
         yaxis_title=unit,
     )
     return _make_figure_layout(fig, height=300)
+
 
 def _plot_config(filename: str) -> dict:
     return {
