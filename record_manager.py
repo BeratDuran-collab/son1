@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from bisect import bisect_left
 import re
 import uuid
 from datetime import datetime, timezone
@@ -21,7 +22,7 @@ _HARMONY = {
     "a": "ı", "ı": "ı", "e": "i", "i": "i",
     "o": "u", "u": "u", "ö": "ü", "ü": "ü"
 }
-MAX_STORED_SIGNAL_POINTS = 12_000
+MAX_STORED_SIGNAL_POINTS = 20_000
 
 
 def tr_accusative(name: str) -> str:
@@ -118,12 +119,32 @@ def _compact_signal(
     except (TypeError, ValueError, OverflowError):
         return [], 1, 0
 
-    values = [
-        value for value in values
-        if math.isfinite(value)
-    ]
-
     original_count = len(values)
+    if not original_count:
+        return [], 1, 0
+
+    # Geçersiz ADC örneklerini silmek yerine komşu geçerli örneklerden
+    # enterpole et; böylece zaman indeksleri ve yeşil işaretli aralık kaymaz.
+    invalid_indices = [i for i, value in enumerate(values) if not math.isfinite(value)]
+    if invalid_indices:
+        valid = [(i, value) for i, value in enumerate(values) if math.isfinite(value)]
+        if not valid:
+            return [], 1, 0
+        valid_x = [item[0] for item in valid]
+        valid_y = [item[1] for item in valid]
+        for index in invalid_indices:
+            right = bisect_left(valid_x, index)
+            if right <= 0:
+                values[index] = valid_y[0]
+            elif right >= len(valid_x):
+                values[index] = valid_y[-1]
+            elif valid_x[right] == index:
+                values[index] = valid_y[right]
+            else:
+                left = right - 1
+                span = valid_x[right] - valid_x[left]
+                fraction = (index - valid_x[left]) / span if span else 0.0
+                values[index] = valid_y[left] + fraction * (valid_y[right] - valid_y[left])
 
     if original_count == 0:
         return [], 1, 0
@@ -155,6 +176,7 @@ def complete_measurement(
     fs: float | None = None,
     self_report: dict | None = None,
     frequency_experiment: dict | None = None,
+    physiological_change: dict | None = None,
 ) -> dict:
     """Metrikleri ve geçmiş raporda çizilecek EKG örneklerini kaydeder."""
 
@@ -217,7 +239,8 @@ def complete_measurement(
         "Sentetik": _safe_bool(cfg.get("test_mode", False)),
     }
 
-    # EKG ham verisini kaydet.
+    # EKG ham verisini kaydet. Sıkıştırma yapılırsa örnek indeksleri de
+    # aynı stride ile ölçeklenerek rapor grafiğinde doğru zamana oturtulur.
     signal, stride, original_count = _compact_signal(raw_samples)
     source_fs = _finite_float(fs)
 
@@ -236,6 +259,37 @@ def complete_measurement(
             "EKG Kayıt Stride": stride,
             "EKG Saklanan Örnek Sayısı": len(signal),
         })
+
+    # Canlı analizde bulunan fizyolojik değişim bölgesini rapora da taşı.
+    change = physiological_change if isinstance(physiological_change, dict) else {}
+    change_detected = _safe_bool(change.get("detected"))
+    record["Fizyolojik Değişim Değerlendirildi"] = bool(change)
+    record["Fizyolojik Değişim Algılandı"] = change_detected
+    if change_detected and source_fs and source_fs > 0:
+        start_raw = _finite_float(change.get("start_index"))
+        end_raw = _finite_float(change.get("end_index"))
+        if start_raw is not None and end_raw is not None and end_raw > start_raw:
+            safe_stride = max(1, int(stride))
+            start_stored = max(0, int(start_raw // safe_stride))
+            end_stored = min(max(0, len(signal) - 1), int(end_raw // safe_stride))
+            if end_stored > start_stored:
+                record.update({
+                    "Fizyolojik Değişim Başlangıç İndeksi": start_stored,
+                    "Fizyolojik Değişim Bitiş İndeksi": end_stored,
+                    "Fizyolojik Değişim Başlangıç (sn)": round(start_raw / source_fs, 3),
+                    "Fizyolojik Değişim Bitiş (sn)": round(end_raw / source_fs, 3),
+                })
+        for source_key, target_key in (
+            ("baseline_bpm", "Değişim Önceki BPM"),
+            ("current_bpm", "Değişim Güncel BPM"),
+            ("change_percent", "Değişim Yüzde"),
+            ("threshold_ms", "Değişim Eşiği (ms)"),
+        ):
+            value = _finite_float(change.get(source_key))
+            if value is not None:
+                record[target_key] = round(value, 2)
+        record["Değişim Yönü"] = str(change.get("direction") or "")[:30]
+        record["Değişim Notu"] = str(change.get("reason") or "")[:300]
 
     # Katılımcının duygu bildirimi.
     report = (
@@ -316,7 +370,7 @@ def complete_measurement(
 
 
 def reset_records() -> None:
-    """Ölçüm geçmişini ve ilgili oturum değişkenlerini sıfırlar."""
+    """Başarılı bulut silme işleminden sonra arşivi ve yerel bekleyen kopyayı sıfırlar."""
     st.session_state.subject_records = []
     st.session_state.record_seq = 1
     st.session_state.stream_buffer = []
@@ -325,3 +379,13 @@ def reset_records() -> None:
     st.session_state.frequency_lab_experiment = None
     st.session_state.frequency_lab_phase = "Öncesi"
     st.session_state["records_sync_pending"] = False
+    st.session_state["subject_records_loaded"] = True
+    st.session_state["subject_records_load_failed"] = False
+    st.session_state.pop("subject_records_retry_at", None)
+    st.session_state.pop("records_save_retry_at", None)
+
+    user = st.session_state.get("auth_user") or {}
+    uid = str(user.get("uid") or "")
+    pending_map = st.session_state.get("pending_subject_records_by_uid")
+    if uid and isinstance(pending_map, dict):
+        pending_map.pop(uid, None)

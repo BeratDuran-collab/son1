@@ -7,7 +7,7 @@ import requests
 import streamlit as st
 from streamlit.components.v1 import declare_component
 from config import secret, secret_list
-from database import get_profile, update_profile
+from database import get_profile, update_profile, save_subject_records
 from mailer import mail_configured, send_code, send_welcome
 
 IDENTITY_URL = "https://identitytoolkit.googleapis.com/v1"
@@ -253,8 +253,11 @@ def ensure_fresh_token() -> None:
     try:
         _set_user_tokens(refresh_session(st.session_state.get("refresh_token", "")))
     except RuntimeError:
-        logout()
-        st.session_state.auth_notice = "Oturum süresi doldu. Lütfen yeniden giriş yapın."
+        synced = logout()
+        notice = "Oturum süresi doldu. Lütfen yeniden giriş yapın."
+        if not synced:
+            notice += " Firebase'e ulaşamayan EKG kayıtları aynı UID için yerel bekleyen kayıt olarak korundu."
+        st.session_state.auth_notice = notice
         st.rerun()
 
 
@@ -264,12 +267,48 @@ def _set_user_tokens(result: dict) -> None:
     st.session_state.auth_expires_at = time.time() + max(120, int(result.get("expiresIn", 3600)) - 120)
 
 
-def logout():
+def logout() -> bool:
+    """Çıkıştan önce bekleyen EKG kayıtlarını buluta yazar; başarısızsa UID bazında korur."""
+    user = st.session_state.get("auth_user") or {}
+    uid = str(user.get("uid") or "")
+    records = st.session_state.get("subject_records", [])
+    pending = bool(st.session_state.get("records_sync_pending"))
+    synced = True
+
+    if pending and uid and isinstance(records, list) and records:
+        try:
+            save_subject_records(
+                uid,
+                [row for row in records if isinstance(row, dict)],
+                st.session_state.get("auth_token"),
+            )
+        except Exception as exc:
+            synced = False
+            pending_map = st.session_state.get("pending_subject_records_by_uid", {})
+            if not isinstance(pending_map, dict):
+                pending_map = {}
+            pending_map[uid] = [dict(row) for row in records if isinstance(row, dict)]
+            st.session_state["pending_subject_records_by_uid"] = pending_map
+            notice = (
+                "Bazı EKG kayıtları Firebase'e gönderilemedi. Kayıtlar bu tarayıcı oturumunda "
+                "hesabınızla ilişkilendirilerek korundu; aynı hesapla yeniden girişte otomatik eşitleme denenecek. "
+                f"Ayrıntı: {str(exc)[:180]}"
+            )
+        else:
+            pending_map = st.session_state.get("pending_subject_records_by_uid", {})
+            if isinstance(pending_map, dict):
+                pending_map.pop(uid, None)
+    else:
+        notice = ""
+
     for key in list(st.session_state.keys()):
         if key.startswith("auth_") or key in (
             "refresh_token", "subject_records", "record_seq", "stream_buffer",
             "last_seq_seen", "last_payload", "last_packet_fingerprint",
             "frequency_lab_experiment", "frequency_lab_phase", "records_sync_pending",
+            "subject_records_owner_uid", "subject_records_loaded", "subject_records_load_failed",
+            "subject_records_retry_at", "records_save_retry_at",
+            "phys_change_alert_latched",
             "zeta_self_report_text", "zeta_self_report_result",
             "history_selected_index", "compare_record_a", "compare_record_b", "compare_group",
             "emotion_map_group", "emotion_map_source",
@@ -277,6 +316,10 @@ def logout():
             "zeta_voice_api_input", "zeta_voice_id_input",
         ):
             st.session_state.pop(key, None)
+
+    if not synced:
+        st.session_state["auth_notice"] = notice
+    return synced
 
 
 def _welcome_once(uid: str, email: str, name: str, token: str) -> None:
@@ -337,7 +380,7 @@ def _render_pending() -> None:
         with st.container(border=True):
             if code_mode:
                 code = st.text_input("Doğrulama kodu", max_chars=6, key="verify_code", placeholder="123456")
-                if st.button("Doğrula", type="primary", use_container_width=True, key="verify_code_btn"):
+                if st.button("Doğrula", type="primary", width="stretch", key="verify_code_btn"):
                     pend["tries"] = pend.get("tries", 0) + 1
                     if pend["tries"] > MAX_CODE_TRIES:
                         st.error("Çok fazla hatalı deneme. Yeni kod isteyin.")
@@ -354,7 +397,7 @@ def _render_pending() -> None:
                     else:
                         st.error("Kod hatalı veya süresi dolmuş.")
             else:
-                if st.button("Doğruladım, devam et", type="primary", use_container_width=True, key="verify_continue"):
+                if st.button("Doğruladım, devam et", type="primary", width="stretch", key="verify_continue"):
                     try:
                         if lookup_user(res["idToken"]).get("emailVerified"):
                             fresh = {**res, **refresh_session(res["refreshToken"])}
@@ -366,14 +409,14 @@ def _render_pending() -> None:
                     except Exception as exc:
                         st.error(str(exc))
             wait = int(60 - (time.time() - pend.get("sent_at", 0)))
-            if st.button("Yeniden gönder" + (f" ({wait} sn)" if wait > 0 else ""), use_container_width=True,
+            if st.button("Yeniden gönder" + (f" ({wait} sn)" if wait > 0 else ""), width="stretch",
                          disabled=wait > 0, key="verify_resend"):
                 try:
                     pend["mode"], pend["sent_at"], pend["tries"] = _send_verification(res), time.time(), 0
                     st.success("Doğrulama yeniden gönderildi.")
                 except Exception as exc:
                     st.error(str(exc))
-            if st.button("Başka bir hesapla giriş yap", use_container_width=True, key="verify_cancel"):
+            if st.button("Başka bir hesapla giriş yap", width="stretch", key="verify_cancel"):
                 st.session_state.pop("auth_pending", None)
                 st.rerun()
 
@@ -407,7 +450,7 @@ def render_auth_gate():
             with tab1:
                 email = st.text_input("E-posta", key="login_email", placeholder="ornek@eposta.com")
                 password = st.text_input("Şifre", type="password", key="login_password")
-                if st.button("Giriş yap", type="primary", use_container_width=True, key="login_submit"):
+                if st.button("Giriş yap", type="primary", width="stretch", key="login_submit"):
                     if not email.strip() or not password:
                         st.warning("E-posta ve şifre alanlarını doldurun.")
                     else:
@@ -418,7 +461,7 @@ def render_auth_gate():
                             st.error(str(exc))
                 with st.expander("Şifremi unuttum"):
                     reset_mail = st.text_input("Kayıtlı e-posta", key="reset_email")
-                    if st.button("Sıfırlama bağlantısı gönder", key="reset_submit", use_container_width=True):
+                    if st.button("Sıfırlama bağlantısı gönder", key="reset_submit", width="stretch"):
                         if not EMAIL_RE.match(reset_mail.strip()):
                             st.warning("Geçerli bir e-posta adresi girin.")
                         else:
@@ -431,7 +474,7 @@ def render_auth_gate():
                 new_email = st.text_input("E-posta adresi", key="signup_email", placeholder="ornek@eposta.com")
                 new_password = st.text_input("Şifre (en az 6 karakter)", type="password", key="signup_password")
                 st.caption("Hesabınızı kullanabilmek için e-posta adresinize gönderilen kodla (veya bağlantıyla) adresinizi doğrulamanız gerekir.")
-                if st.button("Hesap oluştur", type="primary", use_container_width=True, key="signup_submit"):
+                if st.button("Hesap oluştur", type="primary", width="stretch", key="signup_submit"):
                     if len(new_password) < 6:
                         st.warning("Şifre en az 6 karakter olmalı.")
                     elif not EMAIL_RE.match(new_email.strip()):
@@ -448,7 +491,7 @@ def render_auth_gate():
                 st.caption("Geliştirici hesabı, Firebase Authentication'da kayıtlı olmalı ve e-posta adresi Streamlit Secrets içindeki ADMIN_EMAILS listesinde bulunmalıdır.")
                 admin_email = st.text_input("Admin e-posta adresi", key="admin_login_email", placeholder="gelistirici@ornek.com")
                 admin_password = st.text_input("Admin şifresi", type="password", key="admin_login_password")
-                if st.button("Giriş yap", type="primary", use_container_width=True, key="admin_login_submit"):
+                if st.button("Giriş yap", type="primary", width="stretch", key="admin_login_submit"):
                     if not admin_email.strip() or not admin_password:
                         st.warning("Admin e-posta ve şifre alanlarını doldurun.")
                     elif not admin_email_allowed(admin_email):

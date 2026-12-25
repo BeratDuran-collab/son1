@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import math
+import uuid
 from typing import Any
 
 import requests
@@ -172,24 +175,30 @@ def migrate_record(rec: dict) -> dict:
     return migrated
 
 
-def save_subject_records(uid: str, records: list[dict], id_token: str):
-    """Kullanıcının kendi ölçüm arşivini Firebase'e atomik PUT ile yazar."""
-    if not uid or not id_token:
-        raise ValueError("Kullanıcı kimliği doğrulanamadı.")
-    if not isinstance(records, list):
-        raise TypeError("Ölçüm kayıtları liste biçiminde olmalıdır.")
+def _record_identifier(record: dict) -> str:
+    """Firebase alt anahtarı olarak kullanılabilecek kalıcı kayıt kimliği."""
+    current = str(record.get("Kayıt ID") or "").strip()
+    if current and all(char not in current for char in _ILLEGAL_KEY_CHARS) and not any(ord(c) < 32 for c in current):
+        return current
+    identifier = uuid.uuid4().hex
+    record["Kayıt ID"] = identifier
+    return identifier
 
-    payload = _json_safe(records)
+
+def _request_json(method: str, path: str, uid: str, id_token: str, payload=None):
+    if not uid or not id_token:
+        raise ValueError("Kullanıcı kimliği veya Firebase oturumu doğrulanamadı.")
+    url = f"{_db_url()}/users/{uid}/{path.lstrip('/')}"
     try:
-        response = requests.put(
-            f"{_db_url()}/users/{uid}/subject_records.json",
+        response = requests.request(
+            method,
+            url,
             params={"auth": id_token},
             json=payload,
-            timeout=15,
+            timeout=20,
         )
     except requests.RequestException as exc:
         raise RuntimeError(f"Firebase'e ulaşılamadı ({type(exc).__name__}).") from exc
-
     if not response.ok:
         raise RuntimeError(_http_error(response))
     try:
@@ -198,12 +207,58 @@ def save_subject_records(uid: str, records: list[dict], id_token: str):
         return None
 
 
+def save_subject_record(uid: str, record: dict, id_token: str):
+    """Tek EKG kaydını UID altında kendi kalıcı kimliğiyle yazar.
+
+    Aynı kaydın tekrar gönderilmesi yeni kayıt oluşturmaz; yalnızca aynı
+    kayıt kimliğini günceller. Böylece her ölçüm bütün arşivi PUT etmez.
+    """
+    if not isinstance(record, dict):
+        raise TypeError("Ölçüm kaydı sözlük biçiminde olmalıdır.")
+    record_id = _record_identifier(record)
+    payload = _json_safe(record)
+    return _request_json(
+        "PUT",
+        f"subject_records/{record_id}.json",
+        uid,
+        id_token,
+        payload,
+    )
+
+
+def save_subject_records(uid: str, records: list[dict], id_token: str):
+    """Arşivi silmeden birleştirir; boş liste yalnızca açık sıfırlamada siler.
+
+    Firebase PATCH mevcut kayıt anahtarlarını korur. Bu nedenle başka bir
+    sekmede eklenen ölçüm, eski bir oturumun eşitlemesiyle ezilmez.
+    """
+    if not uid or not id_token:
+        raise ValueError("Kullanıcı kimliği doğrulanamadı.")
+    if not isinstance(records, list):
+        raise TypeError("Ölçüm kayıtları liste biçiminde olmalıdır.")
+
+    if not records:
+        return _request_json("DELETE", "subject_records.json", uid, id_token)
+
+    payload = {}
+    for row in records:
+        if not isinstance(row, dict):
+            continue
+        record_id = _record_identifier(row)
+        payload[record_id] = _json_safe(row)
+
+    if not payload:
+        return None
+
+    return _request_json("PATCH", "subject_records.json", uid, id_token, payload)
+
+
 def load_subject_records(uid: str, id_token: str):
     """Yalnızca oturum açmış kullanıcının kendi ölçüm arşivini yükler."""
     if not uid or not id_token:
         raise ValueError("Geçmiş raporları yüklemek için doğrulanmış kullanıcı oturumu gerekli.")
     try:
-        response = _get(f"/users/{uid}/subject_records.json", id_token, 10)
+        response = _get(f"/users/{uid}/subject_records.json", id_token, 15)
     except requests.RequestException as exc:
         raise RuntimeError(f"Firebase geçmiş kayıtlarına ulaşılamadı ({type(exc).__name__}).") from exc
 
@@ -216,15 +271,53 @@ def load_subject_records(uid: str, id_token: str):
 
     if data is None:
         return []
-    if isinstance(data, dict):
-        def order_key(item):
-            key = str(item[0])
-            return (0, int(key)) if key.isdigit() else (1, key)
-        data = [value for _, value in sorted(data.items(), key=order_key)]
-    if not isinstance(data, list):
-        raise RuntimeError("Firebase geçmiş kayıtları beklenen liste biçiminde değil.")
 
-    return [migrate_record(row) for row in data if isinstance(row, dict)]
+    if isinstance(data, dict):
+        # Firebase alt anahtarı mevcut kayıt için kanonik kimliktir. Eski
+        # sayısal dizilerde de anahtar korunur; eşitleme eski satırı kopyalamaz.
+        rows = []
+        for key, value in data.items():
+            if not isinstance(value, dict):
+                continue
+            row = migrate_record(value)
+            safe_database_key = (
+                bool(str(key))
+                and not any(char in str(key) for char in _ILLEGAL_KEY_CHARS)
+                and not any(ord(char) < 32 for char in str(key))
+            )
+            if safe_database_key:
+                row["Kayıt ID"] = str(key)
+            elif not row.get("Kayıt ID"):
+                canonical = json.dumps(row, ensure_ascii=False, sort_keys=True, default=str)
+                row["Kayıt ID"] = hashlib.sha256(
+                    f"{uid}|{key}|{canonical}".encode("utf-8")
+                ).hexdigest()[:32]
+            rows.append(row)
+    elif isinstance(data, list):
+        rows = []
+        for index, value in enumerate(data):
+            if not isinstance(value, dict):
+                continue
+            row = migrate_record(value)
+            row["Kayıt ID"] = str(index)
+            rows.append(row)
+    else:
+        raise RuntimeError("Firebase geçmiş kayıtları beklenen liste/nesne biçiminde değil.")
+
+    # Aynı kimlik birden fazla yerde bulunuyorsa en son görünen sürümü koru.
+    deduplicated = {}
+    for index, row in enumerate(rows):
+        rid = str(row.get("Kayıt ID") or f"legacy-{index}")
+        deduplicated[rid] = row
+
+    result = list(deduplicated.values())
+    result.sort(
+        key=lambda row: (
+            str(row.get("Kayıt Zamanı") or ""),
+            int(row.get("Sıra") or 0) if str(row.get("Sıra") or "0").isdigit() else 0,
+        )
+    )
+    return result
 
 
 def get_profile(uid: str, id_token: str) -> dict:
@@ -252,55 +345,3 @@ def update_profile(uid: str, id_token: str, fields: dict) -> None:
     if not response.ok:
         raise RuntimeError(_http_error(response))
 
-
-def save_experiment_session(uid: str, session_id: str, record: dict, id_token: str):
-    """Anonimleştirilmiş deney oturumunu kullanıcı alanında saklar."""
-    if not uid or not id_token:
-        raise ValueError("Deney oturumunu kaydetmek için doğrulanmış kullanıcı oturumu gerekli.")
-    clean_id = safe_key(session_id)
-    if not clean_id or clean_id == "alan":
-        raise ValueError("Deney oturumu kimliği geçersiz.")
-
-    try:
-        response = requests.put(
-            f"{_db_url()}/users/{uid}/experiment_sessions/{clean_id}.json",
-            params={"auth": id_token},
-            json=_json_safe(record),
-            timeout=15,
-        )
-    except requests.RequestException as exc:
-        raise RuntimeError(f"Deney oturumu Firebase'e kaydedilemedi ({type(exc).__name__}).") from exc
-
-    if not response.ok:
-        raise RuntimeError(_http_error(response))
-    try:
-        return response.json()
-    except ValueError:
-        return None
-
-
-def load_experiment_sessions(uid: str, id_token: str):
-    """Yalnızca mevcut kullanıcının deney oturumlarını yükler."""
-    if not uid or not id_token:
-        raise ValueError("Deney geçmişi için doğrulanmış kullanıcı oturumu gerekli.")
-    try:
-        response = _get(f"/users/{uid}/experiment_sessions.json", id_token, 10)
-    except requests.RequestException as exc:
-        raise RuntimeError(f"Deney geçmişine ulaşılamadı ({type(exc).__name__}).") from exc
-
-    if response.status_code != 200:
-        raise RuntimeError(_http_error(response))
-    try:
-        data = response.json()
-    except ValueError as exc:
-        raise RuntimeError("Deney geçmişi geçerli JSON değil.") from exc
-
-    if data is None:
-        return []
-    if isinstance(data, dict):
-        rows = list(data.values())
-    elif isinstance(data, list):
-        rows = data
-    else:
-        raise RuntimeError("Deney geçmişi beklenen kayıt biçiminde değil.")
-    return [row for row in rows if isinstance(row, dict)]

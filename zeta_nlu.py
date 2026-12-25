@@ -37,16 +37,9 @@ PAGES = {
     "Donanım & Ön İşleme": ("donanim", "on isleme", "esp32", "devre", "sensor sayfasi"),
     "Frekans Rehberi": ("frekans rehber", "frekanslar sayfasi", "rehber"),
     "Proje & Bilimsel Notlar": ("bilimsel not", "proje sayfasi", "proje notlari", "notlar", "kaynakca"),
-    "Görsel Uyaran Deneyi": ("gorsel uyaran", "deney akisi", "katilimci deneyi", "deney sayfasi", "30 denek"),
     "Zeta Sohbet": ("zeta sohbet", "asistan sohbet", "yapay zeka sohbet"),
 }
 
-STIMULI = {
-    "Dinlenme (Baseline)": ("baseline", "dinlenme", "beyzlayn", "bazal"),
-    "Aşama — Sakin Doğa": ("sakin doga", "doga"),
-    "Aşama — Odak / Görev": ("odak", "gorev"),
-    "Aşama — Yüksek Tempo": ("yuksek tempo", "tempo", "hizli"),
-}
 
 # fiil aileleri (kök/önek)
 ON_STEMS = ("ac", "baslat", "basla", "calistir", "calis", "aktif", "etkin", "devreye", "yak", "ver", "uret",
@@ -269,9 +262,6 @@ def parse(original: str, awaiting_confirm: bool = False) -> Intent:
         return Intent("set_fs", {"value": float(m.group(1))}, heard=heard)
     if _phrase(t, ("yenileme arali", "aralik", "periyot", "saniyede bir", "saniye arali")) and _num(t):
         return Intent("set_poll", {"value": int(max(1, min(10, _num(t))))}, heard=heard)
-    for sname, keys in STIMULI.items():
-        if any(k in t for k in keys) and has_any(t, ("asama", "uyaran", "secimi", "sec", "yap", "gec", "deney", "ayarla", "degistir")) and not test_obj:
-            return Intent("set_stimulus", {"value": sname}, heard=heard)
     m = re.search(r"(?:veri yolu|esp32 yolu|veri grubu|firebase grubu|baglanti grubu|grup kimligi)\w*\s+([a-z]+\s?\d+|[a-z0-9_\-]{2,30})", t)
     if m:
         return Intent("set_path", {"value": m.group(1).replace(" ", "")}, heard=heard)

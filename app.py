@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import importlib
+import time
 
 import streamlit as st
 
@@ -74,7 +75,6 @@ def load_section_module(module_name: str):
             info.py
             reports.py
             admin.py
-            experiment.py
     """
 
     module_path = f"sections.{module_name}"
@@ -96,7 +96,6 @@ def load_section_module(module_name: str):
             "- `sections/info.py`\n"
             "- `sections/reports.py`\n"
             "- `sections/admin.py`\n"
-            "- `sections/experiment.py`"
         )
 
         st.stop()
@@ -148,55 +147,96 @@ SESSION_DEFAULTS = {
     "last_payload": None,
     "record_seq": 1,
     "records_sync_pending": False,
+    "subject_records": [],
+    "subject_records_loaded": False,
+    "subject_records_load_failed": False,
 }
 
 for key, default in SESSION_DEFAULTS.items():
     st.session_state.setdefault(key, default)
 
 
-# ---------------------------------------------------------
-# GEÇMİŞ ÖLÇÜM KAYITLARINI YÜKLEME
-# ---------------------------------------------------------
-
-if "subject_records" not in st.session_state:
-
-    try:
-        records = load_subject_records(
-            user["uid"],
-            st.session_state.get("auth_token"),
-        )
-
-        if not isinstance(records, list):
-            records = []
-
-        st.session_state.subject_records = records
-
-    except Exception as exc:
-        st.session_state.subject_records = []
-
-        st.warning(
-            "Geçmiş raporlar Firebase'den yüklenemedi: "
-            f"{exc}\n\n"
-            "Uygulama devam ediyor. Firebase bağlantısını "
-            "ve erişim izinlerini kontrol et."
-        )
-
-    records = st.session_state.subject_records
-
-    seqs = []
-
-    for record in records:
-        if not isinstance(record, dict):
+def _merge_record_lists(cloud_records: list, local_records: list) -> list[dict]:
+    """Bulut kayıtlarını ve oturumda bekleyen kayıtları kimlikle birleştirir."""
+    merged: dict[str, dict] = {}
+    for index, row in enumerate(cloud_records + local_records):
+        if not isinstance(row, dict):
             continue
+        record = dict(row)
+        record_id = str(record.get("Kayıt ID") or f"legacy-{index}")
+        # Yerel kopya, aynı kimlikli kayıt için daha güncel olabilir.
+        merged[record_id] = record
+    result = list(merged.values())
+    result.sort(key=lambda row: (str(row.get("Kayıt Zamanı") or ""), int(row.get("Sıra") or 0) if str(row.get("Sıra") or "0").isdigit() else 0))
+    return result
 
-        sequence = record.get("Sıra", "")
 
-        if str(sequence).isdigit():
-            seqs.append(int(sequence))
+# Oturum değişse bile bu tarayıcı oturumunda Firebase'e henüz yazılamayan
+# kayıtları UID bazında tut; başka kullanıcıya hiçbir zaman göstermeyiz.
+pending_by_uid = st.session_state.setdefault("pending_subject_records_by_uid", {})
+if not isinstance(pending_by_uid, dict):
+    pending_by_uid = {}
+    st.session_state["pending_subject_records_by_uid"] = pending_by_uid
 
-    st.session_state.record_seq = max(
-        seqs + [len(records)]
-    ) + 1
+current_uid = str(user["uid"])
+owner_uid = st.session_state.get("subject_records_owner_uid")
+if owner_uid and owner_uid != current_uid:
+    st.session_state["subject_records"] = list(pending_by_uid.get(current_uid, []))
+    st.session_state["records_sync_pending"] = bool(st.session_state["subject_records"])
+    st.session_state["subject_records_loaded"] = False
+    st.session_state["subject_records_load_failed"] = False
+    st.session_state.pop("subject_records_retry_at", None)
+elif not owner_uid:
+    restored = pending_by_uid.get(current_uid, [])
+    if isinstance(restored, list) and restored:
+        st.session_state["subject_records"] = [row for row in restored if isinstance(row, dict)]
+        st.session_state["records_sync_pending"] = True
+    st.session_state["subject_records_owner_uid"] = current_uid
+
+# Bulut arşivini kullanıcı başına bir kez yükle. Bağlantı geçici olarak
+# kesilirse yerel veriyi koru ve 30 saniyelik aralıklarla yeniden dene.
+now = time.time()
+retry_at = float(st.session_state.get("subject_records_retry_at", 0) or 0)
+if not st.session_state.get("subject_records_loaded") and now >= retry_at:
+    local_records = [row for row in st.session_state.get("subject_records", []) if isinstance(row, dict)]
+    try:
+        cloud_records = load_subject_records(current_uid, st.session_state.get("auth_token"))
+        if not isinstance(cloud_records, list):
+            raise TypeError("Firebase kayıt arşivi beklenen liste biçiminde değil.")
+        records = _merge_record_lists(cloud_records, local_records)
+        st.session_state["subject_records"] = records
+        st.session_state["subject_records_loaded"] = True
+        st.session_state["subject_records_load_failed"] = False
+        st.session_state["subject_records_owner_uid"] = current_uid
+        st.session_state.pop("subject_records_retry_at", None)
+        pending_by_uid.pop(current_uid, None)
+    except Exception as exc:
+        st.session_state["subject_records"] = local_records
+        st.session_state["subject_records_load_failed"] = True
+        st.session_state["subject_records_retry_at"] = now + 30
+        st.warning(
+            "Geçmiş EKG kayıtları Firebase'den yüklenemedi; mevcut oturum verileri korunuyor. "
+            f"Bağlantı tekrar denenecek. Ayrıntı: {exc}"
+        )
+
+records = [row for row in st.session_state.get("subject_records", []) if isinstance(row, dict)]
+seqs = [int(row.get("Sıra")) for row in records if str(row.get("Sıra", "")).isdigit()]
+st.session_state["record_seq"] = max(seqs + [len(records)]) + 1
+
+# Daha önce buluta yazılamamış ölçümleri yeni token ile otomatik tekrar dene.
+if st.session_state.get("records_sync_pending") and records:
+    retry_save_at = float(st.session_state.get("records_save_retry_at", 0) or 0)
+    if now >= retry_save_at:
+        try:
+            save_subject_records(current_uid, records, st.session_state.get("auth_token"))
+        except Exception:
+            st.session_state["records_sync_pending"] = True
+            st.session_state["records_save_retry_at"] = now + 30
+            pending_by_uid[current_uid] = records
+        else:
+            st.session_state["records_sync_pending"] = False
+            st.session_state.pop("records_save_retry_at", None)
+            pending_by_uid.pop(current_uid, None)
 
 
 # ---------------------------------------------------------
@@ -309,7 +349,6 @@ PAGE_NAMES = (
     "Donanım & Ön İşleme",
     "Frekans Rehberi",
     "Proje & Bilimsel Notlar",
-    "Görsel Uyaran Deneyi",
     "Geliştirici Paneli",
 )
 
@@ -387,11 +426,6 @@ elif selected_page == "Proje & Bilimsel Notlar":
     info = load_section_module("info")
     info.render_science()
 
-
-elif selected_page == "Görsel Uyaran Deneyi":
-
-    experiment = load_section_module("experiment")
-    experiment.render(cfg, user)
 
 
 elif selected_page == "Geliştirici Paneli":

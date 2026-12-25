@@ -22,7 +22,6 @@ import uuid
 from pathlib import Path
 
 import streamlit as st
-from streamlit.components.v1 import declare_component
 
 import content
 import team
@@ -92,54 +91,15 @@ def _error_text(exc: Exception, limit: int = 240) -> str:
 
 
 # ------------------------------------------------------------------
-# Streamlit bileşen kaydı
+# Streamlit Components v2 bileşenleri
 # ------------------------------------------------------------------
 
-@st.cache_resource(show_spinner=False)
-def _registered_component(name: str, directory: str):
-    """Bileşeni mutlak dizin yolu ile kaydeder."""
-
-    folder = Path(directory).expanduser().resolve()
-    entry = folder / "index.html"
-
-    if not folder.is_dir():
-        raise FileNotFoundError(
-            f"{name} bileşen klasörü bulunamadı: {folder}"
-        )
-
-    if not entry.is_file():
-        raise FileNotFoundError(
-            f"{name} bileşeninin index.html dosyası bulunamadı: {entry}"
-        )
-
-    return declare_component(
-        name,
-        path=str(folder),
-    )
+from zeta_component_v2 import render_main as _render_main_component
+from zeta_component_v2 import render_player as _render_player_component
 
 
-def _get_component(name: str, directory: Path):
-    """Bileşen kaydı başarısız olursa uygulamanın tamamını durdurmaz."""
-
-    try:
-        component = _registered_component(
-            name,
-            str(directory.resolve()),
-        )
-
-        st.session_state.pop(
-            f"component_error_{name}",
-            None,
-        )
-
-        return component
-
-    except Exception as exc:
-        st.session_state[f"component_error_{name}"] = (
-            _error_text(exc)
-        )
-
-        return None
+def _component_error(key: str, exc: Exception) -> None:
+    st.session_state[f"component_error_{key}"] = _error_text(exc, 300)
 
 
 # ------------------------------------------------------------------
@@ -300,57 +260,30 @@ def _player_payload(say_obj: dict) -> dict:
 
 
 def render_player() -> None:
-    """Zeta'nın ses yanıtını oynatıcı bileşenine gönderir."""
-
+    """Zeta yanıtını Components v2 oynatıcısına verir."""
     say_obj = st.session_state.get("zeta_say")
     payload = None
 
     if isinstance(say_obj, dict):
         if say_obj.get("payload") is None:
             say_obj["payload"] = _player_payload(say_obj)
+        payload = say_obj.get("payload")
 
-        payload = say_obj["payload"]
+    try:
+        _render_player_component(payload)
+        st.session_state.pop("component_error_spektral_zeta_player", None)
+    except Exception as exc:
+        _component_error("spektral_zeta_player", exc)
 
-    component = _get_component(
-        "spektral_zeta_player",
-        ZETA_PLAYER_DIR,
-    )
-
-    if component is not None:
-        try:
-            component(
-                payload=payload,
-                key="zeta_player",
-            )
-            return
-
-        except Exception as exc:
-            st.session_state[
-                "component_error_spektral_zeta_player"
-            ] = _error_text(exc, 200)
-
-    # Oynatıcı bileşeni yüklenemezse temel ses oynatıcı yedeği.
-    if payload and payload.get("audio"):
-        try:
-            audio_bytes = base64.b64decode(
-                payload["audio"],
-                validate=True,
-            )
-
-            st.audio(
-                audio_bytes,
-                format="audio/mpeg",
-            )
-
-        except (ValueError, base64.binascii.Error):
-            st.caption(
-                "Zeta ses çıktısı bu tarayıcıda oynatılamadı."
-            )
-
-    elif payload and payload.get("text"):
-        st.caption(
-            "Zeta yanıtı: " + str(payload["text"])
-        )
+        # Bileşen yüklenemezse ses çıktısını en azından yerleşik oynatıcıyla sun.
+        if payload and payload.get("audio"):
+            try:
+                audio_bytes = base64.b64decode(payload["audio"], validate=True)
+                st.audio(audio_bytes, format="audio/mpeg", width="stretch")
+            except (ValueError, base64.binascii.Error):
+                st.caption("Zeta ses çıktısı bu tarayıcıda oynatılamadı.")
+        elif payload and payload.get("text"):
+            st.caption("Zeta yanıtı: " + str(payload["text"]))
 
 
 # ------------------------------------------------------------------
@@ -386,51 +319,23 @@ def _text_command_fallback(form_key: str):
 
 
 def render_zeta(compact: bool):
-    """Mikrofon ve animasyon bileşenini oluşturur."""
-
-    local_stt_enabled = (
-        str(secret("ZETA_LOCAL_STT", "false")).lower()
-        in ("1", "true", "yes", "on")
-    )
-
-    component = _get_component(
-        "spektral_zeta",
-        ZETA_COMPONENT_DIR,
-    )
-
-    if component is None:
-        st.info(
-            "Zeta sesli arayüzü bu ortamda başlatılamadı. "
-            "Metin komutları kullanılabilir."
-        )
-
-        return _text_command_fallback(
-            "zeta_component_fallback"
-        )
-
+    """Metalik Zeta arayüzünü Components v2 ile oluşturur."""
     try:
-        event = component(
-            key="zeta_component",
-            default=None,
+        result = _render_main_component(
+            {"compact": bool(compact)},
             compact=bool(compact),
-            local_stt_enabled=local_stt_enabled,
         )
-
+        st.session_state.pop("component_error_spektral_zeta", None)
+        event = getattr(result, "event", None)
         return event if isinstance(event, dict) else None
 
     except Exception as exc:
-        st.session_state[
-            "component_error_spektral_zeta"
-        ] = _error_text(exc, 200)
-
+        _component_error("spektral_zeta", exc)
         st.info(
-            "Zeta sesli arayüzü bu oturumda yüklenemedi. "
+            "Zeta sesli arayüzü bu oturumda başlatılamadı. "
             "Metin komutları kullanılabilir."
         )
-
-        return _text_command_fallback(
-            "zeta_component_runtime_fallback"
-        )
+        return _text_command_fallback("zeta_component_v2_fallback")
 
 
 # ------------------------------------------------------------------
@@ -835,20 +740,6 @@ def execute(
 
         _reply(
             f"Örnekleme frekansını {int(value)} hertz yapıyorum."
-        )
-
-    elif name == "set_stimulus":
-        value = params.get("value")
-
-        if value not in zeta_nlu.STIMULI:
-            say("Deney aşaması tanınmadı.")
-            return
-
-        cfg["stimulus"] = value
-        cfg["page"] = "Analiz"
-
-        _reply(
-            f"Deney aşamasını {value} olarak ayarlıyorum."
         )
 
     elif name == "set_path":
@@ -1308,16 +1199,13 @@ _LLM_SYSTEM = (
     "metric, finish, help, explain_self, explain_site, "
     "explain_both, explain_purpose, explain_run, "
     "explain_pipeline, explain_frequencies, navigate, "
-    "set_poll, set_fs, set_stimulus, set_path, set_name, unknown. "
+    "set_poll, set_fs, set_path, set_name, unknown. "
     "navigate params.page yalnızca: Analiz, Akıllı EKG Geçmişi, "
     "Ölçüm Karşılaştırma, Duygu–EKG İlişki Haritası, Frekans Laboratuvarı, "
     "Dosyadan EKG Analizi, Donanım & Ön İşleme, Frekans Rehberi, "
-    "Proje & Bilimsel Notlar, Görsel Uyaran Deneyi, Zeta Sohbet. "
+    "Proje & Bilimsel Notlar, Zeta Sohbet. "
     "set_poll params.value 1-10 tam sayı; "
     "set_fs params.value 20-2000 sayı. "
-    "set_stimulus params.value yalnızca: Dinlenme (Baseline), "
-    "Aşama — Sakin Doğa, Aşama — Odak / Görev, "
-    "Aşama — Yüksek Tempo. "
     "set_path ve set_name için value kısa metin olmalı. "
     "metric params.which yalnızca bpm, sdnn, rmssd. "
     "recommend params.part brief, full, breathing veya tips olabilir. "
@@ -1350,7 +1238,6 @@ _ALLOWED = {
     "navigate",
     "set_poll",
     "set_fs",
-    "set_stimulus",
     "set_path",
     "set_name",
 }
@@ -1398,14 +1285,6 @@ def _validate_llm_intent(data: dict, heard: str):
             return None
 
         if not 20 <= value <= 2000:
-            return None
-
-        clean["value"] = value
-
-    elif name == "set_stimulus":
-        value = params.get("value")
-
-        if value not in zeta_nlu.STIMULI:
             return None
 
         clean["value"] = value

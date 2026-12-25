@@ -122,8 +122,7 @@ Bu proje bir **hipotez sınama prototipidir**; hiçbir frekansın tedavi edici o
 
 ### 2. Yöntem (önerilen protokol)
 - Sakin ortam, oturur pozisyon, ölçüm öncesi en az 5 dk dinlenme; kafein/egzersiz sonrası ölçüm alınmaz.
-- Uygulamadaki Görsel Uyaran Deneyi akışı P01–P30 kodlu 30 katılımcı oturumunu ve dört koşulu (nötr baseline, sakin doğa, odak/görev, yüksek tempo) kaydetmek üzere tasarlanmıştır.
-- Her grup/kişi için **Dinlenme (baseline)** ardından deney aşamaları; sıra, öğrenme ve yorgunluk etkisini dengelemek için gruplar arasında değiştirilmelidir (counterbalancing).
+- Ölçüm öncesinde **Dinlenme (baseline)** koşulu standartlaştırılmalı; ölçümler aynı ortam, pozisyon ve kayıt süresiyle tekrarlanmalıdır.
 - Her aşama için en az **60 sn** (tercihen daha uzun) kayıt; hareket ve konuşma minimumda tutulur. Koşul sonunda katılımcı öznel duygu, valans ve uyarılma bildirimini verir.
 - Ses seviyesi düşük ve sabit tutulur; işitme güvenliği için yüksek ses uygulanmaz.
 

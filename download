@@ -1,28 +1,10 @@
-# Python
+# Python / Streamlit
 __pycache__/
 *.py[cod]
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
 .venv/
 venv/
 
-# Streamlit / local environment secrets
+# Secret configuration must never be committed
 .streamlit/secrets.toml
-.env
-.env.*
-!.env.example
-
-# ESP32 device credentials
 firmware/secrets.h
-
-# Private keys / service credentials
-*.pem
-*.key
-serviceAccount*.json
-*service-account*.json
-
-# Local outputs
-*.log
-.DS_Store
-Thumbs.db

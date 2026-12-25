@@ -18,15 +18,11 @@ PAGES = [
     "Donanım & Ön İşleme",
     "Frekans Rehberi",
     "Proje & Bilimsel Notlar",
-    "Görsel Uyaran Deneyi",
 ]
-STIMULI = ["Dinlenme (Baseline)", "Aşama — Sakin Doğa", "Aşama — Odak / Görev",
-           "Aşama — Yüksek Tempo"]
-
 DEFAULTS = {
     "page": "Analiz", "auto_sync": True, "poll_interval": 1, "smooth": True, "test_mode": False,
     "test_scenario": "Dengeli", "group_id": DEFAULT_GROUP_ID, "record_name": DEFAULT_RECORD_NAME,
-    "stimulus": STIMULI[0], "fs": 100.0,
+    "stimulus": "Dinlenme (Baseline)", "fs": 100.0,
 }
 
 

@@ -63,16 +63,15 @@ def render_sidebar(user: dict, cfg: dict) -> None:
             "Donanım & Ön İşleme": ":material/developer_board:",
             "Frekans Rehberi": ":material/waves:",
             "Proje & Bilimsel Notlar": ":material/science:",
-            "Görsel Uyaran Deneyi": ":material/experiment:",
             "Geliştirici Paneli": ":material/settings:",
         }
         for i, page in enumerate(pages):      # seçili bölüm gümüş metalik kutuda; yuvarlak yok
-            st.button(page, key=f"nav_{i}", icon=page_icons.get(page), use_container_width=True, on_click=_go(page),
+            st.button(page, key=f"nav_{i}", icon=page_icons.get(page), width="stretch", on_click=_go(page),
                       type="primary" if cfg["page"] == page else "secondary")
         st.divider()
         st.toggle("Canlı akışı otomatik yenile", key="w_auto_sync", on_change=ui_state.writeback("auto_sync"))
         st.slider("Yenileme aralığı (sn)", 1, 10, key="w_poll_interval", on_change=ui_state.writeback("poll_interval"))
-        st.button("Oturumu kapat", use_container_width=True, key="logout_btn", on_click=logout)
+        st.button("Oturumu kapat", width="stretch", key="logout_btn", on_click=logout)
 
 
 def render_footer() -> None:
