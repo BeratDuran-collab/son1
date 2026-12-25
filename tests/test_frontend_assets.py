@@ -5,21 +5,37 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class FrontendAssetTests(unittest.TestCase):
-    def test_streamlit_component_entrypoints_exist(self):
-        for directory in ("zeta_component", "zeta_player", "google_auth"):
+    def test_zeta_v2_assets_and_registration_exist(self):
+        for directory in ("zeta_component", "zeta_player"):
             self.assertTrue((ROOT / directory / "index.html").is_file(), directory)
+        self.assertTrue((ROOT / "zeta_component" / "logo.png").is_file())
+        helper = (ROOT / "zeta_component_v2.py").read_text(encoding="utf-8")
+        assistant = (ROOT / "zeta_assistant.py").read_text(encoding="utf-8")
+        self.assertIn("st.components", helper)
+        self.assertIn("v2", helper)
+        self.assertIn("render_main", assistant)
+        self.assertIn("render_player", assistant)
+        self.assertNotIn("declare_component", assistant)
 
-    def test_all_experiment_stimulus_artwork_exists(self):
-        for asset in ("baseline.svg", "calm_nature.svg", "focus_task.svg", "high_tempo.svg"):
-            path = ROOT / "assets" / "stimuli" / asset
-            self.assertTrue(path.is_file(), asset)
-            self.assertIn("<svg", path.read_text(encoding="utf-8"))
+    def test_visual_stimulus_experiment_is_removed(self):
+        self.assertFalse((ROOT / "sections" / "experiment.py").exists())
+        self.assertFalse((ROOT / "tests" / "test_experiment_demo.py").exists())
+        self.assertFalse((ROOT / "assets" / "situmli").exists())
+        for filename in ("app.py", "ui_state.py", "layout.py", "zeta_nlu.py", "zeta_assistant.py"):
+            source = (ROOT / filename).read_text(encoding="utf-8")
+            self.assertNotIn("Görsel Uyaran Deneyi", source, filename)
+            self.assertNotIn("set_stimulus", source, filename)
 
-    def test_zeta_registration_is_lazy_not_module_level(self):
-        source = (ROOT / "zeta_assistant.py").read_text(encoding="utf-8")
-        self.assertNotIn('_component = components.declare_component', source)
-        self.assertIn('def _registered_component', source)
-
+    def test_zeta_voice_input_and_output_fallbacks_are_present(self):
+        source = (ROOT / "zeta_component" / "index.html").read_text(encoding="utf-8")
+        player = (ROOT / "zeta_player" / "index.html").read_text(encoding="utf-8")
+        helper = (ROOT / "zeta_component_v2.py").read_text(encoding="utf-8")
+        self.assertIn("window.SpeechRecognition", source)
+        self.assertIn("r.start();", source)
+        self.assertNotIn("r.start(boostTrack)", source)
+        self.assertIn("setTriggerValue('event', data)", helper)
+        self.assertIn("speechSynthesis.speak(utterance)", player)
+        self.assertIn("audio.play()", player)
 
     def test_sensitive_widget_state_is_cleared_on_logout(self):
         layout_source = (ROOT / "layout.py").read_text(encoding="utf-8")
