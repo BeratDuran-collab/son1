@@ -17,11 +17,11 @@ TEXT = "#dce2e9"
 MUTED = "#929daa"
 SILVER = "#c4ccd6"
 ACCENT = "#9eabc0"
-# Külçe altın görünümü: doygun sarı-altın, sıcak gölgeler ve parlak yansımalar.
-GOLD = "#D99A00"
-GOLD_LIGHT = "#FFF4B0"
-GOLD_DARK = "#805000"
-GOLD_PALETTE = ["#E7AD16", "#F4C542", "#D99A00", "#F0B82D", "#C88700"]
+# Kan kırmızısı ve siyah metal: koyu gövde, doygun kırmızı ve kontrollü parlak yansıma.
+RED = "#B00020"
+RED_LIGHT = "#FF334F"
+RED_DARK = "#35060D"
+RED_PALETTE = ["#C00024", "#8F001B", "#D41432", "#A30020", "#6F0017"]
 
 
 def _number(value: Any) -> float | None:
@@ -246,43 +246,33 @@ def _ecg_figure(
     return fig
 
 
-def _add_gold_reflections(fig: go.Figure, positions: list[int], values: list[float]) -> None:
-    """Sütunların üzerinde külçe altın hissi veren ince, dikey ışık yansımaları."""
+def _add_red_reflections(fig: go.Figure, positions: list[int], values: list[float]) -> None:
+    """Sütunlara siyah-kırmızı metal yüzey hissi veren ince dikey yansımalar."""
     for x, value in zip(positions, values):
         if not math.isfinite(float(value)) or value <= 0:
             continue
-        # Ana parlak yansıma ve iki daha ince kenar parıltısı.
-        fig.add_trace(go.Scatter(
-            x=[x - 0.075, x - 0.075],
-            y=[0, value],
-            mode="lines",
-            line={"color": "rgba(255,244,176,0.62)", "width": 2.2},
-            hoverinfo="skip",
-            showlegend=False,
-        ))
-        fig.add_trace(go.Scatter(
-            x=[x + 0.025, x + 0.025],
-            y=[0, value],
-            mode="lines",
-            line={"color": "rgba(255,255,220,0.48)", "width": 3.0},
-            hoverinfo="skip",
-            showlegend=False,
-        ))
-        fig.add_trace(go.Scatter(
-            x=[x + 0.105, x + 0.105],
-            y=[0, value],
-            mode="lines",
-            line={"color": "rgba(128,80,0,0.42)", "width": 1.5},
-            hoverinfo="skip",
-            showlegend=False,
-        ))
+        # Sol kenarda koyu gölge, merkezde kan kırmızısı ışık, sağda siyah yansıma.
+        for offset, color, width in (
+            (-0.105, "rgba(12,0,3,0.82)", 2.0),
+            (-0.025, "rgba(255,55,78,0.78)", 2.4),
+            (0.045, "rgba(255,120,132,0.42)", 1.4),
+            (0.115, "rgba(5,0,2,0.76)", 2.0),
+        ):
+            fig.add_trace(go.Scatter(
+                x=[x + offset, x + offset],
+                y=[0, value],
+                mode="lines",
+                line={"color": color, "width": width},
+                hoverinfo="skip",
+                showlegend=False,
+            ))
 
 
 def _category_count_chart(counts: pd.Series) -> go.Figure:
     labels = counts.index.astype(str).tolist()
     values = counts.astype(int).tolist()
     positions = list(range(len(labels)))
-    colors = [GOLD_PALETTE[i % len(GOLD_PALETTE)] for i in positions]
+    colors = [RED_PALETTE[i % len(RED_PALETTE)] for i in positions]
 
     fig = go.Figure()
     fig.add_trace(go.Bar(
@@ -292,17 +282,17 @@ def _category_count_chart(counts: pd.Series) -> go.Figure:
         marker={
             "color": colors,
             "cornerradius": "7px",
-            "line": {"color": GOLD_LIGHT, "width": 1.35},
+            "line": {"color": "#260007", "width": 1.8},
         },
         text=values,
         textposition="outside",
-        textfont={"color": GOLD_LIGHT, "size": 11},
+        textfont={"color": RED_LIGHT, "size": 11},
         cliponaxis=False,
         customdata=labels,
         hovertemplate="<b>%{customdata}</b><br>%{y} ölçüm<extra></extra>",
         showlegend=False,
     ))
-    _add_gold_reflections(fig, positions, values)
+    _add_red_reflections(fig, positions, values)
     fig.update_layout(
         xaxis={"tickmode": "array", "tickvals": positions, "ticktext": labels},
         xaxis_title="Katılımcının bildirdiği duygu",
@@ -327,7 +317,7 @@ def _metric_chart(
     values = chart_data[field].astype(float).tolist()
     counts = chart_data["Ölçüm sayısı"].astype(int).tolist()
     positions = list(range(len(labels)))
-    colors = [GOLD_PALETTE[i % len(GOLD_PALETTE)] for i in positions]
+    colors = [RED_PALETTE[i % len(RED_PALETTE)] for i in positions]
 
     fig = go.Figure()
     fig.add_trace(go.Bar(
@@ -337,11 +327,11 @@ def _metric_chart(
         marker={
             "color": colors,
             "cornerradius": "7px",
-            "line": {"color": GOLD_LIGHT, "width": 1.3},
+            "line": {"color": "#260007", "width": 1.8},
         },
         text=[f"{value:.2f}" for value in values],
         textposition="outside",
-        textfont={"color": GOLD_LIGHT, "size": 10},
+        textfont={"color": RED_LIGHT, "size": 10},
         cliponaxis=False,
         customdata=counts,
         hovertemplate=(
@@ -350,10 +340,10 @@ def _metric_chart(
         ),
         showlegend=False,
     ))
-    _add_gold_reflections(fig, positions, values)
+    _add_red_reflections(fig, positions, values)
     fig.update_layout(
         bargap=0.48,
-        title={"text": title, "x": 0.02, "xanchor": "left", "font": {"size": 14, "color": GOLD_LIGHT}},
+        title={"text": title, "x": 0.02, "xanchor": "left", "font": {"size": 14, "color": "#FF526B"}},
         xaxis={"tickmode": "array", "tickvals": positions, "ticktext": labels},
         xaxis_title="Duygu kategorisi",
         yaxis_title=unit,
