@@ -1047,9 +1047,12 @@ def render_status_ui() -> None:
             "Zeta'nın sesli soruya verdiği ayrıntılı yanıt",
             expanded=True,
         ):
+            answer_text = str(voice_qa.get("answer", "")).strip()
+
+        if answer_text:
             st.markdown(
-                str(voice_qa.get("answer", ""))
-            )
+        f"*{answer_text}*"
+    )
 
             sources = voice_qa.get("sources", [])
 
