@@ -17,6 +17,10 @@ TEXT = "#dce2e9"
 MUTED = "#929daa"
 SILVER = "#c4ccd6"
 ACCENT = "#9eabc0"
+GOLD = "#c7a45b"
+GOLD_LIGHT = "#f0d99a"
+GOLD_DARK = "#8f6d32"
+GOLD_PALETTE = ["#d9bd78", "#c7a45b", "#ad8844", "#e4cc8b", "#98733a"]
 
 
 def _number(value: Any) -> float | None:
@@ -171,7 +175,7 @@ def _make_figure_layout(
     else:
         fig.update_xaxes(
             showgrid=False,
-            tickangle=-25,
+            tickangle=-15,
             automargin=True,
         )
         fig.update_yaxes(
@@ -244,37 +248,42 @@ def _ecg_figure(
 def _category_count_chart(counts: pd.Series) -> go.Figure:
     labels = counts.index.astype(str).tolist()
     values = counts.astype(int).tolist()
+    positions = list(range(len(labels)))
+    colors = [GOLD_PALETTE[i % len(GOLD_PALETTE)] for i in positions]
 
     fig = go.Figure()
-
-    fig.add_trace(
-        go.Bar(
-            x=labels,
-            y=values,
-            width=0.42,
-            marker={
-                "color": SILVER,
-                "line": {
-                    "color": "#eef2f7",
-                    "width": 0.7,
-                },
-            },
-            text=values,
-            textposition="outside",
-            cliponaxis=False,
-            hovertemplate=(
-                "<b>%{x}</b><br>"
-                "%{y} ölçüm"
-                "<extra></extra>"
-            ),
-        )
-    )
-
+    # Hafif arka parıltı ve daha ince ön yüz, metalik altın hissi verir.
+    fig.add_trace(go.Bar(
+        x=positions,
+        y=values,
+        width=0.34,
+        marker={"color": "rgba(199,164,91,0.16)", "line": {"width": 0}},
+        hoverinfo="skip",
+        showlegend=False,
+    ))
+    fig.add_trace(go.Bar(
+        x=positions,
+        y=values,
+        width=0.20,
+        marker={
+            "color": colors,
+            "line": {"color": GOLD_LIGHT, "width": 0.65},
+        },
+        text=values,
+        textposition="outside",
+        textfont={"color": GOLD_LIGHT, "size": 11},
+        cliponaxis=False,
+        customdata=labels,
+        hovertemplate="<b>%{customdata}</b><br>%{y} ölçüm<extra></extra>",
+        showlegend=False,
+    ))
     fig.update_layout(
+        barmode="overlay",
+        xaxis={"tickmode": "array", "tickvals": positions, "ticktext": labels},
         xaxis_title="Katılımcının bildirdiği duygu",
         yaxis_title="Ölçüm sayısı",
+        bargap=0.55,
     )
-
     return _make_figure_layout(fig, height=320)
 
 
@@ -286,52 +295,49 @@ def _metric_chart(
     unit: str,
 ) -> go.Figure | None:
     chart_data = data.dropna(subset=[field]).copy()
-
     if chart_data.empty:
         return None
 
     labels = chart_data["Duygu kategorisi"].astype(str).tolist()
     values = chart_data[field].astype(float).tolist()
     counts = chart_data["Ölçüm sayısı"].astype(int).tolist()
+    positions = list(range(len(labels)))
+    colors = [GOLD_PALETTE[i % len(GOLD_PALETTE)] for i in positions]
 
     fig = go.Figure()
-
-    fig.add_trace(
-        go.Bar(
-            x=labels,
-            y=values,
-            width=0.38,
-            marker={
-                "color": color,
-                "line": {
-                    "color": "#e4e9ef",
-                    "width": 0.5,
-                },
-            },
-            text=[f"{value:.2f}" for value in values],
-            textposition="outside",
-            cliponaxis=False,
-            customdata=counts,
-            hovertemplate=(
-                "<b>%{x}</b><br>"
-                f"{title}: %{{y:.2f}} {unit}<br>"
-                "Ölçüm sayısı: %{customdata}"
-                "<extra></extra>"
-            ),
-        )
-    )
-
+    fig.add_trace(go.Bar(
+        x=positions,
+        y=values,
+        width=0.34,
+        marker={"color": "rgba(199,164,91,0.15)", "line": {"width": 0}},
+        hoverinfo="skip",
+        showlegend=False,
+    ))
+    fig.add_trace(go.Bar(
+        x=positions,
+        y=values,
+        width=0.20,
+        marker={"color": colors, "line": {"color": GOLD_LIGHT, "width": 0.6}},
+        text=[f"{value:.2f}" for value in values],
+        textposition="outside",
+        textfont={"color": GOLD_LIGHT, "size": 10},
+        cliponaxis=False,
+        customdata=counts,
+        hovertemplate=(
+            "<b>" + "%{x}" + "</b><br>"
+            + f"{title}: %{{y:.2f}} {unit}<br>"
+            + "Ölçüm sayısı: %{customdata}<extra></extra>"
+        ),
+        showlegend=False,
+    ))
     fig.update_layout(
-        title={
-            "text": title,
-            "x": 0.02,
-            "xanchor": "left",
-            "font": {"size": 14, "color": TEXT},
-        },
+        barmode="overlay",
+        bargap=0.55,
+        title={"text": title, "x": 0.02, "xanchor": "left", "font": {"size": 14, "color": GOLD_LIGHT}},
+        xaxis={"tickmode": "array", "tickvals": positions, "ticktext": labels},
         xaxis_title="Duygu kategorisi",
         yaxis_title=unit,
     )
-
     return _make_figure_layout(fig, height=300)
 
 
