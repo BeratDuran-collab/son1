@@ -74,63 +74,53 @@ def _records_from_session() -> list[dict]:
 
 
 def _extract_samples(value: Any) -> list[float]:
-    """
-    Kayıttaki EKG örneklerini sayısal listeye dönüştürür.
-    Liste, sözlük veya JSON metni biçimlerini destekler.
-    """
+    """EKG örneklerini liste, NumPy dizisi, Firebase nesnesi veya JSON'dan alır."""
     if value is None:
         return []
-
+    if hasattr(value, "tolist"):
+        try:
+            value = value.tolist()
+        except Exception:
+            return []
     if isinstance(value, str):
         raw = value.strip()
         if not raw:
             return []
-
         try:
             value = json.loads(raw)
         except (json.JSONDecodeError, TypeError):
-            try:
-                value = [
-                    part.strip()
-                    for part in raw.replace(";", ",").split(",")
-                    if part.strip()
-                ]
-            except Exception:
-                return []
-
+            value = [part.strip() for part in raw.replace(";", ",").split(",") if part.strip()]
     if isinstance(value, dict):
-        for key in ("samples", "values", "data", "EKG Örnekleri"):
+        for key in ("EKG Örnekleri", "ekg_ornekleri", "ecg_samples", "raw_samples", "samples", "values", "data"):
             if key in value:
-                value = value[key]
-                break
-
+                return _extract_samples(value[key])
+        try:
+            ordered = sorted(value.items(), key=lambda item: int(item[0]))
+            if ordered and all(str(k).isdigit() for k, _ in ordered):
+                value = [v for _, v in ordered]
+            else:
+                return []
+        except (TypeError, ValueError):
+            return []
     if not isinstance(value, (list, tuple)):
         return []
-
-    samples = []
-
+    samples: list[float] = []
     for item in value:
         if isinstance(item, dict):
-            item = (
-                item.get("value")
-                if "value" in item
-                else item.get("sample")
-            )
-
+            item = item.get("value", item.get("sample", item.get("y")))
         number = _number(item)
-
         if number is not None:
             samples.append(number)
-
     return samples
 
 
 def _sampling_rate(row: dict) -> float:
     """Kayıttaki örnekleme hızını bulur."""
     fs = _number(row.get("EKG Örnekleme Hz"))
-
     if fs is None or fs <= 0:
         fs = _number(row.get("Orijinal Örnekleme Hz"))
+    if fs is None or fs <= 0:
+        fs = _number(row.get("sampling_rate", row.get("fs")))
 
     if fs is None or fs <= 0:
         fs = 100.0
@@ -194,66 +184,60 @@ def _make_figure_layout(
     return fig
 
 
-def _ecg_figure(samples: list[float], fs: float) -> go.Figure:
-    """Gerçek EKG örneklerinden zaman eksenli dalga grafiği oluşturur."""
-    time_axis = [
-        index / fs
-        for index in range(len(samples))
-    ]
-
+def _ecg_figure(
+    samples: list[float],
+    fs: float,
+    change_start: int | None = None,
+    change_end: int | None = None,
+) -> go.Figure:
+    """Seçilen kaydın gerçek EKG örneklerini zaman ekseninde çizer."""
+    fs = fs if math.isfinite(fs) and fs > 0 else 100.0
+    time_axis = [index / fs for index in range(len(samples))]
     fig = go.Figure()
 
-    fig.add_trace(
-        go.Scatter(
-            x=time_axis,
-            y=samples,
-            mode="lines",
-            line={
-                "color": "#c4ccd6",
-                "width": 1.5,
-            },
-            name="EKG",
-            hovertemplate=(
-                "Zaman: %{x:.3f} sn<br>"
-                "Örnek değeri: %{y:.1f}"
-                "<extra></extra>"
-            ),
+    if (
+        isinstance(change_start, int)
+        and isinstance(change_end, int)
+        and 0 <= change_start < change_end < len(samples)
+    ):
+        fig.add_vrect(
+            x0=change_start / fs,
+            x1=change_end / fs,
+            fillcolor="rgba(80, 255, 120, 0.16)",
+            line_width=0,
+            layer="below",
         )
-    )
+        fig.add_trace(go.Scatter(
+            x=time_axis[change_start:change_end + 1],
+            y=samples[change_start:change_end + 1],
+            mode="lines",
+            line={"color": "#7CFF8B", "width": 1.8},
+            name="İşaretlenen değişim aralığı",
+            hovertemplate="Zaman: %{x:.3f} sn<br>Örnek: %{y:.1f}<extra></extra>",
+        ))
 
+    fig.add_trace(go.Scatter(
+        x=time_axis,
+        y=samples,
+        mode="lines",
+        line={"color": "#c4ccd6", "width": 1.35},
+        name="EKG",
+        hovertemplate="Zaman: %{x:.3f} sn<br>Örnek değeri: %{y:.1f}<extra></extra>",
+    ))
     fig.update_layout(
-        height=350,
-        margin={"l": 48, "r": 20, "t": 18, "b": 48},
+        height=390,
+        margin={"l": 58, "r": 22, "t": 22, "b": 52},
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor=BG,
-        font={
-            "color": TEXT,
-            "family": "Manrope, Arial, sans-serif",
-            "size": 12,
-        },
+        font={"color": TEXT, "family": "Manrope, Arial, sans-serif", "size": 12},
         showlegend=False,
         hovermode="x unified",
         xaxis_title="Zaman (saniye)",
         yaxis_title="EKG örnek değeri (ADC)",
-        hoverlabel={
-            "bgcolor": "#171c23",
-            "bordercolor": "#657181",
-            "font": {"color": TEXT},
-        },
+        hoverlabel={"bgcolor": "#171c23", "bordercolor": "#657181", "font": {"color": TEXT}},
     )
-
-    fig.update_xaxes(
-        showgrid=True,
-        gridcolor=GRID,
-        zeroline=False,
-    )
-
-    fig.update_yaxes(
-        showgrid=True,
-        gridcolor=GRID,
-        zeroline=False,
-    )
-
+    fig.update_xaxes(showgrid=True, gridcolor=GRID, zeroline=False, automargin=True)
+    fig.update_yaxes(showgrid=True, gridcolor=GRID, zeroline=False, automargin=True)
     return fig
 
 
@@ -391,9 +375,15 @@ def render() -> None:
             "Adlandırılmamış",
         )
 
-        samples = _extract_samples(row.get("EKG Örnekleri"))
+        samples_value = None
+        for sample_key in ("EKG Örnekleri", "ecg_samples", "raw_samples", "samples"):
+            if row.get(sample_key) is not None:
+                samples_value = row.get(sample_key)
+                break
+        samples = _extract_samples(samples_value)
 
         records.append({
+            "Kayıt ID": _text(row.get("Kayıt ID"), f"record-{len(records)}"),
             "Grup Adı": group_name,
             "Duygu kategorisi": label,
             "BPM": _number(row.get("BPM")),
@@ -410,6 +400,9 @@ def render() -> None:
             "Sentetik": _flag(row.get("Sentetik")),
             "EKG Örnekleri": samples,
             "Örnekleme Hz": _sampling_rate(row),
+            "Değişim Başlangıç İndeksi": _number(row.get("Fizyolojik Değişim Başlangıç İndeksi")),
+            "Değişim Bitiş İndeksi": _number(row.get("Fizyolojik Değişim Bitiş İndeksi")),
+            "Değişim Algılandı": _flag(row.get("Fizyolojik Değişim Algılandı")),
         })
 
     if not records:
@@ -520,88 +513,77 @@ def render() -> None:
                 f"{average:.2f} {unit}" if pd.notna(average) else "—",
             )
 
-    # Gerçek EKG dalga grafiği.
+    # Seçilen ölçüme ait gerçek EKG dalga grafiği.
     st.markdown("---")
-    st.markdown("### EKG dalga grafiği")
+    st.markdown("### Seçilen ölçümün EKG dalga grafiği")
 
     waveform_indices = [
-        index
+        int(index)
         for index, row in df.iterrows()
-        if isinstance(row["EKG Örnekleri"], list)
-        and len(row["EKG Örnekleri"]) > 0
+        if isinstance(row["EKG Örnekleri"], list) and len(row["EKG Örnekleri"]) >= 2
     ]
 
     if not waveform_indices:
-        st.info(
-            "Seçili duygu etiketli kayıtlarda görüntülenebilir "
-            "EKG örneği bulunamadı. Yeni ölçümlerin kaydedilirken "
-            "'EKG Örnekleri' alanını da içermesi gerekir. "
-            "Eski kayıtlarda örnekler saklanmadıysa dalga grafiği "
-            "geriye dönük oluşturulamaz."
+        st.warning(
+            "Bu filtredeki duygu etiketli kayıtların hiçbirinde çizilebilir "
+            "EKG örneği saklanmamış. BPM/SDNN/RMSSD değerlerinden gerçek EKG "
+            "dalgası üretilemez. EKG örneklerinin ölçüm kaydedilirken "
+            "'EKG Örnekleri' alanına yazılması gerekir."
         )
     else:
         def waveform_label(index: int) -> str:
             row = df.iloc[index]
-            source = "Sentetik" if row["Sentetik"] else "Gerçek sensör"
-
+            source = "Sentetik test" if row["Sentetik"] else "Gerçek sensör"
+            bpm_text = f"{row['BPM']:.1f}" if pd.notna(row["BPM"]) else "—"
             return (
-                f"{row['Duygu kategorisi']} · "
-                f"{row['Kayıt zamanı']} · "
-                f"BPM {row['BPM'] if pd.notna(row['BPM']) else '—'} · "
-                f"{source}"
+                f"{row['Duygu kategorisi']} · {row['Kayıt zamanı']} · "
+                f"BPM {bpm_text} · {source} · {len(row['EKG Örnekleri'])} örnek"
             )
 
         selected_waveform = st.selectbox(
-            "Gösterilecek ölçüm",
+            "EKG dalgası gösterilecek ölçüm",
             waveform_indices,
             format_func=waveform_label,
             key="emotion_map_ecg_record",
         )
-
-        selected_record = df.iloc[selected_waveform]
+        selected_record = df.iloc[int(selected_waveform)]
         selected_samples = selected_record["EKG Örnekleri"]
         selected_fs = float(selected_record["Örnekleme Hz"])
+        start_value = selected_record["Değişim Başlangıç İndeksi"]
+        end_value = selected_record["Değişim Bitiş İndeksi"]
+        change_start = int(start_value) if pd.notna(start_value) else None
+        change_end = int(end_value) if pd.notna(end_value) else None
 
-        ecg_fig = _ecg_figure(selected_samples, selected_fs)
-
+        ecg_fig = _ecg_figure(
+            selected_samples,
+            selected_fs,
+            change_start=change_start,
+            change_end=change_end,
+        )
         st.plotly_chart(
             ecg_fig,
-            width="stretch",
-            config=_plot_config("spektral_nabiz_ekg_dalgasi"),
+            use_container_width=True,
+            config=_plot_config("spektral_nabiz_secili_olcum_ekg"),
         )
 
         waveform_info = st.columns(4)
-        waveform_info[0].metric(
-            "Örnek sayısı",
-            len(selected_samples),
-        )
-        waveform_info[1].metric(
-            "Örnekleme hızı",
-            f"{selected_fs:g} Hz",
-        )
-        waveform_info[2].metric(
-            "Kayıt süresi",
-            f"{len(selected_samples) / selected_fs:.2f} sn",
-        )
-        waveform_info[3].metric(
-            "Ölçüm BPM",
-            (
-                f"{selected_record['BPM']:.1f}"
-                if pd.notna(selected_record["BPM"])
-                else "—"
-            ),
-        )
+        waveform_info[0].metric("Örnek sayısı", f"{len(selected_samples):,}")
+        waveform_info[1].metric("Örnekleme hızı", f"{selected_fs:g} Hz")
+        waveform_info[2].metric("Kayıt süresi", f"{len(selected_samples) / selected_fs:.2f} sn")
+        bpm_value = selected_record["BPM"]
+        waveform_info[3].metric("Ölçüm BPM", f"{bpm_value:.1f}" if pd.notna(bpm_value) else "—")
 
-        if selected_record["Sentetik"]:
-            st.caption(
-                "Bu dalga grafiği sentetik test kaydına aittir; "
-                "gerçek sensör ölçümü olarak değerlendirilmemelidir."
-            )
+        if (
+            selected_record["Değişim Algılandı"]
+            and change_start is not None
+            and change_end is not None
+            and 0 <= change_start < change_end < len(selected_samples)
+        ):
+            st.caption("Yeşil alan, kayıt sırasında işaretlenmiş fizyolojik değişim aralığını gösterir; tek başına ritim bozukluğu tanısı değildir.")
+        elif selected_record["Sentetik"]:
+            st.caption("Bu grafik sentetik test kaydından alınmıştır; gerçek sensör ölçümü olarak değerlendirilmemelidir.")
         else:
-            st.caption(
-                "Grafik, seçilen ölçüm kaydında saklanan EKG "
-                "örneklerinden oluşturulmuştur."
-            )
+            st.caption("Grafik, seçilen ölçüm kaydında saklanan EKG örneklerinden oluşturulmuştur. Kayıtta işaretlenmiş bir fizyolojik değişim aralığı bulunmuyor.")
 
     # Duygu dağılımı.
     st.markdown("---")
