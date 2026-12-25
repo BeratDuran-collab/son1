@@ -1119,14 +1119,12 @@ function startRecognition() {
       return;
     }
 
-    if (e.error === 'audio-capture' && useBoost) {
-      useBoost = false;
-
+    if (e.error === 'audio-capture') {
+      fatal = true;
       setStatus(
-        'Güçlendirilmiş giriş desteklenmiyor — standart mikrofonla deneniyor',
-        'LISTENING'
+        'Mikrofon kaynağı açılamadı. Başka uygulamaların mikrofonu kullanmadığını ve site mikrofon iznini kontrol et.',
+        'VOICE ERROR'
       );
-
       return;
     }
 
@@ -1176,36 +1174,9 @@ function startRecognition() {
   };
 
   try {
-    /*
-      Önce işlenmiş ses kanalını dener.
-      Tarayıcı desteklemiyorsa standart SpeechRecognition
-      kullanımına geçer.
-    */
-
-    if (useBoost && boostTrack) {
-      try {
-        r.start(boostTrack);
-      } catch (boostError) {
-        useBoost = false;
-
-        if (rec === r) {
-          rec = null;
-          recRunning = false;
-        }
-
-        r.onend = null;
-        r.onerror = null;
-        r.onresult = null;
-
-        try {
-          r.abort();
-        } catch (e) {}
-
-        scheduleRecognition(150);
-      }
-    } else {
-      r.start();
-    }
+    // Web Speech API, güvenilir biçimde standart mikrofon kaynağıyla başlatılır.
+    // SpeechRecognition.start(MediaStreamTrack) tüm tarayıcılarda desteklenmez.
+    r.start();
   } catch (e) {
     if (rec === r) {
       rec = null;
