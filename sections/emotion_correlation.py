@@ -17,11 +17,10 @@ TEXT = "#dce2e9"
 MUTED = "#929daa"
 SILVER = "#c4ccd6"
 ACCENT = "#9eabc0"
-# Kan kırmızısı ve siyah metal: koyu gövde, doygun kırmızı ve kontrollü parlak yansıma.
-RED = "#B00020"
-RED_LIGHT = "#FF334F"
-RED_DARK = "#35060D"
-RED_PALETTE = ["#C00024", "#8F001B", "#D41432", "#A30020", "#6F0017"]
+# Soğuk krom / metalik gümüş paleti: parlak yüzey, koyu çelik tonları.
+SILVER_BRIGHT = "#F1F4F7"
+SILVER_LIGHT = "#DCE2E8"
+SILVER_PALETTE = ["#D9E0E7", "#AEB8C4", "#EEF2F6", "#929EAC", "#C4CDD7"]
 
 
 def _number(value: Any) -> float | None:
@@ -246,33 +245,11 @@ def _ecg_figure(
     return fig
 
 
-def _add_red_reflections(fig: go.Figure, positions: list[int], values: list[float]) -> None:
-    """Sütunlara siyah-kırmızı metal yüzey hissi veren ince dikey yansımalar."""
-    for x, value in zip(positions, values):
-        if not math.isfinite(float(value)) or value <= 0:
-            continue
-        # Sol kenarda koyu gölge, merkezde kan kırmızısı ışık, sağda siyah yansıma.
-        for offset, color, width in (
-            (-0.105, "rgba(12,0,3,0.82)", 2.0),
-            (-0.025, "rgba(255,55,78,0.78)", 2.4),
-            (0.045, "rgba(255,120,132,0.42)", 1.4),
-            (0.115, "rgba(5,0,2,0.76)", 2.0),
-        ):
-            fig.add_trace(go.Scatter(
-                x=[x + offset, x + offset],
-                y=[0, value],
-                mode="lines",
-                line={"color": color, "width": width},
-                hoverinfo="skip",
-                showlegend=False,
-            ))
-
-
 def _category_count_chart(counts: pd.Series) -> go.Figure:
     labels = counts.index.astype(str).tolist()
     values = counts.astype(int).tolist()
     positions = list(range(len(labels)))
-    colors = [RED_PALETTE[i % len(RED_PALETTE)] for i in positions]
+    colors = [SILVER_PALETTE[i % len(SILVER_PALETTE)] for i in positions]
 
     fig = go.Figure()
     fig.add_trace(go.Bar(
@@ -281,18 +258,17 @@ def _category_count_chart(counts: pd.Series) -> go.Figure:
         width=0.38,
         marker={
             "color": colors,
-            "cornerradius": "7px",
-            "line": {"color": "#260007", "width": 1.8},
+            "cornerradius": "11px",
+            "line": {"color": SILVER_BRIGHT, "width": 1.15},
         },
         text=values,
         textposition="outside",
-        textfont={"color": RED_LIGHT, "size": 11},
+        textfont={"color": SILVER_BRIGHT, "size": 11},
         cliponaxis=False,
         customdata=labels,
         hovertemplate="<b>%{customdata}</b><br>%{y} ölçüm<extra></extra>",
         showlegend=False,
     ))
-    _add_red_reflections(fig, positions, values)
     fig.update_layout(
         xaxis={"tickmode": "array", "tickvals": positions, "ticktext": labels},
         xaxis_title="Katılımcının bildirdiği duygu",
@@ -317,7 +293,7 @@ def _metric_chart(
     values = chart_data[field].astype(float).tolist()
     counts = chart_data["Ölçüm sayısı"].astype(int).tolist()
     positions = list(range(len(labels)))
-    colors = [RED_PALETTE[i % len(RED_PALETTE)] for i in positions]
+    colors = [SILVER_PALETTE[i % len(SILVER_PALETTE)] for i in positions]
 
     fig = go.Figure()
     fig.add_trace(go.Bar(
@@ -326,12 +302,12 @@ def _metric_chart(
         width=0.38,
         marker={
             "color": colors,
-            "cornerradius": "7px",
-            "line": {"color": "#260007", "width": 1.8},
+            "cornerradius": "11px",
+            "line": {"color": SILVER_BRIGHT, "width": 1.15},
         },
         text=[f"{value:.2f}" for value in values],
         textposition="outside",
-        textfont={"color": RED_LIGHT, "size": 10},
+        textfont={"color": SILVER_BRIGHT, "size": 10},
         cliponaxis=False,
         customdata=counts,
         hovertemplate=(
@@ -340,10 +316,9 @@ def _metric_chart(
         ),
         showlegend=False,
     ))
-    _add_red_reflections(fig, positions, values)
     fig.update_layout(
         bargap=0.48,
-        title={"text": title, "x": 0.02, "xanchor": "left", "font": {"size": 14, "color": "#FF526B"}},
+        title={"text": title, "x": 0.02, "xanchor": "left", "font": {"size": 14, "color": SILVER_BRIGHT}},
         xaxis={"tickmode": "array", "tickvals": positions, "ticktext": labels},
         xaxis_title="Duygu kategorisi",
         yaxis_title=unit,
