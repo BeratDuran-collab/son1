@@ -116,7 +116,7 @@ def _frequency_tracks(client_id: str, client_secret: str, frequencies: list[int]
     """Find real catalog recordings whose title or album explicitly names a frequency."""
     found, missing, seen = [], [], set()
     for hz in list(dict.fromkeys(int(value) for value in frequencies if int(value) > 0))[:8]:
-        pattern = re.compile(rf"(?<!\\d){hz}\\s*hz(?![a-z])", re.IGNORECASE)
+        pattern = re.compile(rf"(?<!\d){hz}\s*hz(?![a-z])", re.IGNORECASE)
         candidates = _itunes_track_rows(f"{hz} Hz")
         exact = []
         for item in candidates:
