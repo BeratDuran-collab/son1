@@ -18,6 +18,8 @@ CSS = r"""
  --sn-blue-metal:linear-gradient(132deg,#d8e8f8 0%,#4e81aa 14%,#122f4e 32%,#79add7 48%,#183b5c 66%,#bfdcf4 82%,#355a7d 100%);
  --sn-obsidian-metal:linear-gradient(145deg,#4a5664 0%,#111923 18%,#05080d 44%,#273442 62%,#080c12 82%,#34404d 100%);
 }
+/* Site genelinde, giriş ekranı dahil tüm metinler italik. Spotify alanı aşağıda kendi marka tipografisiyle istisna tutulur. */
+.stApp,.stApp *{font-style:italic!important}
 html,body,[data-testid="stApp"],.stApp{
  background-color:var(--sn-obsidian)!important;
  color:#e8edf4!important;
