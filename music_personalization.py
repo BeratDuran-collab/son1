@@ -195,7 +195,7 @@ def _owner_api(method: str, endpoint: str, client_id: str, client_secret: str, b
 
 
 def _frequency_tracks(client_id: str, client_secret: str, frequencies: list[int]) -> tuple[list[dict], list[int]]:
-    """Only accept existing Spotify tracks whose title or album explicitly names the selected Hz."""
+    """Only accept catalog tracks whose title or album explicitly names the selected Hz."""
     found, missing, seen = [], [], set()
     for hz in list(dict.fromkeys(int(value) for value in frequencies if int(value) > 0))[:8]:
         candidates = []
@@ -875,7 +875,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
 
     recommendation_error = st.session_state.get("sn_music_recommendation_error")
     if recommendation_error:
-        st.error(f"Spotify önerileri alınamadı: {recommendation_error}")
+        st.info(f"Şu anda öneri alınamadı: {recommendation_error}")
     tracks = st.session_state.get("sn_music_recommended_tracks", [])
     if tracks:
         st.markdown("**Sana önerilen şarkılar**")
@@ -900,10 +900,10 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
         st.caption("Bu değer duygu bildiriminle eşleştirilen deneysel öneridir. Eşleşen kayıt varsa kapağıyla gösterilir; Spotify düğmesi ilgili aramayı açar.")
         frequency_error = st.session_state.get("sn_music_frequency_error")
         if frequency_error:
-            st.error(f"Frekans araması başarısız: {frequency_error}")
+            st.info(f"Frekans kaydı şu anda bulunamadı: {frequency_error}")
         frequency_tracks = st.session_state.get("sn_music_frequency_tracks", [])
         if frequency_tracks:
             for index, track in enumerate(frequency_tracks):
                 _spotify_track_card(track, f"frequency_{index}_{track.get('id', 'x')}")
         elif st.session_state.get("sn_music_frequency_missing"):
-            st.info(f"Spotify kataloğunda {frequency_hz} Hz adıyla eşleşen mevcut kayıt bulunamadı.")
+            st.info(f"Müzik kataloğunda {frequency_hz} Hz adıyla eşleşen bir kayıt bulunamadı.")
