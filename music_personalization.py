@@ -1,19 +1,12 @@
-"""Spotify catalog search, playlist creation and per-session personalization."""
+"""Public music-catalog search and per-session personalized song recommendations."""
 from __future__ import annotations
 
-import base64
-import hashlib
 import html
-import hmac
-import json
 import math
-import os
 import re
-import secrets
 import statistics
 import time
 from datetime import datetime
-from urllib.parse import urlencode
 
 import numpy as np
 import plotly.graph_objects as go
@@ -21,13 +14,6 @@ import requests
 import streamlit as st
 from content import FREQ_BY_HZ, FREQUENCIES
 
-API = "https://api.spotify.com/v1"
-TOKEN_URL = "https://accounts.spotify.com/api/token"
-AUTHORIZE_URL = "https://accounts.spotify.com/authorize"
-SCOPES = "playlist-modify-private playlist-modify-public"
-PROFILE_VERSION = 1
-MAX_PROFILE_BYTES = 64 * 1024
-MAX_CATALOG_ITEMS = 300
 
 GENRES = {
     "Türkçe Rap": ["turkish rap"], "Rap / Hip-Hop": ["rap", "hip-hop"],
@@ -54,207 +40,6 @@ MOOD_TERMS = {
 
 class SpotifyIntegrationError(RuntimeError):
     """Expected, user-readable Spotify integration error."""
-
-
-def _secret(key: str) -> str:
-    try:
-        value = st.secrets.get(key, "")
-    except Exception:
-        value = ""
-    return str(value or os.environ.get(key, "") or "").strip()
-
-
-def _config() -> tuple[str, str, str]:
-    return _secret("SPOTIFY_CLIENT_ID"), _secret("SPOTIFY_CLIENT_SECRET"), _secret("SPOTIFY_REDIRECT_URI")
-
-
-def _payload(response: requests.Response) -> dict:
-    try:
-        data = response.json()
-    except ValueError:
-        data = {}
-    return data if isinstance(data, dict) else {}
-
-
-def _check_response(response: requests.Response, data: dict) -> None:
-    if response.ok:
-        return
-    if response.status_code == 429:
-        error = data.get("error", {})
-        reason = error.get("reason") if isinstance(error, dict) else None
-        if reason == "QUOTA_EXCEEDED":
-            raise SpotifyIntegrationError(
-                "Spotify uygulamasının geliştirici kotası doldu (QUOTA_EXCEEDED). "
-                "Bu kota zaman penceresi boyunca yenilenene kadar yeni katalog isteği göndermeyin."
-            )
-        retry = str(response.headers.get("Retry-After", "")).strip()
-        suffix = f" Yeniden denemeden önce {retry} saniye bekleyin." if retry.isdigit() else ""
-        raise SpotifyIntegrationError("Spotify istek hız sınırına ulaşıldı." + suffix)
-    if response.status_code == 401:
-        raise SpotifyIntegrationError(
-            "Spotify kimlik doğrulaması başarısız (401). Client ID/Client Secret eşleşmesini, "
-            "OAuth belirtecinin süresini ve yeniden yetkilendirme durumunu kontrol edin."
-        )
-    if response.status_code == 403:
-        raise SpotifyIntegrationError(
-            "Spotify katalog isteği 403 ile reddedildi. Bu, Spotify Developer uygulamasının "
-            "erişim katmanı veya uygulama erişim ayarlarıyla ilgili olabilir. "
-            "Bu ekranda kullanıcı Spotify hesabı bağlamaz ve playlist oluşturulmaz; "
-            "uygulamanın katalog arama erişimi Spotify Developer Dashboard üzerinden kontrol edilmelidir."
-        )
-    if response.status_code == 404:
-        raise SpotifyIntegrationError("Spotify kataloğunda bu kayıt bulunamadı.")
-    err = data.get("error", {})
-    message = err.get("message", "") if isinstance(err, dict) else str(err or "")
-    raise SpotifyIntegrationError(f"Spotify API hatası (HTTP {response.status_code}): {str(message)[:160] or 'İstek tamamlanamadı.'}")
-
-
-def _owner_setup_callback(client_id: str, client_secret: str, redirect_uri: str, is_admin: bool) -> None:
-    """One-time admin-only OAuth bootstrap for the central project Spotify account."""
-    try:
-        code = st.query_params.get("code")
-        state = st.query_params.get("state")
-        error = st.query_params.get("error")
-    except Exception:
-        return
-    if not code and not error:
-        return
-    if not is_admin:
-        st.session_state["sn_spotify_notice"] = "Merkezî Spotify yetkilendirmesi yalnızca proje yöneticisi tarafından yapılabilir."
-        _clear_callback_params()
-        return
-    if error:
-        st.session_state["sn_spotify_notice"] = "Spotify yetkilendirmesi iptal edildi."
-        _clear_callback_params()
-        return
-    expected_state = st.session_state.pop("sn_spotify_oauth_state", None)
-    if (not state or not expected_state
-            or not secrets.compare_digest(str(state), str(expected_state))
-            or not _valid_oauth_state(str(state), client_secret)):
-        st.session_state["sn_spotify_notice"] = "Spotify güvenlik doğrulaması başarısız veya süresi dolmuş. Yeniden deneyin."
-        _clear_callback_params()
-        return
-    try:
-        response = requests.post(TOKEN_URL, auth=(client_id, client_secret),
-            data={"grant_type": "authorization_code", "code": str(code), "redirect_uri": redirect_uri}, timeout=(4, 12))
-        data = _payload(response)
-        _check_response(response, data)
-        access, refresh = str(data.get("access_token") or ""), str(data.get("refresh_token") or "")
-        if not access or not refresh:
-            raise SpotifyIntegrationError("Spotify yenileme anahtarı döndürmedi.")
-        profile = _api("GET", "/me", access)
-        owner_id = str(profile.get("id") or "")
-        if not owner_id:
-            raise SpotifyIntegrationError("Spotify hesap kimliği doğrulanamadı.")
-        from spotify_owner_store import save_owner_credentials
-        save_owner_credentials(refresh, owner_id, client_secret)
-        st.session_state.pop("sn_spotify_owner_setup_refresh", None)
-        st.session_state.pop("sn_spotify_owner_setup_user_id", None)
-        st.session_state["sn_spotify_notice"] = "Merkezî Spotify hesabı başarıyla doğrulandı ve güvenli depoya kaydedildi. Artık token kopyalamanız gerekmiyor."
-    except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
-        st.session_state["sn_spotify_notice"] = "Merkezî Spotify kurulumu başarısız: " + str(exc)
-    finally:
-        _clear_callback_params()
-
-def _owner_token(client_id: str, client_secret: str) -> str | None:
-    """Return an access token for the centrally configured Spektral Nabız Spotify account."""
-    cached = st.session_state.get("sn_spotify_owner_token")
-    if isinstance(cached, dict) and cached.get("access_token") and float(cached.get("expires_at") or 0) > time.time() + 45:
-        return str(cached["access_token"])
-    from spotify_owner_store import SpotifyOwnerStoreError, load_owner_credentials, save_owner_credentials
-    try:
-        credentials = load_owner_credentials(client_secret)
-    except SpotifyOwnerStoreError as exc:
-        raise SpotifyIntegrationError(str(exc)) from exc
-    if not credentials:
-        return None
-    refresh = credentials["refresh_token"]
-    response = requests.post(TOKEN_URL, auth=(client_id, client_secret),
-        data={"grant_type": "refresh_token", "refresh_token": refresh}, timeout=(4, 12))
-    data = _payload(response)
-    _check_response(response, data)
-    access = str(data.get("access_token") or "")
-    if not access:
-        raise SpotifyIntegrationError("Merkezî Spotify erişim anahtarı yenilenemedi.")
-    profile = _api("GET", "/me", access)
-    expected_id = credentials["user_id"]
-    if str(profile.get("id") or "") != expected_id:
-        raise SpotifyIntegrationError("Spotify yetkilendirmesi beklenen Spektral Nabız hesabına ait değil.")
-    rotated_refresh = str(data.get("refresh_token") or "")
-    if rotated_refresh and rotated_refresh != refresh:
-        save_owner_credentials(rotated_refresh, expected_id, client_secret)
-    st.session_state["sn_spotify_owner_token"] = {"access_token": access, "expires_at": time.time() + max(60, int(data.get("expires_in") or 3600)) - 60}
-    return access
-
-
-def _owner_api(method: str, endpoint: str, client_id: str, client_secret: str, body: dict | None = None) -> dict:
-    token = _owner_token(client_id, client_secret)
-    if not token:
-        raise SpotifyIntegrationError("Merkezî Spotify hesabı henüz yetkilendirilmedi. Proje yöneticisi kurulum adımını tamamlamalı.")
-    return _api(method, endpoint, token, body=body)
-
-
-def _frequency_tracks(client_id: str, client_secret: str, frequencies: list[int]) -> tuple[list[dict], list[int]]:
-    """Only accept catalog tracks whose title or album explicitly names the selected Hz."""
-    found, missing, seen = [], [], set()
-    for hz in list(dict.fromkeys(int(value) for value in frequencies if int(value) > 0))[:8]:
-        candidates = []
-        for query in (f"{hz} Hz", f"{hz}Hz"):
-            candidates.extend(_track_search(client_id, client_secret, query))
-        pattern = re.compile(rf"(?<!\d){hz}\s*hz(?![a-z])", re.IGNORECASE)
-        exact = []
-        for item in candidates:
-            if not isinstance(item, dict):
-                continue
-            album = item.get("album") if isinstance(item.get("album"), dict) else {}
-            if not pattern.search(str(item.get("name") or "") + " " + str(album.get("name") or "")):
-                continue
-            track_id = str(item.get("id") or "")
-            if track_id and track_id not in seen:
-                seen.add(track_id)
-                exact.append(item)
-        selected, local_seen = [], set()
-        for item in exact:
-            track_id = str(item.get("id") or "")
-            if track_id and track_id not in local_seen:
-                local_seen.add(track_id)
-                selected.append(item)
-            if len(selected) >= 2:
-                break
-        if selected:
-            found.extend(selected)
-        else:
-            missing.append(hz)
-    return found, missing
-
-@st.cache_data(ttl=3300, show_spinner=False)
-def _app_token(client_id: str, client_secret: str) -> str:
-    response = requests.post(
-        TOKEN_URL,
-        auth=(client_id, client_secret),
-        data={"grant_type": "client_credentials"},
-        timeout=(4, 12),
-    )
-    data = _payload(response)
-    _check_response(response, data)
-    token = str(data.get("access_token") or "")
-    if not token:
-        raise SpotifyIntegrationError("Spotify katalog erişim anahtarı alınamadı.")
-    return token
-
-
-def _api(method: str, endpoint: str, token: str, *, params: dict | None = None, body: dict | None = None) -> dict:
-    response = requests.request(
-        method,
-        API + endpoint,
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-        params=params,
-        json=body,
-        timeout=(4, 15),
-    )
-    data = _payload(response)
-    _check_response(response, data)
-    return data
 
 
 def _spotify_search_url(query: str) -> str:
@@ -292,8 +77,9 @@ def _itunes_track_rows(query: str) -> list[dict]:
     """Return artwork-backed catalog matches with a Spotify search destination."""
     import re as _re
     clean = str(query or "")
-    clean = _re.sub(r'\\b(?:NOT\\s+)?genre\\s*:', " ", clean, flags=_re.IGNORECASE)
-    clean = _re.sub(r'\\bartist\\s*:', " ", clean, flags=_re.IGNORECASE)
+    clean = _re.sub(r'\b(?:NOT\s+)?genre\s*:', " ", clean, flags=_re.IGNORECASE)
+    clean = _re.sub(r'\bartist\s*:', " ", clean, flags=_re.IGNORECASE)
+    clean = _re.sub(r'\bNOT\b', " ", clean, flags=_re.IGNORECASE)
     clean = clean.replace('"', " ").replace("'", " ").strip()
     response = requests.get(
         "https://itunes.apple.com/search",
@@ -326,81 +112,44 @@ def _itunes_track_rows(query: str) -> list[dict]:
     return result
 
 
+def _frequency_tracks(client_id: str, client_secret: str, frequencies: list[int]) -> tuple[list[dict], list[int]]:
+    """Find real catalog recordings whose title or album explicitly names a frequency."""
+    found, missing, seen = [], [], set()
+    for hz in list(dict.fromkeys(int(value) for value in frequencies if int(value) > 0))[:8]:
+        pattern = re.compile(rf"(?<!\\d){hz}\\s*hz(?![a-z])", re.IGNORECASE)
+        candidates = _itunes_track_rows(f"{hz} Hz")
+        exact = []
+        for item in candidates:
+            if not isinstance(item, dict):
+                continue
+            album = item.get("album") if isinstance(item.get("album"), dict) else {}
+            if not pattern.search(str(item.get("name") or "") + " " + str(album.get("name") or "")):
+                continue
+            track_id = str(item.get("id") or "")
+            if track_id and track_id not in seen:
+                seen.add(track_id)
+                exact.append(item)
+            if len(exact) >= 2:
+                break
+        if exact:
+            found.extend(exact)
+        else:
+            missing.append(hz)
+    return found, missing
+
+
 @st.cache_data(ttl=600, show_spinner=False)
 def _artist_search(client_id: str, client_secret: str, query: str, offset: int) -> list[dict]:
-    try:
-        token = _app_token(client_id, client_secret)
-        data = _api(
-            "GET", "/search", token,
-            params={"q": query, "type": "artist", "limit": 10, "offset": offset, "market": "TR"},
-        )
-        rows = data.get("artists", {}).get("items", [])
-        result = []
-        for row in rows if isinstance(rows, list) else []:
-            if not isinstance(row, dict) or not row.get("id") or not row.get("name"):
-                continue
-            result.append({
-                "id": str(row["id"]),
-                "name": str(row["name"])[:120],
-                "genres": [str(value)[:60] for value in row.get("genres", [])[:20] if value],
-                "url": str(row.get("external_urls", {}).get("spotify") or ""),
-            })
-        return result
-    except (requests.RequestException, SpotifyIntegrationError):
-        rows = _itunes_artist_rows(query)
-        start = max(0, int(offset))
-        return rows[start:start + 10]
+    """Search the public artist catalog; no Spotify login or developer token is required."""
+    rows = _itunes_artist_rows(query)
+    start = max(0, int(offset))
+    return rows[start:start + 10]
 
 
 @st.cache_data(ttl=300, show_spinner=False)
 def _track_search(client_id: str, client_secret: str, query: str) -> list[dict]:
-    try:
-        token = _app_token(client_id, client_secret)
-        data = _api(
-            "GET", "/search", token,
-            params={"q": query, "type": "track", "limit": 10, "offset": 0, "market": "TR"},
-        )
-        rows = data.get("tracks", {}).get("items", [])
-        return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
-    except (requests.RequestException, SpotifyIntegrationError):
-        return _itunes_track_rows(query)
-
-
-def _clear_callback_params() -> None:
-    for key in ("code", "state", "error", "error_description"):
-        try:
-            if key in st.query_params:
-                del st.query_params[key]
-        except Exception:
-            pass
-
-
-def _signed_oauth_state(client_secret: str) -> str:
-    timestamp = str(int(time.time())).encode("ascii")
-    nonce = secrets.token_urlsafe(24).encode("ascii")
-    message = timestamp + b"." + nonce
-    signature = hmac.new(client_secret.encode("utf-8"), message, hashlib.sha256).digest()
-    return base64.urlsafe_b64encode(message + b"." + signature).decode("ascii").rstrip("=")
-
-
-def _valid_oauth_state(value: str, client_secret: str) -> bool:
-    try:
-        raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
-        timestamp_raw, nonce, signature = raw.split(b".", 2)
-        age = time.time() - int(timestamp_raw.decode("ascii"))
-        message = timestamp_raw + b"." + nonce
-        expected = hmac.new(client_secret.encode("utf-8"), message, hashlib.sha256).digest()
-        return bool(nonce) and -30 <= age <= 600 and hmac.compare_digest(signature, expected)
-    except (ValueError, TypeError, UnicodeError):
-        return False
-
-
-def _auth_url(client_id: str, client_secret: str, redirect_uri: str) -> str:
-    state = _signed_oauth_state(client_secret)
-    st.session_state["sn_spotify_oauth_state"] = state
-    query = urlencode({'client_id': client_id, 'response_type': 'code', 'redirect_uri': redirect_uri,
-        'scope': SCOPES, 'state': state, 'show_dialog': 'true'})
-    return AUTHORIZE_URL + '?' + query
+    """Search the public song catalog and attach Spotify search destinations."""
+    return _itunes_track_rows(query)
 
 def _query_text(text: str) -> str:
     return " ".join(str(text or "").replace('"', " ").replace("\\", " ").split())[:80]
@@ -501,29 +250,23 @@ def select_tracks(items: list[dict], excluded_artists: list[str], target_count: 
 
 
 def _collect_tracks(queries: list[str], client_id: str, client_secret: str, excluded: list[str], target_duration_ms: int = 1800000) -> list[dict]:
-    candidates = []
+    """Collect displayable catalog tracks; playlist URIs are deliberately not required."""
+    candidates, seen = [], set()
+    blocked = {str(name).strip().casefold() for name in excluded if str(name).strip()}
     for query in queries[:12]:
-        candidates.extend(_track_search(client_id, client_secret, query))
-        selected = select_tracks(candidates, excluded, 50, target_duration_ms)
-        if sum(row.get('duration_ms', 0) for row in selected) >= max(300000, int(target_duration_ms)):
-            return selected
-    return select_tracks(candidates, excluded, target_duration_ms)
-
-
-def _create_playlist(client_id: str, client_secret: str, name: str, description: str, tracks: list[dict], public: bool) -> dict:
-    """Create the playlist on the centrally authorized Spektral Nabız Spotify account."""
-    uris = list(dict.fromkeys(str(row.get("uri") or "") for row in tracks[:50]
-        if str(row.get("uri") or "").startswith("spotify:track:")))
-    if not uris:
-        raise SpotifyIntegrationError("Tercihlerle eşleşen oynatılabilir Spotify parçası bulunamadı.")
-    playlist = _owner_api("POST", "/me/playlists", client_id, client_secret,
-        {"name": name[:100], "description": description[:300], "public": bool(public)})
-    playlist_id = str(playlist.get("id") or "")
-    if not playlist_id:
-        raise SpotifyIntegrationError("Spotify çalma listesi kimliği döndürmedi.")
-    _owner_api("POST", f"/playlists/{playlist_id}/items", client_id, client_secret, {"uris": uris})
-    url = str(playlist.get("external_urls", {}).get("spotify") or f"https://open.spotify.com/playlist/{playlist_id}")
-    return {"name": name, "url": url, "count": len(uris)}
+        for row in _track_search(client_id, client_secret, query):
+            if not isinstance(row, dict):
+                continue
+            track_id = str(row.get("id") or "")
+            artists = row.get("artists") if isinstance(row.get("artists"), list) else []
+            names = [str(item.get("name") or "").strip() for item in artists if isinstance(item, dict)]
+            if not track_id or track_id in seen or any(name.casefold() in blocked for name in names):
+                continue
+            seen.add(track_id)
+            candidates.append(row)
+            if len(candidates) >= 24:
+                return candidates
+    return candidates
 
 
 def _num(value) -> float | None:
@@ -615,66 +358,6 @@ def _heart_profile(metrics: dict | None) -> None:
         st.info("Kişisel gelişim grafiği, yeterli ölçüm geçmişi oluştuğunda görüntülenir.")
 
 
-def _profile_data(catalog: dict, liked: list[str], blocked: list[str]) -> dict:
-    def rows(ids):
-        return [{"id": str(item_id), "name": str(catalog[item_id].get("name") or "")[:120],
-                 "genres": list(catalog[item_id].get("genres") or [])[:20]}
-                for item_id in ids if item_id in catalog]
-    return {
-        "version": PROFILE_VERSION,
-        "liked_artists": rows(liked),
-        "excluded_artists": rows(blocked),
-        "liked_genres": list(st.session_state.get("sn_music_liked_genres", [])),
-        "excluded_genres": list(st.session_state.get("sn_music_excluded_genres", [])),
-        "custom_terms": str(st.session_state.get("sn_music_custom_terms") or "")[:200],
-        "language": str(st.session_state.get("sn_music_language") or "Karışık"),
-        "list_mode": str(st.session_state.get("sn_music_list_mode") or "Her iki listeyi oluştur"),
-        "listening_goal": str(st.session_state.get("sn_music_goal") or "Dengeli"),
-        "frequency": str(st.session_state.get("sn_music_frequency") or "Otomatik"),
-        "track_count": int(st.session_state.get("sn_music_track_count") or 30),
-        "playlist_public": bool(st.session_state.get("sn_music_public", False)),
-    }
-
-
-def _apply_profile(data: dict, catalog: dict) -> None:
-    if not isinstance(data, dict) or data.get("version") != PROFILE_VERSION:
-        raise ValueError("Tercih profili biçimi veya sürümü desteklenmiyor.")
-    for field, key in (("liked_artists", "sn_music_liked_artist_ids"), ("excluded_artists", "sn_music_excluded_artist_ids")):
-        rows = data.get(field, [])
-        if not isinstance(rows, list) or len(rows) > 100:
-            raise ValueError("Sanatçı tercihleri geçersiz.")
-        chosen = []
-        for row in rows:
-            if not isinstance(row, dict) or not row.get("id") or not row.get("name"):
-                continue
-            artist_id = str(row["id"])[:100]
-            catalog[artist_id] = {"id": artist_id, "name": str(row["name"])[:120],
-                                  "genres": [str(value)[:60] for value in row.get("genres", [])[:20]],
-                                  "url": ""}
-            chosen.append(artist_id)
-        st.session_state[key] = chosen
-    valid = set(GENRES)
-    for field, key in (("liked_genres", "sn_music_liked_genres"), ("excluded_genres", "sn_music_excluded_genres")):
-        values = data.get(field, [])
-        if not isinstance(values, list):
-            raise ValueError("Müzik türü tercihleri geçersiz.")
-        st.session_state[key] = [value for value in values if value in valid][:len(valid)]
-    modes = {"Sanatçı ve tür ağırlıklı", "Dinleme hedefi + tercihlerim", "Her iki listeyi oluştur"}
-    goals = set(MOOD_TERMS)
-    frequencies = {"Otomatik"} | {f'{row["hz"]} Hz · {row["tag"]}' for row in FREQUENCIES}
-    mode, goal, freq = data.get("list_mode"), data.get("listening_goal"), data.get("frequency")
-    st.session_state["sn_music_custom_terms"] = str(data.get("custom_terms") or "")[:200]
-    st.session_state["sn_music_language"] = data.get("language") if data.get("language") in {"Türkçe", "İngilizce", "Karışık"} else "Karışık"
-    st.session_state["sn_music_list_mode"] = mode if mode in modes else "Her iki listeyi oluştur"
-    st.session_state["sn_music_goal"] = goal if goal in goals else "Dengeli"
-    st.session_state["sn_music_frequency"] = freq if freq in frequencies else "Otomatik"
-    try:
-        st.session_state["sn_music_track_count"] = max(10, min(50, int(data.get("track_count", 30))))
-    except (TypeError, ValueError):
-        st.session_state["sn_music_track_count"] = 30
-    st.session_state["sn_music_public"] = bool(data.get("playlist_public", False))
-
-
 def _spotify_track_card(track: dict, key: str) -> None:
     """Render one Spotify catalog track with its own album artwork and direct link."""
     album = track.get("album") if isinstance(track.get("album"), dict) else {}
@@ -686,8 +369,7 @@ def _spotify_track_card(track: dict, key: str) -> None:
     title = str(track.get("name") or "Bilinmeyen parça")
     url = str(track.get("external_urls", {}).get("spotify") or "")
     if not url:
-        track_id = str(track.get("id") or "")
-        url = f"https://open.spotify.com/track/{track_id}" if track_id else ""
+        url = _spotify_search_url(f"{artist_label} {title}")
     image_col, detail_col, action_col = st.columns([0.82, 3.5, 1.55], vertical_alignment="center")
     with image_col:
         if image_url:
@@ -704,7 +386,15 @@ def _spotify_track_card(track: dict, key: str) -> None:
             st.caption(album_name)
     with action_col:
         if url:
-            st.link_button("Spotify'da aç", url, key=f"sn_spotify_open_{key}", width="stretch")
+            safe_url = html.escape(url, quote=True)
+            st.markdown(
+                "<a class='sn-spotify-open' href='" + safe_url + "' target='_blank' rel='noopener noreferrer'>"
+                "<svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='11' fill='#071008'/>"
+                "<path d='M6.2 9.1c4.2-1.3 8.8-.8 12.1 1.2M7.1 12.2c3.5-1 7.1-.5 10 1.1M8 15.1c2.8-.7 5.5-.3 7.8.9' "
+                "fill='none' stroke='#1ed760' stroke-width='1.7' stroke-linecap='round'/></svg>"
+                "<span>Spotify'da aç</span></a>",
+                unsafe_allow_html=True,
+            )
     st.markdown("<div class='sn-track-divider'></div>", unsafe_allow_html=True)
 
 
@@ -727,7 +417,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
     """Kişisel tercihleri ve Spotify katalog önerilerini mevcut Analiz alanında gösterir."""
     import html
 
-    client_id, client_secret, _redirect_uri = _config()
+    client_id, client_secret = "", ""
     user = user if isinstance(user, dict) else {}
 
     st.markdown("""
@@ -741,24 +431,17 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
     .sn-track-cover{width:76px;height:76px;object-fit:cover;border-radius:8px;display:block}
     .sn-track-cover-fallback{width:76px;height:76px;border-radius:8px;background:linear-gradient(145deg,#343b44,#11151a);display:grid;place-items:center;color:#cbd2da;font-size:30px}
     .sn-artist-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #626b76;border-radius:999px;padding:5px 10px;margin:3px;background:linear-gradient(145deg,#252a30,#111418);color:#edf0f3;font-size:12px}
-    div[data-testid="stLinkButton"] a{background:#1ed760!important;color:#071008!important;border:0!important;border-radius:999px!important;font-weight:750!important;min-height:34px!important;padding:5px 12px!important;white-space:nowrap!important}
-    div[data-testid="stLinkButton"] a:hover{background:#28ed70!important;color:#071008!important;transform:translateY(-1px)}
+    .sn-spotify-open{display:flex;align-items:center;justify-content:center;gap:7px;background:#1ed760;color:#071008!important;border-radius:999px;padding:8px 11px;text-decoration:none!important;font-weight:800;font-size:12px;white-space:nowrap;transition:transform .15s ease,background .15s ease}
+    .sn-spotify-open:hover{background:#35e879;transform:translateY(-1px);color:#071008!important}
+    .sn-spotify-open svg{width:21px;height:21px;flex:0 0 21px}
     div[data-testid="stButton"] button[kind="secondary"]{border-radius:999px!important}
     @media(max-width:560px){.sn-track-artist{font-size:12px}.sn-track-title{font-size:11px}.sn-track-cover,.sn-track-cover-fallback{width:62px;height:62px}}
     </style>
     <div class="sn-music-panel-anchor"></div>
     """, unsafe_allow_html=True)
 
-    notice = st.session_state.pop("sn_spotify_notice", None)
-    if notice:
-        (st.success if "başarıyla" in notice.lower() else st.warning)(notice)
-
     st.markdown("#### Kişiselleştirilmiş müzik")
-    st.caption("Sanatçılarını ve müzik tercihlerini seç. Şarkılar kendi kapak görselleriyle gösterilir; Spotify kataloğuna erişilemediğinde herkese açık müzik kataloğundan eşleşme aranır ve Spotify arama sayfası açılır.")
-
-    if not client_id or not client_secret:
-        st.warning("Spotify kataloğu henüz yapılandırılmamış. SPOTIFY_CLIENT_ID ve SPOTIFY_CLIENT_SECRET değerlerini Streamlit Secrets alanında kontrol edin.")
-        return
+    st.caption("Sanatçılarını ve müzik tercihlerini seç. Şarkılar albüm kapaklarıyla listelenir; Spotify düğmesi ilgili parçayı Spotify'da arar. Hesap bağlama veya çalma listesi oluşturma yoktur.")
 
     catalog = st.session_state.setdefault("sn_music_artist_catalog", {})
     if not isinstance(catalog, dict):
@@ -837,39 +520,30 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
 
     if st.button("Kişisel önerilerimi getir", key="sn_music_get_recommendations", type="primary", use_container_width=True):
         try:
-            gathered = []
-            with st.spinner("Spotify kataloğunda seçtiğin sanatçıların şarkıları aranıyor…"):
-                for artist_id in selected_ids[:8]:
-                    artist_name = str(catalog.get(str(artist_id), {}).get("name") or "")
-                    if not artist_name:
-                        continue
-                    rows = _track_search(client_id, client_secret, f'artist:"{_query_text(artist_name)}"')
-                    gathered.extend(rows[:5])
-                preferred, mood = build_query_plan(
-                    [str(catalog.get(str(item), {}).get("name") or "") for item in selected_ids],
-                    st.session_state.get("sn_music_liked_genres", []), [],
-                    str(st.session_state.get("sn_music_goal") or "Dengeli"),
-                    str(st.session_state.get("sn_music_language") or "Karışık"),
-                    str(st.session_state.get("sn_music_custom_terms") or ""),
-                    str(st.session_state.get("zeta_self_report_text") or ""),
-                )
-                if mood and not gathered:
-                    gathered.extend(_collect_tracks(mood, client_id, client_secret, [], 480000))
-            deduped = {}
-            for row in gathered:
-                if isinstance(row, dict) and row.get("id"):
-                    deduped[str(row["id"])] = row
-            st.session_state["sn_music_recommended_tracks"] = list(deduped.values())[:24]
-            frequency_result = st.session_state.get("zeta_self_report_result") or {}
-            frequency_hz = int(frequency_result.get("hz") or 0) if isinstance(frequency_result, dict) and frequency_result.get("status") == "ok" else 0
-            if frequency_hz > 0:
-                frequency_tracks, frequency_missing = _frequency_tracks(client_id, client_secret, [frequency_hz])
-                st.session_state["sn_music_frequency_tracks"] = frequency_tracks
-                st.session_state["sn_music_frequency_missing"] = frequency_missing
-                st.session_state["sn_music_frequency_error"] = ""
+            artist_names = [
+                str(catalog.get(str(item), {}).get("name") or "")
+                for item in selected_ids
+            ]
+            preferred, mood = build_query_plan(
+                artist_names,
+                st.session_state.get("sn_music_liked_genres", []), [],
+                str(st.session_state.get("sn_music_goal") or "Dengeli"),
+                str(st.session_state.get("sn_music_language") or "Karışık"),
+                str(st.session_state.get("sn_music_custom_terms") or ""),
+                str(st.session_state.get("zeta_self_report_text") or ""),
+            )
+            artist_queries = [f'artist:"{_query_text(name)}"' for name in artist_names if _query_text(name)]
+            queries = list(dict.fromkeys(artist_queries + preferred))
+            with st.spinner("Seçtiğin sanatçı ve müzik tercihlerine uygun şarkılar aranıyor…"):
+                gathered = _collect_tracks(queries, client_id, client_secret, [], 0)
+                if not gathered:
+                    gathered = _collect_tracks(mood, client_id, client_secret, [], 0)
+            st.session_state["sn_music_recommended_tracks"] = gathered[:24]
             st.session_state["sn_music_recommendation_error"] = ""
-        except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
-            st.session_state["sn_music_recommendation_error"] = str(exc)
+        except (requests.RequestException, TypeError, ValueError):
+            st.session_state["sn_music_recommendation_error"] = (
+                "Müzik kataloğuna şu anda ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin."
+            )
             st.session_state["sn_music_recommended_tracks"] = []
         st.rerun()
 
@@ -897,7 +571,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                 st.session_state["sn_music_frequency_tracks"] = []
                 st.session_state["sn_music_frequency_loaded_for"] = frequency_hz
         st.markdown(f"**Frekans önerisi · {frequency_hz} Hz**")
-        st.caption("Bu değer duygu bildiriminle eşleştirilen deneysel öneridir. Eşleşen kayıt varsa kapağıyla gösterilir; Spotify düğmesi ilgili aramayı açar.")
+        st.caption("Bu değer duygu bildiriminle eşleştirilen deneysel frekans önerisidir. Katalogda adıyla eşleşen kayıt bulunursa kapak ve Spotify bağlantısıyla gösterilir.")
         frequency_error = st.session_state.get("sn_music_frequency_error")
         if frequency_error:
             st.info(f"Frekans kaydı şu anda bulunamadı: {frequency_error}")
