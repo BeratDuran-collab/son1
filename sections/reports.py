@@ -105,15 +105,15 @@ def _make_signal_figure(signal: np.ndarray, fs: float, record: dict | None = Non
             y=highlighted,
             mode="lines",
             name="Algılanan fizyolojik değişim",
-            line={"color": "#a3e635", "width": 2.9},
+            line={"color": "#70b7e8", "width": 2.9},
             connectgaps=False,
             hovertemplate="Değişim bölgesi · %{x:.3f} s<br>%{y:.2f} ADC<extra></extra>",
         ))
         fig.add_vrect(
             x0=float(start_idx) / fs,
             x1=float(end_idx) / fs,
-            fillcolor="rgba(163,230,53,.09)",
-            line={"color": "rgba(163,230,53,.48)", "width": 1, "dash": "dot"},
+            fillcolor="rgba(112,183,232,.10)",
+            line={"color": "rgba(112,183,232,.55)", "width": 1, "dash": "dot"},
             layer="below",
         )
 
@@ -273,10 +273,10 @@ def render(uid: str) -> None:
             start_s = _number(selected.get("Fizyolojik Değişim Başlangıç (sn)"))
             end_s = _number(selected.get("Fizyolojik Değişim Bitiş (sn)"))
             st.markdown(
-                "<div style='border:1px solid rgba(163,230,53,.65);border-left:4px solid #a3e635;"
-                "border-radius:10px;padding:12px 14px;background:rgba(132,204,22,.09);'>"
-                "<div style='color:#bef264;font-weight:700;'>Fizyolojik değişim işaretlendi</div>"
-                "<div style='color:#e8eee4;margin-top:5px;'>Grafikte fosforlu yeşil bölüm, "
+                "<div style='border:1px solid rgba(112,183,232,.68);border-left:4px solid #70b7e8;"
+                "border-radius:10px;padding:12px 14px;background:rgba(42,105,158,.14);'>"
+                "<div style='color:#a9d8f5;font-weight:700;'>Fizyolojik değişim işaretlendi</div>"
+                "<div style='color:#e8eee4;margin-top:5px;'>Grafikte safir-mavi bölüm, "
                 "önceki başlangıç aralığına göre algılanan değişim bölgesidir.</div></div>",
                 unsafe_allow_html=True,
             )
