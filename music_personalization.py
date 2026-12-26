@@ -599,7 +599,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             if frequency_hz > 0:
                 frequency_note = f"Frekans referansı: {frequency_hz} Hz ({frequency_label})."
                 st.markdown(f"**Frekans referansı · {frequency_hz} Hz**")
-                st.caption("Parçalar duygu bildiriminin müzikal temaları ve seçtiğin sanatçıya göre eşleştirilir. Hz değeri Spotify şarkısına eklenmez; ayrı bir ses bileşeni değildir.")
+                st.caption("Spotify kataloğunda bu Hz değeriyle adlandırılmış mevcut kayıtlar aranır; bulunanlar seçtiğin sanatçının parçalarıyla aynı listeye eklenir. Spektral Nabız kendi frekans sesini üretmez.")
         if not client_id or not client_secret or not redirect_uri:
             st.info("Spotify bağlantısı henüz yapılandırılmamış. Gerekli değerleri Streamlit Secrets bölümünden ekleyin.")
             return
