@@ -29,7 +29,7 @@ def render_banner(user: dict) -> None:
     st.markdown(f"""
 <div class="sn-banner">
  <div><h1 class="sn-title">{PROJECT_TITLE}</h1><p class="sn-desc">{PROJECT_ONE_LINE_DESC}</p></div>
- <div class="sn-banner-right"><strong class="sn-tag">{PROJECT_TAG}</strong>{avatar_html(user, 48)}</div>
+ <div class="sn-banner-right"><strong class="sn-tag">{PROJECT_TAG}</strong></div>
 </div>""", unsafe_allow_html=True)
 
 
@@ -46,7 +46,7 @@ def render_sidebar(user: dict, cfg: dict) -> None:
         else:
             st.warning("Logo dosyası bulunamadı: assets/logo.png")
         st.markdown("## SPEKTRAL NABIZ")
-        st.markdown(avatar_html(user, 56), unsafe_allow_html=True)
+        st.markdown(f'<div class="sn-profile-avatar">{avatar_html(user, 56)}</div>', unsafe_allow_html=True)
         if user.get("is_admin"):
             st.caption("ADMIN · GELİŞTİRİCİ OTURUMU")
         st.divider()
