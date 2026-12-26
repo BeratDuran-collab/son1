@@ -1,49 +1,55 @@
-# Spotify entegrasyonu kurulumu
+# Spotify entegrasyonu — merkezî Spektral Nabız hesabı
 
-Bu entegrasyon Spotify Web API ile geniş sanatçı kataloğunda arama yapar ve kullanıcı onayıyla kişisel çalma listeleri oluşturur.
+Kullanıcılar kendi Spotify hesaplarını bağlamaz. Playlist oluşturma yetkisi yalnızca proje ekibinin merkezî Spektral Nabız Spotify hesabına aittir. Kullanıcı tercihleri uygulamada kalır; playlist merkezî hesaba yazılır ve bağlantısı kullanıcıya gösterilir.
 
 ## 1. Spotify Developer uygulaması
 
-1. Spotify Developer Dashboard'da bir uygulama oluşturun. Uygulama sahibinin Spotify Premium hesabı olması gerekir.
-2. Redirect URI olarak tam olarak https://spektralnabiz.streamlit.app ekleyin. Yerel testte loopback istisnası olarak http://127.0.0.1:8501 adresini ekleyebilirsiniz. `localhost` kullanmayın.
+1. Spotify Developer Dashboard'da uygulamayı açın: https://developer.spotify.com/dashboard
+2. Redirect URI olarak tam olarak `https://spektralnabiz.streamlit.app` ekleyin.
 3. Client ID ve Client Secret değerlerini alın.
-4. Spotify Developer Dashboard ve Streamlit Secrets içindeki Redirect URI değerlerinin birebir aynı olduğundan emin olun.
-
-Özel alan adı kullanılıyorsa Redirect URI olarak o alan adını kullanın.
+4. Dashboard ve Streamlit Secrets içindeki Redirect URI birebir aynı olmalıdır.
 
 ## 2. Streamlit Cloud Secrets
 
-Streamlit Cloud → uygulama → Settings → Secrets bölümüne şu yeni anahtarları ekleyin:
+Streamlit Cloud → uygulama → Settings → Secrets alanında şu değerler bulunmalı:
 
+```toml
 SPOTIFY_CLIENT_ID = "..."
-
 SPOTIFY_CLIENT_SECRET = "..."
-
 SPOTIFY_REDIRECT_URI = "https://spektralnabiz.streamlit.app"
+```
 
-Client Secret değerini GitHub'a, kaynak dosyalara veya tarayıcı tarafındaki JavaScript'e koymayın.
+Client Secret ve refresh token GitHub'a, kaynak koduna veya sohbet mesajına yazılmaz.
 
+## 3. Merkezî Spotify hesabını bir kez yetkilendirme
 
-## 3. Spotify erişim katmanı ve kullanıcı sınırı
+1. Spektral Nabız'da proje yöneticisi/admin hesabıyla giriş yapın.
+2. Analiz sayfasındaki Spotify alanında **Spektral Nabız Spotify hesabını bir kez yetkilendir** bağlantısına basın.
+3. Spotify giriş ekranında `spektralnabız@gmail.com` hesabına ait Spektral Nabız Spotify hesabıyla giriş yapıp izinleri onaylayın.
+4. Uygulamaya döndüğünüzde admin ekranında `SPOTIFY_OWNER_REFRESH_TOKEN` ve `SPOTIFY_OWNER_USER_ID` satırları gösterilir.
+5. Bu iki satırı yalnızca Streamlit Cloud → Settings → Secrets alanına ekleyin. Token'ı kimseyle paylaşmayın.
+6. Uygulamayı yenileyin. Spotify alanında **Merkezî hesap hazır** görünmelidir.
 
-Spotify Developer Dashboard'da uygulamanın **Web API tier** değerini kontrol edin. Personal tier kişisel ve ticari olmayan deneme içindir; uygulama sahibi Spotify Premium kullanıcısı olmalı ve uygulama sahibi dışında en fazla beş Spotify hesabı User Management allowlist'ine eklenebilir. Allowlist'te olmayan hesaplar OAuth onayı verse bile API çağrılarında 403 alır.
+Gerekli izinler `playlist-modify-private` ve `playlist-modify-public` kapsamlarıdır. Refresh token parola gibi korunmalıdır. Token iptal edilir veya Spotify'ın belirlediği yenileme süresi biterse admin hesabıyla yetkilendirmeyi tekrarlayın.
 
-Spektral Nabız'ı jüri/son kullanıcıların geniş biçimde kullanacağı herkese açık bir Spotify entegrasyonu olarak sunmak için Personal tier yeterli değildir. Spotify Business tier başvurusu, kayıtlı işletme doğrulaması (KYB) ve Spotify onayı gerekir. Onay alınmadan bu sınırları aşmaya çalışmayın; uygulama bu durumda Spotify özelliklerini yalnızca yetkili test hesaplarında çalıştırabilir.
+## 4. Playlist içeriği
 
-## 4. İzinler
+- Kullanıcı 174, 396, 432, 528, 639 ve/veya 741 Hz seçeneklerini seçebilir.
+- Uygulama Spotify kataloğunda arama yapar; yalnızca parça adı veya albüm adında seçilen Hz değeri açıkça bulunan mevcut kayıtları ekler.
+- Spotify kataloğunda bulunmayan frekans için sahte kayıt veya yapay ses oluşturulmaz; kullanıcıya hangi Hz kayıtlarının bulunamadığı bildirilir.
+- Seçilen sanatçı başına birkaç parça aranır; tür ve duygu tercihleri ek müzik seçimini destekler.
+- Playlist merkezî Spektral Nabız hesabında oluşturulur ve **Spotify'da çal** bağlantısı gösterilir.
+- Dinleyicinin kendi Spotify hesabını uygulamaya bağlaması gerekmez. Spotify bağlantısının açılması/oynatılması Spotify hesabı ve uygulaması gerektirir; Free hesapta reklam ve oynatma kısıtları Spotify tarafından belirlenir.
 
-Spotify hesabı bağlantısı yalnızca çalma listesi oluşturmak için playlist-modify-private ve playlist-modify-public izinlerini ister. Sanatçı araması sunucudaki Client Credentials akışıyla yapılır. Kullanıcı token'ları kod deposuna yazılmaz.
+## 5. Erişim katmanı ve Premium konusu
 
-## 5. Tercih profili ve saklama
+Dinleyicinin kendi Spotify hesabını uygulamaya bağlamaması, Spotify Developer erişim şartlarını ortadan kaldırmaz. Spotify Personal erişimi Premium hesapla ilişkilidir ve uygulama erişim/allowlist sınırlarına tabidir. Bu nedenle merkezî hesapta playlist oluşturmanın Premium gerektirmeyeceği garanti edilemez. Daha geniş son kullanıcı erişimi Spotify'ın onayladığı uygun erişim katmanına bağlıdır.
 
-Müzik tercihleri mevcut Streamlit oturumunda tutulur. Firebase ve veri altyapısı korunacağı için bu sürümde tercihler buluta yazılmaz. Oturumlar arasında kullanmak için Analiz sayfasındaki JSON dışa aktarma/içe aktarma özelliğini kullanın.
+Resmî belgeler:
+- https://developer.spotify.com/personal
+- https://developer.spotify.com/documentation/web-api/reference/create-playlist
+- https://developer.spotify.com/documentation/web-api/concepts/refresh-tokens
 
-## 6. Spotify API sınırları
+## 6. API davranışı
 
-Sanatçı araması sayfa başına en fazla 10 sonuç gösterir ve offset ile sonraki sayfaya geçer. Parça aramaları da API'nin 10 sonuç sınırına uyar. Hız sınırı (429) yanıtında Retry-After bilgisi gösterilir. Spotify `QUOTA_EXCEEDED` döndürürse uygulama otomatik tekrar yapmaz; kota penceresinin yenilenmesini bekleyin.
-
-Spotify çalma listesi oluşturma POST /me/playlists, listeye parça ekleme POST /playlists/{id}/items uç noktasını kullanır.
-
-## 7. Frekans ve bilimsel sınırlar
-
-Spotify şarkılarına yapay Hz tonu eklenmez ve parçalara doğrulanmamış frekans etiketi atanmaz. Spektral Nabız frekans önerisini ayrı bir deneysel ses katmanı olarak gösterir. BPM/HRV, kullanıcının ölçüm geçmişiyle karşılaştırılır; EKG tek başına öznel duyguyu belirlemez veya tıbbi tanı oluşturmaz.
+Playlist oluşturma `POST /me/playlists`, parça ekleme `POST /playlists/{playlist_id}/items` uç noktalarını kullanır. Kullanıcı tokenı tarayıcıya gönderilmez; merkezî token yalnızca Streamlit sunucu tarafında tutulur.
