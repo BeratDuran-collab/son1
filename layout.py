@@ -81,7 +81,7 @@ def render_footer() -> None:
 <div class="sn-footer">
  <div class="sn-footer-title">PROJE EKİBİ</div>
  <div class="sn-members">{cards}</div>
- <div class="sn-advisor"><span>{escape(team.ADVISOR['role'])}</span> <b>{escape(team.ADVISOR['name'])}</b></div>
- <div class="sn-quote">“{escape(team.QUOTE)}”<small>— {escape(team.QUOTE_AUTHOR)}</small></div>
+ <div class="sn-advisor-card"><span>{escape(team.ADVISOR['role'])}</span><b>{escape(team.ADVISOR['name'])}</b></div>
+ <div class="sn-quote-card"><div class="sn-quote">“{escape(team.QUOTE)}”<small>— {escape(team.QUOTE_AUTHOR)}</small></div></div>
  <div class="sn-disclaimer">Spektral Nabız — araştırma ve eğitim prototipi. Tıbbi tanı, teşhis veya tedavi amacı taşımaz.</div>
 </div>""", unsafe_allow_html=True)
