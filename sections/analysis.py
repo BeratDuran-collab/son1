@@ -1420,11 +1420,11 @@ def render(cfg: dict, user: dict) -> None:
                         else "markers"
                     ),
                     line={
-                        "color": "#9bc9ed",
+                        "color": "#148da4",
                         "width": 1.8
                     },
                     marker={
-                        "color": "#dce8f4",
+                        "color": "#3c7183",
                         "size": 5
                     },
                     name="EKG"
@@ -1476,10 +1476,10 @@ def render(cfg: dict, user: dict) -> None:
                 },
 
                 paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="#091321",
+                plot_bgcolor="#f3f6f8",
 
                 font={
-                    "color": "#e5e7eb",
+                    "color": "#2b3b48",
                     "family": "Manrope, Arial, sans-serif"
                 },
 
@@ -1490,13 +1490,13 @@ def render(cfg: dict, user: dict) -> None:
                 showlegend=change_detected,
 
                 xaxis={
-                    "gridcolor": "rgba(110,155,195,.16)",
-                    "zerolinecolor": "rgba(160,190,220,.28)"
+                    "gridcolor": "rgba(76,105,126,.16)",
+                    "zerolinecolor": "rgba(76,105,126,.28)"
                 },
 
                 yaxis={
-                    "gridcolor": "#292e35",
-                    "zerolinecolor": "#3b414a"
+                    "gridcolor": "#d4dde4",
+                    "zerolinecolor": "#aebbc6"
                 },
 
                 hovermode="x unified"
