@@ -1,3 +1,5 @@
+import pytest
+
 from music_personalization import (
     _signed_oauth_state,
     _valid_oauth_state,
