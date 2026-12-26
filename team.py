@@ -11,7 +11,7 @@ TEAM = [
      "detail": "Konuyla ilgili veri ve literatür araştırmasını yürüttü, makaleleri özetleyerek projenin bilimsel dayanağını hazırladı, anket sürecini yönetti."},
 ]
 ADVISOR = {"name": "Adem Er", "role": "Danışman Öğretmen", "keys": ("adem", "danisman")}
-QUOTE = "Bütün ümidim gençliktedir."
+QUOTE = "Ey yükselen yeni nesil! İstikbal sizsiniz. Cumhuriyeti biz kurduk; onu yükseltecek ve yaşatacak sizsiniz."
 QUOTE_AUTHOR = "Mustafa Kemal Atatürk"
 
 
