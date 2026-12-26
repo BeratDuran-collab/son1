@@ -544,10 +544,9 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
     if notice:
         (st.success if "başarıyla" in notice.lower() else st.warning)(notice)
 
-    # Geçmiş ve gelişmiş seçenekler korunur; ana akışta görünür kalabalık oluşturmaz.
-    with st.expander("Geçmiş ve gelişmiş seçenekler", expanded=False):
-        with st.expander("Kalp geçmişim", expanded=False):
-            _heart_profile(metrics)
+    # Kalp geçmişi ana akışta yer kaplamaz; gelişmiş tercihler aşağıda ayrı ve kapalıdır.
+    with st.expander("Kalp geçmişim", expanded=False):
+        _heart_profile(metrics)
 
     st.markdown("#### Müzik")
     st.caption("Nasıl hissettiğini yaz, sevdiğin sanatçıyı seç; tek bir kişisel liste hazırlayalım.")
