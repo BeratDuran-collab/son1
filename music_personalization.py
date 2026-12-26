@@ -692,12 +692,19 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                     artist_tracks = _collect_tracks(preferred, client_id, client_secret, blocked, 1800000)
                     mood_tracks = _collect_tracks(mood, client_id, client_secret, blocked, 1800000)
                     mixed = []
-                    # Sanatçı tercihleri ve duyguya uygun parçalar tek listede dengeli dağıtılır.
-                    for index in range(max(len(artist_tracks), len(mood_tracks))):
-                        if index < len(artist_tracks):
-                            mixed.append(artist_tracks[index])
-                        if index < len(mood_tracks):
-                            mixed.append(mood_tracks[index])
+                    # Tek listede yaklaşık %40 sanatçı tercihi, %60 duyguya uygun parça hedeflenir.
+                    artist_index = mood_index = 0
+                    while artist_index < len(artist_tracks) or mood_index < len(mood_tracks):
+                        for slot in range(5):
+                            if slot < 2 and artist_index < len(artist_tracks):
+                                mixed.append(artist_tracks[artist_index])
+                                artist_index += 1
+                            elif mood_index < len(mood_tracks):
+                                mixed.append(mood_tracks[mood_index])
+                                mood_index += 1
+                            elif artist_index < len(artist_tracks):
+                                mixed.append(artist_tracks[artist_index])
+                                artist_index += 1
                     tracks = select_tracks(mixed, blocked, 50, 1800000)
                     duration = sum(int(track.get("duration_ms") or 0) for track in tracks)
                     if not tracks:
