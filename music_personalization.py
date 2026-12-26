@@ -617,6 +617,15 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             (st.success if "başarıyla" in notice.lower() else st.warning)(notice)
 
         st.markdown("#### Spotify")
+        frequency_result = st.session_state.get("zeta_self_report_result") or {}
+        frequency_note = ""
+        if isinstance(frequency_result, dict) and frequency_result.get("status") == "ok":
+            frequency_hz = int(frequency_result.get("hz") or 0)
+            frequency_label = str(frequency_result.get("label") or "Duygu bildirimi")
+            if frequency_hz > 0:
+                frequency_note = f"Frekans referansı: {frequency_hz} Hz ({frequency_label})."
+                st.markdown(f"**Frekans referansı · {frequency_hz} Hz**")
+                st.caption("Parçalar duygu bildiriminin müzikal temaları ve seçtiğin sanatçıya göre eşleştirilir. Hz değeri Spotify şarkısına eklenmez; ayrı bir ses bileşeni değildir.")
         if not client_id or not client_secret or not redirect_uri:
             st.info("Spotify bağlantısı henüz yapılandırılmamış. Gerekli değerleri Streamlit Secrets bölümünden ekleyin.")
             return
@@ -757,7 +766,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                             raise SpotifyIntegrationError("Seçimlerinle eşleşen oynatılabilir parça bulunamadı.")
                         playlist = _create_playlist(client_id, client_secret,
                             "Spektral Nabız · Kişisel Akış",
-                            "Duygu bildirimi ve sanatçı tercihlerine göre oluşturulan tek kişisel liste.",
+                            ("Duygu bildirimi ve sanatçı tercihlerine göre oluşturulan tek kişisel liste. " + frequency_note)[:300],
                             tracks, bool(st.session_state.get("sn_music_public", False)))
                     st.success(f"Listen hazır · {len(tracks)} parça · yaklaşık {duration // 60000} dakika.")
                     st.link_button("Spotify'da aç", playlist["url"], width="stretch")
