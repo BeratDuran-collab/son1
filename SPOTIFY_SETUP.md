@@ -4,7 +4,7 @@ Bu entegrasyon Spotify Web API ile geniş sanatçı kataloğunda arama yapar ve 
 
 ## 1. Spotify Developer uygulaması
 
-1. Spotify Developer Dashboard'da bir uygulama oluşturun.
+1. Spotify Developer Dashboard'da bir uygulama oluşturun. Uygulama sahibinin Spotify Premium hesabı olması gerekir.
 2. Redirect URI olarak tam olarak https://spektralnabiz.streamlit.app ekleyin. Yerel testte loopback istisnası olarak http://127.0.0.1:8501 adresini ekleyebilirsiniz. `localhost` kullanmayın.
 3. Client ID ve Client Secret değerlerini alın.
 4. Spotify Developer Dashboard ve Streamlit Secrets içindeki Redirect URI değerlerinin birebir aynı olduğundan emin olun.
