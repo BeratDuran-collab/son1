@@ -528,19 +528,19 @@ def _heart_profile(metrics: dict | None) -> None:
         figure = go.Figure()
         labels = [row["date"][-16:] for row in history]
         figure.add_trace(go.Scatter(x=labels, y=[row["bpm"] for row in history], mode="lines+markers",
-                                    name="BPM", line={"color": "#78b5e7", "width": 2.3},
-                                    marker={"size": 6, "color": "#dceaf7", "line": {"color": "#2e6d9f", "width": 1}}))
+                                    name="BPM", line={"color": "#c4cbd3", "width": 2.3},
+                                    marker={"size": 6, "color": "#e5e7eb", "line": {"color": "#7b828b", "width": 1}}))
         hrv = [row for row in history if row["rmssd"] is not None]
         if hrv:
             figure.add_trace(go.Scatter(x=[row["date"][-16:] for row in hrv], y=[row["rmssd"] for row in hrv],
                                         mode="lines+markers", name="RMSSD", yaxis="y2",
-                                        line={"color": "#d7e0e9", "width": 2}))
+                                        line={"color": "#c3c9d0", "width": 2}))
         figure.update_layout(
             height=300, margin={"l": 18, "r": 24, "t": 30, "b": 48},
-            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#091321",
-            font={"color": "#dce6f2", "family": "Manrope, Arial, sans-serif", "size": 11},
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#0e1115",
+            font={"color": "#e5e7eb", "family": "Manrope, Arial, sans-serif", "size": 11},
             hovermode="x unified", legend={"orientation": "h", "y": 1.12, "x": 0},
-            xaxis={"gridcolor": "rgba(110,155,195,.14)", "zeroline": False},
+            xaxis={"gridcolor": "#292e35", "zeroline": False},
             yaxis={"title": "BPM", "gridcolor": "rgba(110,155,195,.14)", "zeroline": False},
             yaxis2={"title": "RMSSD (ms)", "overlaying": "y", "side": "right", "showgrid": False, "zeroline": False},
         )
