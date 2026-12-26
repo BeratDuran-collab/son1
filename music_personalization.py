@@ -67,43 +67,6 @@ def _config() -> tuple[str, str, str]:
     return _secret("SPOTIFY_CLIENT_ID"), _secret("SPOTIFY_CLIENT_SECRET"), _secret("SPOTIFY_REDIRECT_URI")
 
 
-def _spotify_fernet(client_secret: str) -> Fernet:
-    """Derive a per-app encryption key without storing Spotify tokens in plaintext."""
-    digest = hashlib.sha256(("spektral-nabiz:spotify-refresh:v1:" + client_secret).encode("utf-8")).digest()
-    return Fernet(base64.urlsafe_b64encode(digest))
-
-
-def _persist_refresh_token(refresh_token: str, client_secret: str) -> None:
-    uid = str(st.session_state.get("sn_spotify_owner_uid") or "")
-    firebase_token = str(st.session_state.get("sn_spotify_firebase_token") or "")
-    if not uid or not firebase_token or not refresh_token:
-        raise SpotifyIntegrationError("Spotify bağlantısını kalıcı kaydetmek için Spektral Nabız oturumu gerekli.")
-    encrypted = _spotify_fernet(client_secret).encrypt(refresh_token.encode("utf-8")).decode("ascii")
-    update_profile(uid, firebase_token, {"spotify_refresh_token_enc": encrypted})
-    st.session_state["sn_spotify_restore_checked_uid"] = uid
-
-
-def _restore_saved_refresh_token(client_secret: str) -> bool:
-    uid = str(st.session_state.get("sn_spotify_owner_uid") or "")
-    firebase_token = str(st.session_state.get("sn_spotify_firebase_token") or "")
-    if not uid or not firebase_token:
-        return False
-    if st.session_state.get("sn_spotify_restore_checked_uid") == uid:
-        return isinstance(st.session_state.get("sn_spotify_user_token"), dict)
-    st.session_state["sn_spotify_restore_checked_uid"] = uid
-    profile = get_profile(uid, firebase_token)
-    encrypted = str(profile.get("spotify_refresh_token_enc") or "")
-    if not encrypted:
-        return False
-    try:
-        refresh = _spotify_fernet(client_secret).decrypt(encrypted.encode("ascii")).decode("utf-8")
-    except (InvalidToken, ValueError, UnicodeError):
-        st.session_state["sn_spotify_notice"] = "Kayıtlı Spotify bağlantısı doğrulanamadı. Lütfen hesabı yeniden bağlayın."
-        return False
-    st.session_state["sn_spotify_user_token"] = {"access_token": "", "refresh_token": refresh, "expires_at": 0}
-    return True
-
-
 def _payload(response: requests.Response) -> dict:
     try:
         data = response.json()
@@ -225,7 +188,7 @@ def _frequency_tracks(client_id: str, client_secret: str, frequencies: list[int]
         candidates = []
         for query in (f"{hz} Hz", f"{hz}Hz"):
             candidates.extend(_track_search(client_id, client_secret, query))
-        pattern = re.compile(rf"(?<!\\d){hz}\\s*hz(?![a-z])", re.IGNORECASE)
+        pattern = re.compile(rf"(?<!\d){hz}\s*hz(?![a-z])", re.IGNORECASE)
         exact = []
         for item in candidates:
             if not isinstance(item, dict):
@@ -330,107 +293,11 @@ def _valid_oauth_state(value: str, client_secret: str) -> bool:
     except (ValueError, TypeError, UnicodeError):
         return False
 
-def _auth_callback(client_id: str, client_secret: str, redirect_uri: str) -> None:
-    try:
-        code = st.query_params.get('code')
-        returned_state = st.query_params.get('state')
-        auth_error = st.query_params.get('error')
-    except Exception:
-        return
-    if not code and not auth_error:
-        return
-    if auth_error:
-        st.session_state['sn_spotify_notice'] = 'Spotify bağlantısı tamamlanmadı veya iptal edildi.'
-        _clear_callback_params()
-        return
-    # İmzalı state, Spotify dönüşünde Streamlit oturumu yenilense de doğrulanabilir.
-    if not returned_state or not _valid_oauth_state(str(returned_state), client_secret):
-        st.session_state['sn_spotify_notice'] = 'Spotify güvenlik doğrulaması başarısız veya süresi dolmuş. Yeniden bağlanın.'
-        _clear_callback_params()
-        return
-    try:
-        response = requests.post(TOKEN_URL, auth=(client_id, client_secret),
-            data={'grant_type': 'authorization_code', 'code': str(code), 'redirect_uri': redirect_uri}, timeout=(4, 12))
-        data = _payload(response)
-        _check_response(response, data)
-        access, refresh = str(data.get('access_token') or ''), str(data.get('refresh_token') or '')
-        if not access or not refresh:
-            raise SpotifyIntegrationError('Spotify kullanıcı token yanıtı eksik.')
-        st.session_state['sn_spotify_user_token'] = {'access_token': access, 'refresh_token': refresh,
-            'expires_at': time.time() + max(60, int(data.get('expires_in') or 3600)) - 60}
-        try:
-            _persist_refresh_token(refresh, client_secret)
-            st.session_state['sn_spotify_notice'] = 'Spotify hesabı başarıyla bağlandı ve güvenli biçimde kaydedildi.'
-        except Exception as exc:
-            st.session_state['sn_spotify_notice'] = f'Spotify bağlandı ancak kalıcı kaydedilemedi: {str(exc)[:180]}'
-    except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
-        st.session_state['sn_spotify_notice'] = f'Spotify bağlantısı başarısız: {exc}'
-    finally:
-        _clear_callback_params()
-
 def _auth_url(client_id: str, client_secret: str, redirect_uri: str) -> str:
     state = _signed_oauth_state(client_secret)
     query = urlencode({'client_id': client_id, 'response_type': 'code', 'redirect_uri': redirect_uri,
         'scope': SCOPES, 'state': state, 'show_dialog': 'false'})
     return AUTHORIZE_URL + '?' + query
-
-def _refresh_token(client_id: str, client_secret: str) -> str:
-    token_data = st.session_state.get("sn_spotify_user_token")
-    if not isinstance(token_data, dict) or not token_data.get("refresh_token"):
-        st.session_state.pop("sn_spotify_user_token", None)
-        raise SpotifyIntegrationError("Spotify oturumu sona erdi. Hesabı yeniden bağlayın.")
-    response = requests.post(
-        TOKEN_URL,
-        auth=(client_id, client_secret),
-        data={"grant_type": "refresh_token", "refresh_token": token_data["refresh_token"]},
-        timeout=(4, 12),
-    )
-    data = _payload(response)
-    _check_response(response, data)
-    access = str(data.get("access_token") or "")
-    if not access:
-        raise SpotifyIntegrationError("Spotify erişim anahtarı yenilenemedi.")
-    token_data["access_token"] = access
-    if data.get("refresh_token"):
-        token_data["refresh_token"] = str(data["refresh_token"])
-    token_data["expires_at"] = time.time() + max(60, int(data.get("expires_in") or 3600)) - 60
-    st.session_state["sn_spotify_user_token"] = token_data
-    if token_data.get("refresh_token"):
-        try:
-            _persist_refresh_token(str(token_data["refresh_token"]), client_secret)
-        except Exception as exc:
-            st.session_state["sn_spotify_notice"] = f"Spotify oturumu yenilendi ancak kalıcı kayıt güncellenemedi: {str(exc)[:160]}"
-    return access
-
-
-def _user_token(client_id: str, client_secret: str) -> str | None:
-    data = st.session_state.get("sn_spotify_user_token")
-    if not isinstance(data, dict):
-        _restore_saved_refresh_token(client_secret)
-        data = st.session_state.get("sn_spotify_user_token")
-    if not isinstance(data, dict):
-        return None
-    if data.get("access_token") and float(data.get("expires_at") or 0) > time.time() + 45:
-        return str(data["access_token"])
-    try:
-        return _refresh_token(client_id, client_secret)
-    except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError):
-        st.session_state.pop("sn_spotify_user_token", None)
-        return None
-
-
-def _user_api(method: str, endpoint: str, client_id: str, client_secret: str, body: dict | None = None) -> dict:
-    token = _user_token(client_id, client_secret)
-    if not token:
-        raise SpotifyIntegrationError("Önce Spotify hesabınızı bağlayın.")
-    try:
-        return _api(method, endpoint, token, body=body)
-    except SpotifyIntegrationError as exc:
-        if "erişimi reddedildi" not in str(exc).lower():
-            raise
-        token = _refresh_token(client_id, client_secret)
-        return _api(method, endpoint, token, body=body)
-
 
 def _query_text(text: str) -> str:
     return " ".join(str(text or "").replace('"', " ").replace("\\", " ").split())[:80]
