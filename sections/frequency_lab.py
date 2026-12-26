@@ -32,7 +32,7 @@ def _tone_player_html(frequency: int, label: str) -> str:
 <style>
 :root{{--silver:#dce3eb;--mid:#9aa6b5;--dark:#0b0e12}}
 *{{box-sizing:border-box}}
-body{{margin:0;background:transparent;color:#e8edf3;font-family:Manrope,Arial,sans-serif}}
+body{{margin:0;background:transparent;color:#e8edf3;font-family:Cormorant Garamond,Arial,sans-serif}}
 .player{{position:relative;overflow:hidden;border:1px solid #778391;border-radius:13px;padding:17px 18px;background:linear-gradient(145deg,#272d35 0%,#11161d 56%,#20262e 100%);box-shadow:inset 0 1px 0 #ffffff28,0 12px 28px #0007}}
 .player:before{{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 15%,#ffffff12 33%,transparent 48%);transform:translateX(-100%);animation:sheen 7s ease-in-out infinite}}
 .head{{display:flex;justify-content:space-between;align-items:center;gap:12px;position:relative}}
@@ -43,7 +43,7 @@ body{{margin:0;background:transparent;color:#e8edf3;font-family:Manrope,Arial,sa
 .player.playing .wave i{{animation:wave 900ms ease-in-out infinite alternate}}
 .wave i:nth-child(3n){{animation-delay:-.2s}}.wave i:nth-child(4n){{animation-delay:-.45s}}.wave i:nth-child(5n){{animation-delay:-.65s}}
 .controls{{display:flex;align-items:center;gap:12px;position:relative}}
-button{{border:1px solid #e6ebf1;border-radius:8px;background:linear-gradient(145deg,#edf1f5,#9aa5b2 75%,#707b89);color:#10151b;font:600 12px Manrope,Arial,sans-serif;padding:10px 16px;cursor:pointer;min-width:144px;transition:transform .2s ease,filter .2s ease,box-shadow .2s ease;box-shadow:inset 0 1px 0 #fff,0 5px 13px #0006}}
+button{{border:1px solid #e6ebf1;border-radius:8px;background:linear-gradient(145deg,#edf1f5,#9aa5b2 75%,#707b89);color:#10151b;font:600 12px Cormorant Garamond,Arial,sans-serif;padding:10px 16px;cursor:pointer;min-width:144px;transition:transform .2s ease,filter .2s ease,box-shadow .2s ease;box-shadow:inset 0 1px 0 #fff,0 5px 13px #0006}}
 button:hover{{transform:translateY(-1px);filter:brightness(1.08);box-shadow:inset 0 1px 0 #fff,0 8px 18px #0008}}
 button:active{{transform:translateY(0)}}
 .status{{font-size:10px;color:#abb5c2;line-height:1.5}}
