@@ -9,7 +9,7 @@ import streamlit as st
 CSS = """
 <style>
 
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600;700&display=swap');
 
 :root{
  --chrome:linear-gradient(135deg,#f4f6f9 0%,#9097a1 16%,#e3e6ea 32%,#5f666f 50%,#cfd4da 66%,#737a84 82%,#eef1f4 100%);
@@ -19,7 +19,7 @@ CSS = """
 }
 
 html,body,[class*="css"]{
- font-family:'Manrope',sans-serif;
+ font-family:'Cormorant Garamond',sans-serif;
  font-weight:300;
  letter-spacing:.012em
 }
@@ -242,7 +242,7 @@ html,body,[class*="css"]{
 
 .sn-quote small{
  display:block;
- font-family:Manrope,sans-serif;
+ font-family:Cormorant Garamond,sans-serif;
  font-style:normal;
  font-size:.72rem;
  letter-spacing:.2em;
@@ -560,7 +560,7 @@ CSS = CSS.replace("</style>", r"""
 .zeta-chat-heading h2{
  margin:5px 0 4px;
  color:#edf2f7!important;
- font-family:Manrope,sans-serif!important;
+ font-family:Cormorant Garamond,sans-serif!important;
  font-size:1.45rem!important;
  font-weight:500!important;
  letter-spacing:.04em
@@ -674,7 +674,7 @@ CSS = CSS.replace("</style>", r"""
 }
 
 .sn-emotion-head h3{
- font-family:Manrope,sans-serif!important;
+ font-family:Cormorant Garamond,sans-serif!important;
  font-size:1rem!important;
  font-weight:500!important;
  color:#edf0f4!important;
