@@ -143,9 +143,11 @@ def _owner_setup_callback(client_id: str, client_secret: str, redirect_uri: str,
         owner_id = str(profile.get("id") or "")
         if not owner_id:
             raise SpotifyIntegrationError("Spotify hesap kimliği doğrulanamadı.")
-        st.session_state["sn_spotify_owner_setup_refresh"] = refresh
-        st.session_state["sn_spotify_owner_setup_user_id"] = owner_id
-        st.session_state["sn_spotify_notice"] = "Merkezî Spotify hesabı doğrulandı. Aşağıdaki iki değeri yalnızca Streamlit Secrets alanına kaydedin."
+        from spotify_owner_store import save_owner_credentials
+        save_owner_credentials(refresh, owner_id, client_secret)
+        st.session_state.pop("sn_spotify_owner_setup_refresh", None)
+        st.session_state.pop("sn_spotify_owner_setup_user_id", None)
+        st.session_state["sn_spotify_notice"] = "Merkezî Spotify hesabı doğrulandı ve güvenli depoya kaydedildi. Artık token kopyalamanız gerekmiyor."
     except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
         st.session_state["sn_spotify_notice"] = "Merkezî Spotify kurulumu başarısız: " + str(exc)
     finally:
@@ -153,9 +155,11 @@ def _owner_setup_callback(client_id: str, client_secret: str, redirect_uri: str,
 
 def _owner_token(client_id: str, client_secret: str) -> str | None:
     """Return an access token for the centrally configured Spektral Nabız Spotify account."""
-    refresh = _secret("SPOTIFY_OWNER_REFRESH_TOKEN")
-    if not refresh:
+    from spotify_owner_store import load_owner_credentials, save_owner_credentials
+    credentials = load_owner_credentials(client_secret)
+    if not credentials:
         return None
+    refresh = credentials["refresh_token"]
     cached = st.session_state.get("sn_spotify_owner_token")
     if isinstance(cached, dict) and cached.get("access_token") and float(cached.get("expires_at") or 0) > time.time() + 45:
         return str(cached["access_token"])
@@ -167,9 +171,12 @@ def _owner_token(client_id: str, client_secret: str) -> str | None:
     if not access:
         raise SpotifyIntegrationError("Merkezî Spotify erişim anahtarı yenilenemedi.")
     profile = _api("GET", "/me", access)
-    expected_id = _secret("SPOTIFY_OWNER_USER_ID")
-    if expected_id and str(profile.get("id") or "") != expected_id:
+    expected_id = credentials["user_id"]
+    if str(profile.get("id") or "") != expected_id:
         raise SpotifyIntegrationError("Spotify yetkilendirmesi beklenen Spektral Nabız hesabına ait değil.")
+    rotated_refresh = str(data.get("refresh_token") or "")
+    if rotated_refresh and rotated_refresh != refresh:
+        save_owner_credentials(rotated_refresh, expected_id, client_secret)
     st.session_state["sn_spotify_owner_token"] = {"access_token": access, "expires_at": time.time() + max(60, int(data.get("expires_in") or 3600)) - 60}
     return access
 
@@ -585,12 +592,6 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             (st.success if "başarıyla" in notice.lower() else st.warning)(notice)
 
         st.markdown("#### Spotify")
-        if is_admin and st.session_state.get("sn_spotify_owner_setup_refresh"):
-            st.warning("Bu gizli anahtarı yalnızca Streamlit Cloud → Settings → Secrets alanına kaydedin. Depoya veya sohbet mesajlarına koymayın.")
-            st.code(
-                'SPOTIFY_OWNER_REFRESH_TOKEN = "' + str(st.session_state["sn_spotify_owner_setup_refresh"]) + '"\n' +
-                'SPOTIFY_OWNER_USER_ID = "' + str(st.session_state.get("sn_spotify_owner_setup_user_id") or "") + '"'
-            )
         frequency_result = st.session_state.get("zeta_self_report_result") or {}
         frequency_note = ""
         if isinstance(frequency_result, dict) and frequency_result.get("status") == "ok":
@@ -617,7 +618,11 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             if connected:
                 st.caption("Kullanıcının kendi Spotify hesabını bağlaması gerekmez.")
             elif is_admin:
-                st.link_button("Spektral Nabız Spotify hesabını bir kez yetkilendir", _auth_url(client_id, client_secret, redirect_uri), width="stretch")
+                from spotify_owner_store import storage_is_configured
+                if storage_is_configured():
+                    st.link_button("Spektral Nabız Spotify hesabını bir kez yetkilendir", _auth_url(client_id, client_secret, redirect_uri), width="stretch")
+                else:
+                    st.warning("Spotify tokenlarını otomatik ve kalıcı saklamak için Supabase bağlantısı henüz yapılandırılmamış. SPOTIFY_SETUP.md içindeki güvenli depolama adımlarını tamamlayın.")
             else:
                 st.caption("Spotify kurulumu proje yöneticisi tarafından tamamlanıyor.")
 
