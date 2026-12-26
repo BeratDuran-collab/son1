@@ -186,3 +186,42 @@ def test_spotify_owner_store_fails_closed_without_supabase(monkeypatch):
     assert store.storage_is_configured() is False
     with pytest.raises(store.SpotifyOwnerStoreError):
         store.load_owner_credentials("client-secret")
+
+
+
+def test_itunes_track_fallback_keeps_cover_and_spotify_search_link(monkeypatch):
+    from music_personalization import _itunes_track_rows
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"results": [{
+                "trackId": 42,
+                "trackName": "Örnek Şarkı",
+                "artistName": "Yung Ouzo",
+                "collectionName": "Örnek Albüm",
+                "artworkUrl100": "https://example.test/100x100bb.jpg",
+                "trackTimeMillis": 180000,
+            }]}
+
+    monkeypatch.setattr("music_personalization.requests.get", lambda *args, **kwargs: FakeResponse())
+    rows = _itunes_track_rows('artist:"Yung Ouzo"')
+    assert rows[0]["name"] == "Örnek Şarkı"
+    assert rows[0]["artists"][0]["name"] == "Yung Ouzo"
+    assert rows[0]["album"]["images"][0]["url"].endswith("600x600bb.jpg")
+    assert rows[0]["external_urls"]["spotify"].startswith("https://open.spotify.com/search/")
+
+
+def test_frequency_tracks_accept_public_catalog_rows_without_spotify_uri(monkeypatch):
+    from music_personalization import _frequency_tracks
+
+    rows = [
+        {"id": "itunes-1", "name": "334 Hz Tone", "album": {"name": "Deep Sound"}},
+        {"id": "itunes-2", "name": "334Hz Meditation", "album": {"name": "Ambient"}},
+    ]
+    monkeypatch.setattr("music_personalization._track_search", lambda *args: rows)
+    found, missing = _frequency_tracks("client", "secret", [334])
+    assert [row["id"] for row in found] == ["itunes-1", "itunes-2"]
+    assert missing == []
