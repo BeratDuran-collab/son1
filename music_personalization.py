@@ -38,10 +38,6 @@ MOOD_TERMS = {
 }
 
 
-class SpotifyIntegrationError(RuntimeError):
-    """Expected, user-readable Spotify integration error."""
-
-
 def _spotify_search_url(query: str) -> str:
     from urllib.parse import quote
     return "https://open.spotify.com/search/" + quote(str(query or "").strip(), safe="")
@@ -493,7 +489,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                         st.rerun()
             else:
                 st.caption("Bu aramada sanatçı bulunamadı. Yazımı veya arama terimini kontrol et.")
-        except (requests.RequestException, SpotifyIntegrationError, ValueError):
+        except (requests.RequestException, ValueError):
             st.info("Sanatçı kataloğuna şu anda ulaşılamıyor. Biraz sonra yeniden deneyebilirsin.")
     elif query:
         st.caption("Arama sonuçları için en az iki karakter yaz.")
@@ -566,7 +562,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                 st.session_state["sn_music_frequency_missing"] = missing
                 st.session_state["sn_music_frequency_error"] = ""
                 st.session_state["sn_music_frequency_loaded_for"] = frequency_hz
-            except (requests.RequestException, SpotifyIntegrationError) as exc:
+            except requests.RequestException as exc:
                 st.session_state["sn_music_frequency_error"] = str(exc)
                 st.session_state["sn_music_frequency_tracks"] = []
                 st.session_state["sn_music_frequency_loaded_for"] = frequency_hz
