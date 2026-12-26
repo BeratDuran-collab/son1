@@ -84,3 +84,42 @@ def test_query_plan_falls_back_to_optional_goal_without_emotion():
         emotion_text="",
     )
     assert any("lo-fi" in query for query in mood)
+
+
+def test_create_playlist_uses_authenticated_user_and_adds_only_track_uris(monkeypatch):
+    calls = []
+    responses = [
+        {"id": "spotify-user"},
+        {"id": "playlist-123", "external_urls": {"spotify": "https://open.spotify.com/playlist/playlist-123"}},
+        {},
+    ]
+
+    def fake_user_api(method, endpoint, client_id, client_secret, body=None):
+        calls.append((method, endpoint, body))
+        return responses.pop(0)
+
+    monkeypatch.setattr("music_personalization._user_api", fake_user_api)
+    result = __import__("music_personalization")._create_playlist(
+        "client", "secret", "Test playlist", "Test description",
+        [
+            {"uri": "spotify:track:one"},
+            {"uri": "spotify:track:two"},
+            {"uri": "not-a-track"},
+        ],
+        False,
+    )
+
+    assert calls[0] == ("GET", "/me", None)
+    assert calls[1][0:2] == ("POST", "/users/spotify-user/playlists")
+    assert calls[1][2]["public"] is False
+    assert calls[2] == ("POST", "/playlists/playlist-123/items", {"uris": ["spotify:track:one", "spotify:track:two"]})
+    assert result["count"] == 2
+    assert result["url"].endswith("playlist-123")
+
+
+def test_create_playlist_rejects_empty_track_list():
+    import pytest
+    from music_personalization import SpotifyIntegrationError, _create_playlist
+
+    with pytest.raises(SpotifyIntegrationError):
+        _create_playlist("client", "secret", "Empty", "No tracks", [], False)
