@@ -319,8 +319,6 @@ def logout() -> bool:
             "emotion_map_group", "emotion_map_source",
             "user_elevenlabs_api_key", "user_elevenlabs_voice_id",
             "zeta_voice_api_input", "zeta_voice_id_input",
-            "sn_spotify_user_token", "sn_spotify_owner_uid",
-            "sn_spotify_firebase_token", "sn_spotify_restore_checked_uid",
         ):
             st.session_state.pop(key, None)
 
