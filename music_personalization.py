@@ -161,8 +161,11 @@ def _owner_token(client_id: str, client_secret: str) -> str | None:
     cached = st.session_state.get("sn_spotify_owner_token")
     if isinstance(cached, dict) and cached.get("access_token") and float(cached.get("expires_at") or 0) > time.time() + 45:
         return str(cached["access_token"])
-    from spotify_owner_store import load_owner_credentials, save_owner_credentials
-    credentials = load_owner_credentials(client_secret)
+    from spotify_owner_store import SpotifyOwnerStoreError, load_owner_credentials, save_owner_credentials
+    try:
+        credentials = load_owner_credentials(client_secret)
+    except SpotifyOwnerStoreError as exc:
+        raise SpotifyIntegrationError(str(exc)) from exc
     if not credentials:
         return None
     refresh = credentials["refresh_token"]
