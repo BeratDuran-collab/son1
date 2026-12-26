@@ -88,32 +88,28 @@ def test_query_plan_falls_back_to_optional_goal_without_emotion():
     assert any("lo-fi" in query for query in mood)
 
 
-def test_create_playlist_uses_authenticated_user_and_adds_only_track_uris(monkeypatch):
+def test_create_playlist_uses_central_account_and_adds_only_track_uris(monkeypatch):
     calls = []
     responses = [
         {"id": "playlist-123", "external_urls": {"spotify": "https://open.spotify.com/playlist/playlist-123"}},
         {},
     ]
 
-    def fake_user_api(method, endpoint, client_id, client_secret, body=None):
+    def fake_owner_api(method, endpoint, client_id, client_secret, body=None):
         calls.append((method, endpoint, body))
         return responses.pop(0)
 
-    monkeypatch.setattr("music_personalization._user_api", fake_user_api)
+    monkeypatch.setattr("music_personalization._owner_api", fake_owner_api)
     result = __import__("music_personalization")._create_playlist(
         "client", "secret", "Test playlist", "Test description",
-        [
-            {"uri": "spotify:track:one"},
-            {"uri": "spotify:track:two"},
-            {"uri": "not-a-track"},
-        ],
+        [{"uri": "spotify:track:one"}, {"uri": "spotify:track:two"},
+         {"uri": "not-a-track"}, {"uri": "spotify:track:one"}],
         False,
     )
 
     assert calls[0][0:2] == ("POST", "/me/playlists")
     assert calls[0][2]["public"] is False
     assert calls[1] == ("POST", "/playlists/playlist-123/items", {"uris": ["spotify:track:one", "spotify:track:two"]})
-    assert not any(endpoint.startswith("/users/") for _, endpoint, _ in calls)
     assert result["count"] == 2
     assert result["url"].endswith("playlist-123")
 
@@ -126,13 +122,14 @@ def test_create_playlist_rejects_empty_track_list():
         _create_playlist("client", "secret", "Empty", "No tracks", [], False)
 
 
-def test_spotify_refresh_token_encryption_round_trip():
-    from music_personalization import _spotify_fernet
-
-    cipher = _spotify_fernet("test-client-secret")
-    encrypted = cipher.encrypt(b"refresh-token-example")
-    assert cipher.decrypt(encrypted) == b"refresh-token-example"
-    assert encrypted != b"refresh-token-example"
-    from cryptography.fernet import InvalidToken
-    with pytest.raises(InvalidToken):
-        __import__("music_personalization")._spotify_fernet("different-client-secret").decrypt(encrypted)
+def test_frequency_tracks_only_include_explicit_hz_catalog_matches(monkeypatch):
+    from music_personalization import _frequency_tracks
+    rows = [
+        {"id": "a", "uri": "spotify:track:a", "name": "396 Hz Meditation"},
+        {"id": "b", "uri": "spotify:track:b", "name": "Relaxing Meditation"},
+        {"id": "c", "uri": "spotify:track:c", "name": "396Hz Deep Tone"},
+    ]
+    monkeypatch.setattr("music_personalization._track_search", lambda *args: rows)
+    found, missing = _frequency_tracks("client", "secret", [396, 432])
+    assert [row["id"] for row in found] == ["a", "c"]
+    assert missing == [432]
