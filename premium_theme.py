@@ -22,23 +22,24 @@ CSS = r"""
 html,body,[data-testid="stApp"],.stApp{
  background-color:var(--sn-obsidian)!important;
  color:#e8edf4!important;
- font-family:'Cormorant Garamond',Georgia,serif!important;
+ font-family:'Manrope',Arial,sans-serif!important;
  font-style:normal!important;
- font-weight:400!important;
+ font-weight:300!important;
+ letter-spacing:.012em!important;
 }
 .stApp *:not(svg):not(path):not([data-testid="stIconMaterial"]):not(.material-symbols-rounded):not(.material-icons){
- font-family:'Cormorant Garamond',Georgia,serif!important;
+ font-family:'Manrope',Arial,sans-serif!important;
  font-style:normal!important;
- font-weight:400!important;
+ font-weight:300!important;
 }
-.stApp h1,.stApp h2,.stApp h3,.sn-title,.sn-footer-title,.sn-member-name{
+.stApp h1,.stApp h2,.stApp h3,.sn-title,.sn-footer-title,.sn-member-name,.sn-hz,.auth-heading{
  font-family:'Cormorant Garamond',Georgia,serif!important;
  font-style:normal!important;font-weight:400!important;
 }
 .stApp input,.stApp textarea,.stApp button,.stApp label,
 .stApp [data-testid="stMarkdownContainer"],.stApp [data-testid="stCaptionContainer"]{
- font-family:'Cormorant Garamond',Georgia,serif!important;
- font-style:normal!important;font-weight:400!important;
+ font-family:'Manrope',Arial,sans-serif!important;
+ font-style:normal!important;font-weight:300!important;
 }
 .stApp{
  background:
@@ -65,12 +66,11 @@ html,body,[data-testid="stApp"],.stApp{
 [data-testid="stVerticalBlockBorderWrapper"],[data-testid="stPopover"],
 [data-testid="stExpander"]{
  border:1px solid transparent!important;
- border-radius:16px!important;
+ border-radius:9px!important;
  background:
-  linear-gradient(150deg,rgba(32,45,60,.94),rgba(10,16,24,.98) 58%,rgba(19,29,41,.96)) padding-box,
+  linear-gradient(160deg,#1b1e22,#0f1113 60%,#15181b) padding-box,
   var(--sn-chrome) border-box!important;
- box-shadow:inset 0 1px 0 rgba(244,249,255,.14),
-  inset 0 -18px 28px rgba(0,0,0,.28),0 15px 34px rgba(0,0,0,.34)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 28px rgba(0,0,0,.48)!important;
 }
 [data-testid="stMetric"]{
  border:1px solid rgba(181,207,232,.48)!important;
@@ -82,24 +82,25 @@ html,body,[data-testid="stApp"],.stApp{
  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),
   inset 0 -13px 20px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.36)!important;
 }
-/* Shared deep-material treatment for the existing custom components. */
-.sn-footer{text-align:center!important;padding:26px 24px!important}
-.sn-footer-title{text-align:center!important;letter-spacing:.18em!important;margin-bottom:18px!important}
-.sn-members{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important;gap:16px!important;align-items:stretch!important}
-.sn-member{text-align:center!important;padding:18px!important}
-.sn-member-name,.sn-member-role,.sn-member p,.sn-advisor,.sn-quote{text-align:center!important}
-.sn-advisor,.sn-quote{margin:18px auto!important;max-width:900px!important}
-.sn-quote{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:1.35rem!important;font-style:italic!important}
+/* Arşivdeki özgün kart dili: Manrope gövde metni, Cormorant başlıklar ve nötr krom kenarlar. */
+.sn-footer{text-align:center!important;padding:26px 22px 18px!important;border-radius:10px!important}
+.sn-footer-title{text-align:center!important;letter-spacing:.38em!important;font-size:11px!important;margin-bottom:16px!important;color:#b8bfc8!important}
+.sn-members{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))!important;gap:14px!important;align-items:stretch!important}
+.sn-member{text-align:left!important;padding:14px 16px!important;border-radius:8px!important;position:relative!important;overflow:hidden!important}
+.sn-member-name{display:block!important;font-size:1.35rem!important;letter-spacing:.05em!important;background:linear-gradient(150deg,#eceff2 0%,#c3c8ce 22%,#8e949d 48%,#b9bec6 70%,#7b828b 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+.sn-member-role{font-size:.7rem!important;letter-spacing:.16em!important;text-transform:uppercase!important;color:#aab2bc!important;margin:2px 0 8px!important}
+.sn-member p{font-size:.84rem!important;color:#c3c9d0!important;line-height:1.55!important;margin:0!important}
+.sn-member-name,.sn-member-role,.sn-member p{text-align:left!important}
+.sn-advisor,.sn-quote{text-align:center!important;margin:18px auto!important;max-width:900px!important}
+.sn-advisor{font-size:.9rem!important;color:#c9ced5!important}
+.sn-advisor b{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:1.25rem!important;font-weight:500!important;color:#f1f3f5!important}
+.sn-quote{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:1.7rem!important;font-style:normal!important;letter-spacing:.04em!important;background:linear-gradient(150deg,#eceff2 0%,#c3c8ce 22%,#8e949d 48%,#b9bec6 70%,#7b828b 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+.sn-quote small{display:block!important;font-family:'Manrope',Arial,sans-serif!important;font-style:normal!important;font-size:.72rem!important;letter-spacing:.2em!important;color:#8f98a3!important;margin-top:4px!important;-webkit-text-fill-color:#8f98a3!important}
 .sn-card,.sn-footer,.sn-member,.sn-emotion-panel,.zeta-chat-heading{
  border:1px solid transparent!important;
- border-radius:16px!important;
- background:
-  radial-gradient(ellipse at 92% 0%,rgba(77,139,190,.16),transparent 48%),
-  linear-gradient(145deg,rgba(218,235,250,.075),transparent 28%),
-  linear-gradient(155deg,#1b2938 0%,#0b121b 54%,#111d2a 100%) padding-box,
-  var(--sn-chrome) border-box!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.16),
-  inset 0 -16px 26px rgba(0,0,0,.30),0 13px 30px rgba(0,0,0,.36)!important;
+ border-radius:9px!important;
+ background:linear-gradient(160deg,#1d2024,#101214 55%,#16191d) padding-box,var(--sn-chrome) border-box!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 10px 28px rgba(0,0,0,.48)!important;
 }
 .sn-banner{
  color:#08090b!important;
@@ -195,8 +196,35 @@ a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
 
 /* Giriş ekranı da ana siteyle aynı dik Cormorant tipografisini kullanır. */
 .auth-shell{max-width:560px;margin:4vh auto 1.1rem;text-align:center}
-.auth-heading{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:2.35rem;font-weight:400!important;font-style:normal!important;color:#edf4fb!important;letter-spacing:.025em}
-.auth-sub,.auth-kicker{font-family:'Cormorant Garamond',Georgia,serif!important;color:#a8bfd4!important;font-weight:400!important;font-style:normal!important}
+.auth-kicker{font-family:'Manrope',Arial,sans-serif!important;font-size:10px!important;letter-spacing:.35em!important;color:#c3cad2!important;font-weight:300!important}
+.auth-heading{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:2.6rem!important;font-weight:300!important;font-style:normal!important;color:#f0f2f4!important;letter-spacing:.015em!important;margin-top:9px!important}
+.auth-sub{font-family:'Manrope',Arial,sans-serif!important;font-size:12px!important;color:#9da5af!important;font-weight:300!important;letter-spacing:.035em!important;line-height:1.7!important}
+.sn-frequency-readout,.sn-phase-status{
+ position:relative!important;overflow:hidden!important;margin:0 0 14px!important;padding:16px 18px!important;
+ border:1.5px solid transparent!important;border-radius:9px!important;
+ background:linear-gradient(160deg,#1d2024,#101214 55%,#16191d) padding-box,var(--sn-chrome) border-box!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 10px 28px rgba(0,0,0,.48)!important;
+}
+.sn-frequency-readout:before,.sn-phase-status:before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(115deg,rgba(255,255,255,.16),rgba(255,255,255,.035) 22%,transparent 42%,transparent 72%,rgba(255,255,255,.06));
+ opacity:.65!important;
+}
+.sn-frequency-readout span,.sn-phase-status span{
+ position:relative;display:block;font-family:'Manrope',Arial,sans-serif!important;
+ font-size:9px!important;letter-spacing:.22em!important;color:#9da5af!important;text-transform:uppercase!important;
+}
+.sn-frequency-readout strong{
+ position:relative;display:block;margin:3px 0 2px;
+ font-family:'Cormorant Garamond',Georgia,serif!important;font-size:2.6rem!important;
+ line-height:1.05!important;font-weight:400!important;letter-spacing:.04em!important;
+ background:linear-gradient(150deg,#f1f3f5 0%,#c3c8ce 28%,#858c95 52%,#d4d9df 75%,#8a919a 100%);
+ -webkit-background-clip:text;background-clip:text;color:transparent!important;
+}
+.sn-frequency-readout strong small{display:inline!important;font-family:'Manrope',Arial,sans-serif!important;font-size:.85rem!important;color:#aeb6c0!important;-webkit-text-fill-color:#aeb6c0}
+.sn-frequency-readout p{position:relative;margin:4px 0 0!important;color:#c3c9d0!important;font-size:.84rem!important;line-height:1.55!important}
+.sn-phase-status b{position:relative;display:block;margin:3px 0;font-family:'Cormorant Garamond',Georgia,serif!important;font-size:1.7rem!important;font-weight:400!important;color:#e6e9ed!important}
+.sn-phase-status small{position:relative;display:block;color:#9da5af!important;font-size:.78rem!important;line-height:1.5!important}
 /* Spotify is intentionally the only green-accented area. Keep its parent Zeta card dark. */
 .st-key-sn-spotify-panel{
  margin-top:1rem;padding:.15rem 0!important;border:0!important;border-radius:0!important;
