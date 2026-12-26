@@ -213,7 +213,14 @@ def _frequency_tracks(client_id: str, client_secret: str, frequencies: list[int]
             if track_id and track_id not in seen:
                 seen.add(track_id)
                 exact.append(item)
-        selected = select_tracks(exact, [], target_count=2)
+        selected, local_seen = [], set()
+        for item in exact:
+            track_id = str(item.get("id") or "")
+            if track_id and track_id not in local_seen:
+                local_seen.add(track_id)
+                selected.append(item)
+            if len(selected) >= 2:
+                break
         if selected:
             found.extend(selected)
         else:
@@ -250,36 +257,111 @@ def _api(method: str, endpoint: str, token: str, *, params: dict | None = None, 
     return data
 
 
-@st.cache_data(ttl=600, show_spinner=False)
-def _artist_search(client_id: str, client_secret: str, query: str, offset: int) -> list[dict]:
-    token = _app_token(client_id, client_secret)
-    data = _api(
-        "GET", "/search", token,
-        params={"q": query, "type": "artist", "limit": 10, "offset": offset, "market": "TR"},
+def _spotify_search_url(query: str) -> str:
+    from urllib.parse import quote
+    return "https://open.spotify.com/search/" + quote(str(query or "").strip(), safe="")
+
+
+def _itunes_artist_rows(query: str) -> list[dict]:
+    """Public catalog fallback so artist discovery still works without Spotify API access."""
+    response = requests.get(
+        "https://itunes.apple.com/search",
+        params={"term": query, "entity": "musicArtist", "limit": 50, "country": "TR"},
+        timeout=(4, 12),
     )
-    rows = data.get("artists", {}).get("items", [])
+    response.raise_for_status()
+    data = response.json()
+    rows = data.get("results", []) if isinstance(data, dict) else []
     result = []
     for row in rows if isinstance(rows, list) else []:
-        if not isinstance(row, dict) or not row.get("id") or not row.get("name"):
+        name = str(row.get("artistName") or "").strip() if isinstance(row, dict) else ""
+        artist_id = str(row.get("artistId") or "") if isinstance(row, dict) else ""
+        if not name or not artist_id:
             continue
         result.append({
-            "id": str(row["id"]),
-            "name": str(row["name"])[:120],
-            "genres": [str(value)[:60] for value in row.get("genres", [])[:20] if value],
-            "url": str(row.get("external_urls", {}).get("spotify") or ""),
+            "id": "itunes-" + artist_id,
+            "name": name[:120],
+            "genres": [str(row.get("primaryGenreName") or "")[:60]] if row.get("primaryGenreName") else [],
+            "url": _spotify_search_url(name),
+            "catalog_source": "public_catalog",
         })
     return result
 
 
+def _itunes_track_rows(query: str) -> list[dict]:
+    """Return artwork-backed catalog matches with a Spotify search destination."""
+    import re as _re
+    clean = _re.sub(r'\\bartist\\s*:', " ", str(query or ""), flags=_re.IGNORECASE)
+    clean = clean.replace('"', " ").replace("'", " ").strip()
+    response = requests.get(
+        "https://itunes.apple.com/search",
+        params={"term": clean, "entity": "song", "limit": 25, "country": "TR"},
+        timeout=(4, 12),
+    )
+    response.raise_for_status()
+    data = response.json()
+    rows = data.get("results", []) if isinstance(data, dict) else []
+    result = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict) or not row.get("trackId"):
+            continue
+        name = str(row.get("trackName") or "").strip()
+        artist = str(row.get("artistName") or "").strip()
+        if not name or not artist:
+            continue
+        artwork = str(row.get("artworkUrl100") or row.get("artworkUrl60") or "")
+        if artwork:
+            artwork = artwork.replace("100x100bb", "600x600bb").replace("60x60bb", "600x600bb")
+        result.append({
+            "id": "itunes-" + str(row["trackId"]),
+            "name": name[:150],
+            "artists": [{"name": artist}],
+            "album": {"name": str(row.get("collectionName") or ""), "images": [{"url": artwork}] if artwork else []},
+            "external_urls": {"spotify": _spotify_search_url(f"{artist} {name}")},
+            "duration_ms": int(row.get("trackTimeMillis") or 0),
+            "catalog_source": "public_catalog",
+        })
+    return result
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _artist_search(client_id: str, client_secret: str, query: str, offset: int) -> list[dict]:
+    try:
+        token = _app_token(client_id, client_secret)
+        data = _api(
+            "GET", "/search", token,
+            params={"q": query, "type": "artist", "limit": 10, "offset": offset, "market": "TR"},
+        )
+        rows = data.get("artists", {}).get("items", [])
+        result = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict) or not row.get("id") or not row.get("name"):
+                continue
+            result.append({
+                "id": str(row["id"]),
+                "name": str(row["name"])[:120],
+                "genres": [str(value)[:60] for value in row.get("genres", [])[:20] if value],
+                "url": str(row.get("external_urls", {}).get("spotify") or ""),
+            })
+        return result
+    except (requests.RequestException, SpotifyIntegrationError):
+        rows = _itunes_artist_rows(query)
+        start = max(0, int(offset))
+        return rows[start:start + 10]
+
+
 @st.cache_data(ttl=300, show_spinner=False)
 def _track_search(client_id: str, client_secret: str, query: str) -> list[dict]:
-    token = _app_token(client_id, client_secret)
-    data = _api(
-        "GET", "/search", token,
-        params={"q": query, "type": "track", "limit": 10, "offset": 0, "market": "TR"},
-    )
-    rows = data.get("tracks", {}).get("items", [])
-    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+    try:
+        token = _app_token(client_id, client_secret)
+        data = _api(
+            "GET", "/search", token,
+            params={"q": query, "type": "track", "limit": 10, "offset": 0, "market": "TR"},
+        )
+        rows = data.get("tracks", {}).get("items", [])
+        return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+    except (requests.RequestException, SpotifyIntegrationError):
+        return _itunes_track_rows(query)
 
 
 def _clear_callback_params() -> None:
@@ -666,7 +748,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
         (st.success if "başarıyla" in notice.lower() else st.warning)(notice)
 
     st.markdown("#### Kişiselleştirilmiş müzik")
-    st.caption("Sanatçılarını ve müzik tercihlerini seç. Sonuçlar Spotify kataloğundan, kendi albüm kapakları ve doğrudan açma bağlantılarıyla gösterilir.")
+    st.caption("Sanatçılarını ve müzik tercihlerini seç. Şarkılar kendi kapak görselleriyle gösterilir; Spotify kataloğuna erişilemediğinde herkese açık müzik kataloğundan eşleşme aranır ve Spotify arama sayfası açılır.")
 
     if not client_id or not client_secret:
         st.warning("Spotify kataloğu henüz yapılandırılmamış. SPOTIFY_CLIENT_ID ve SPOTIFY_CLIENT_SECRET değerlerini Streamlit Secrets alanında kontrol edin.")
@@ -683,16 +765,26 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
 
     st.markdown("**Sevdiğin sanatçıları ara**")
     query = st.text_input(
-        "Spotify sanatçı araması", placeholder="Örn. Yung Ouzo yazmaya başla…",
+        "Sanatçı ara", placeholder="Örn. Yung Ouzo yazmaya başla…",
         key="sn_music_artist_query_input", label_visibility="collapsed"
     )
     cleaned = _query_text(query)
+    previous_query = st.session_state.get("sn_music_artist_last_query", "")
+    if cleaned != previous_query:
+        st.session_state["sn_music_artist_last_query"] = cleaned
+        st.session_state["sn_music_artist_offset"] = 0
+        st.session_state["sn_music_artist_search_rows"] = []
     if len(cleaned) >= 2:
         try:
-            results = _artist_search(client_id, client_secret, cleaned, 0)
-            if results:
-                st.caption("Spotify sanatçı sonuçları · seçmek için dokun")
-                for index, artist in enumerate(results[:8]):
+            offset = int(st.session_state.get("sn_music_artist_offset", 0))
+            results = _artist_search(client_id, client_secret, cleaned, offset)
+            accumulated = st.session_state.get("sn_music_artist_search_rows", [])
+            known = {str(row.get("id")) for row in accumulated if isinstance(row, dict)}
+            accumulated.extend(row for row in results if str(row.get("id")) not in known)
+            st.session_state["sn_music_artist_search_rows"] = accumulated
+            if accumulated:
+                st.caption("Sanatçı eşleşmeleri · seçmek için dokun")
+                for index, artist in enumerate(accumulated):
                     artist_id = str(artist.get("id") or "")
                     name = str(artist.get("name") or "Sanatçı")
                     genres = ", ".join(artist.get("genres") or [])[:90]
@@ -706,10 +798,14 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                             st.button("Eklendi", key=f"sn_artist_added_{artist_id}", disabled=True, use_container_width=True)
                         else:
                             st.button("＋ Ekle", key=f"sn_artist_add_{artist_id}", on_click=_add_artist_selection, args=(artist,), use_container_width=True)
+                if len(results) == 10:
+                    if st.button("Daha fazla sanatçı göster", key="sn_artist_more", use_container_width=True):
+                        st.session_state["sn_music_artist_offset"] = offset + 10
+                        st.rerun()
             else:
-                st.caption("Spotify'da eşleşen sanatçı bulunamadı.")
-        except (requests.RequestException, SpotifyIntegrationError) as exc:
-            st.warning(f"Spotify sanatçı araması yapılamadı: {exc}")
+                st.caption("Bu aramada sanatçı bulunamadı. Yazımı veya arama terimini kontrol et.")
+        except (requests.RequestException, SpotifyIntegrationError, ValueError):
+            st.info("Sanatçı kataloğuna şu anda ulaşılamıyor. Biraz sonra yeniden deneyebilirsin.")
     elif query:
         st.caption("Arama sonuçları için en az iki karakter yaz.")
 
