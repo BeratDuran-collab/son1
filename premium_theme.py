@@ -199,7 +199,8 @@ a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
  background:linear-gradient(145deg,#14251c,#101c17)!important;
  border-color:rgba(29,185,84,.25)!important;color:#e0f1e5!important;
 }
-.st-key-sn-spotify-panel [data-testid="stMarkdownContainer"] *{
+.st-key-sn-spotify-panel [data-testid="stMarkdownContainer"] *,
+.st-key-sn-spotify-panel button{
  font-family:'Circular Std','SpotifyMix','DM Sans',sans-serif!important;
 }
 [data-testid="stSidebar"] [data-testid="stImage"] img{
