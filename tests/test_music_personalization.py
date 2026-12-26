@@ -12,7 +12,7 @@ def test_query_plan_respects_preferences_and_exclusions():
     )
     assert any("artist:Murda" in query for query in preferred)
     assert any("genre:rap" in query for query in preferred)
-    assert not any("genre:pop" in query for query in preferred)
+    assert not any(query.split(" NOT ", 1)[0] == "genre:pop" for query in preferred)
     assert any("NOT genre:pop" in query for query in preferred)
     assert any("lo-fi" in query for query in mood)
     assert all(len(query) < 300 for query in preferred + mood)
