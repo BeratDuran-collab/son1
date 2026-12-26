@@ -1480,7 +1480,7 @@ def render(cfg: dict, user: dict) -> None:
                             y=highlighted,
                             mode="lines",
                             name="Fizyolojik değişim",
-                            line={"color": "#dce8f4", "width": 2.6},
+                            line={"color": "#70b7e8", "width": 2.6},
                             connectgaps=False,
                             hovertemplate="Değişim bölgesi<br>%{x:.2f} sn · %{y:.1f} ADC<extra></extra>",
                         ))
@@ -1549,7 +1549,7 @@ def render(cfg: dict, user: dict) -> None:
             )
             if change_detected:
                 st.caption(
-                    f"Fosforlu yeşil: {change_info.get('direction', 'Fizyolojik değişim')} bölgesi · "
+                    f"Mavi vurgu: {change_info.get('direction', 'Fizyolojik değişim')} bölgesi · "
                     f"önceki {change_info.get('baseline_bpm', '—')} BPM → "
                     f"güncel {change_info.get('current_bpm', '—')} BPM. "
                     "Bu işaret tıbbi ritim bozukluğu tanısı değildir."
