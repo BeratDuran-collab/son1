@@ -294,7 +294,10 @@ def _refresh_token(client_id: str, client_secret: str) -> str:
     token_data["expires_at"] = time.time() + max(60, int(data.get("expires_in") or 3600)) - 60
     st.session_state["sn_spotify_user_token"] = token_data
     if token_data.get("refresh_token"):
-        _persist_refresh_token(str(token_data["refresh_token"]), client_secret)
+        try:
+            _persist_refresh_token(str(token_data["refresh_token"]), client_secret)
+        except Exception as exc:
+            st.session_state["sn_spotify_notice"] = f"Spotify oturumu yenilendi ancak kalıcı kayıt güncellenemedi: {str(exc)[:160]}"
     return access
 
 
