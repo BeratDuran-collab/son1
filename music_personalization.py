@@ -1,4 +1,4 @@
-"""Public music-catalog search and per-session personalized song recommendations."""
+"""Public catalog music recommendations; no Spotify account or playlist permissions."""
 from __future__ import annotations
 
 import html
