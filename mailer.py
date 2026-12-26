@@ -29,13 +29,13 @@ def send_mail(to: str, subject: str, html: str, text: str) -> None:
 
 
 def _shell(title: str, body_html: str) -> str:
-    return f"""<!doctype html><html lang="tr"><body style="margin:0;background:#07080a;padding:28px 12px;font-family:Arial,Helvetica,sans-serif">
+    return f"""<!doctype html><html lang="tr"><head><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600;700&display=swap" rel="stylesheet"></head><body style="margin:0;background:#07080a;padding:28px 12px;font-family:'Cormorant Garamond',Georgia,serif">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
 <table role="presentation" width="560" cellspacing="0" cellpadding="0" style="max-width:560px;background:#111316;border:1px solid #7b838d;border-radius:10px">
 <tr><td style="padding:26px 30px 8px;text-align:center">
 <div style="letter-spacing:.38em;font-size:11px;color:#b9c0c9">S P E K T R A L &nbsp; N A B I Z</div>
 <div style="height:1px;margin:16px 0;background:linear-gradient(90deg,transparent,#d9dde3,transparent)"></div>
-<div style="font-family:Georgia,'Times New Roman',serif;font-size:26px;color:#f1f3f5;letter-spacing:.04em">{escape(title)}</div></td></tr>
+<div style="font-family:'Cormorant Garamond',Georgia,serif;font-size:26px;color:#f1f3f5;letter-spacing:.04em">{escape(title)}</div></td></tr>
 <tr><td style="padding:10px 34px 28px;color:#c9ced5;font-size:14px;line-height:1.7">{body_html}</td></tr>
 <tr><td style="padding:14px 30px 22px;text-align:center;font-size:11px;color:#7d858f;border-top:1px solid #2a2e33">
 TÜBİTAK 2204-A · Araştırma ve eğitim prototipi. Tıbbi tanı, teşhis veya tedavi amacı taşımaz.</td></tr>
