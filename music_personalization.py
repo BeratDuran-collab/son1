@@ -691,7 +691,10 @@ def _spotify_track_card(track: dict, key: str) -> None:
     image_col, detail_col, action_col = st.columns([0.82, 3.5, 1.55], vertical_alignment="center")
     with image_col:
         if image_url:
-            st.image(image_url, width=76)
+            st.markdown(
+                f"<img class='sn-track-cover' src='{html.escape(image_url, quote=True)}' alt='Albüm kapağı'/>",
+                unsafe_allow_html=True,
+            )
         else:
             st.markdown("<div class='sn-track-cover-fallback'>♪</div>", unsafe_allow_html=True)
     with detail_col:
@@ -735,12 +738,13 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
     .sn-track-artist{font-weight:750;color:#f1f3f5;font-size:14px;line-height:1.25}
     .sn-track-title{color:#c7cdd4;font-size:13px;margin-top:3px;line-height:1.3}
     .sn-track-divider{height:1px;background:linear-gradient(90deg,#68717c55,#d5dbe222,transparent);margin:9px 0}
+    .sn-track-cover{width:76px;height:76px;object-fit:cover;border-radius:8px;display:block}
     .sn-track-cover-fallback{width:76px;height:76px;border-radius:8px;background:linear-gradient(145deg,#343b44,#11151a);display:grid;place-items:center;color:#cbd2da;font-size:30px}
     .sn-artist-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #626b76;border-radius:999px;padding:5px 10px;margin:3px;background:linear-gradient(145deg,#252a30,#111418);color:#edf0f3;font-size:12px}
     div[data-testid="stLinkButton"] a{background:#1ed760!important;color:#071008!important;border:0!important;border-radius:999px!important;font-weight:750!important;min-height:34px!important;padding:5px 12px!important;white-space:nowrap!important}
     div[data-testid="stLinkButton"] a:hover{background:#28ed70!important;color:#071008!important;transform:translateY(-1px)}
     div[data-testid="stButton"] button[kind="secondary"]{border-radius:999px!important}
-    @media(max-width:560px){.sn-track-artist{font-size:12px}.sn-track-title{font-size:11px}.sn-track-cover-fallback{width:62px;height:62px}}
+    @media(max-width:560px){.sn-track-artist{font-size:12px}.sn-track-title{font-size:11px}.sn-track-cover,.sn-track-cover-fallback{width:62px;height:62px}}
     </style>
     <div class="sn-music-panel-anchor"></div>
     """, unsafe_allow_html=True)
