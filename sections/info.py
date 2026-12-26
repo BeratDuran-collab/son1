@@ -15,7 +15,7 @@ def render_frequencies() -> None:
     cols = st.columns(2)
     for i, f in enumerate(content.FREQUENCIES):
         with cols[i % 2]:
-            st.markdown(f"""<div class="sn-card"><div><span class="sn-hz">{f['hz']} Hz</span><span class="sn-chip">{f['tag']}</span></div>
+            st.markdown(f"""<div class="sn-frequency-card"><div><span class="sn-hz">{f['hz']} Hz</span><span class="sn-chip">{f['tag']}</span></div>
 <p><b>Popüler iddia:</b> {f['claim']}</p><p><b>Bilimsel durum:</b> {f['science']}</p><p><b>Projedeki rol:</b> {f['role']}</p></div>""",
                         unsafe_allow_html=True)
     with st.container(border=True):
