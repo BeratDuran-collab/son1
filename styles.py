@@ -1076,3 +1076,7 @@ def apply_theme():
         CSS,
         unsafe_allow_html=True
     )
+
+    # Shared obsidian / sapphire / chrome material system and Plotly defaults.
+    from premium_theme import apply_premium_theme
+    apply_premium_theme()
