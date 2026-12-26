@@ -128,12 +128,18 @@ def _check_response(response: requests.Response, data: dict) -> None:
         retry = str(response.headers.get("Retry-After", "")).strip()
         suffix = f" Yeniden denemeden önce {retry} saniye bekleyin." if retry.isdigit() else ""
         raise SpotifyIntegrationError("Spotify istek hız sınırına ulaşıldı." + suffix)
-    if response.status_code in (401, 403):
+    if response.status_code == 401:
         raise SpotifyIntegrationError(
-            "Spotify erişimi reddedildi (401/403). Spotify Personal uygulamasında "
-            "uygulama sahibinin Premium hesabı ve kullanıcının Developer Dashboard "
-            "User Management izin listesinde olması gerekir. Ayrıca gerekli liste izinlerini "
-            "ve uygulamanın erişim katmanını kontrol edin."
+            "Spotify kimlik doğrulaması başarısız (401). Client ID/Client Secret eşleşmesini, "
+            "OAuth belirtecinin süresini ve yeniden yetkilendirme durumunu kontrol edin."
+        )
+    if response.status_code == 403:
+        raise SpotifyIntegrationError(
+            "Spotify isteği yetki nedeniyle reddedildi (403). Personal erişim katmanında "
+            "uygulama sahibinin Premium hesabı, izin verilen kullanıcı listesi ve "
+            "playlist-modify-private / playlist-modify-public izinleri gerekir. "
+            "Bu uygulama herkese açık son kullanıcı entegrasyonu olacaksa Business erişimi "
+            "için Spotify onayı gerekebilir. Hesap bağlamak tek başına erişim katmanı kısıtını kaldırmaz."
         )
     if response.status_code == 404:
         raise SpotifyIntegrationError("Spotify kataloğunda bu kayıt bulunamadı.")
