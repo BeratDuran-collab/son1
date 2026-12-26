@@ -127,7 +127,10 @@ def _owner_setup_callback(client_id: str, client_secret: str, redirect_uri: str,
         st.session_state["sn_spotify_notice"] = "Spotify yetkilendirmesi iptal edildi."
         _clear_callback_params()
         return
-    if not state or not _valid_oauth_state(str(state), client_secret):
+    expected_state = st.session_state.pop("sn_spotify_oauth_state", None)
+    if (not state or not expected_state
+            or not secrets.compare_digest(str(state), str(expected_state))
+            or not _valid_oauth_state(str(state), client_secret)):
         st.session_state["sn_spotify_notice"] = "Spotify güvenlik doğrulaması başarısız veya süresi dolmuş. Yeniden deneyin."
         _clear_callback_params()
         return
@@ -286,22 +289,28 @@ def _clear_callback_params() -> None:
 
 
 def _signed_oauth_state(client_secret: str) -> str:
-    timestamp = str(int(time.time())).encode('ascii')
-    signature = hmac.new(client_secret.encode('utf-8'), timestamp, hashlib.sha256).digest()
-    return base64.urlsafe_b64encode(timestamp + b'.' + signature).decode('ascii').rstrip('=')
+    timestamp = str(int(time.time())).encode("ascii")
+    nonce = secrets.token_bytes(24)
+    message = timestamp + b"." + nonce
+    signature = hmac.new(client_secret.encode("utf-8"), message, hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(message + b"." + signature).decode("ascii").rstrip("=")
+
 
 def _valid_oauth_state(value: str, client_secret: str) -> bool:
     try:
-        raw = base64.urlsafe_b64decode(value + '=' * (-len(value) % 4))
-        timestamp_raw, signature = raw.split(b'.', 1)
-        age = time.time() - int(timestamp_raw.decode('ascii'))
-        expected = hmac.new(client_secret.encode('utf-8'), timestamp_raw, hashlib.sha256).digest()
-        return -30 <= age <= 600 and hmac.compare_digest(signature, expected)
+        raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+        timestamp_raw, nonce, signature = raw.split(b".", 2)
+        age = time.time() - int(timestamp_raw.decode("ascii"))
+        message = timestamp_raw + b"." + nonce
+        expected = hmac.new(client_secret.encode("utf-8"), message, hashlib.sha256).digest()
+        return bool(nonce) and -30 <= age <= 600 and hmac.compare_digest(signature, expected)
     except (ValueError, TypeError, UnicodeError):
         return False
 
+
 def _auth_url(client_id: str, client_secret: str, redirect_uri: str) -> str:
     state = _signed_oauth_state(client_secret)
+    st.session_state["sn_spotify_oauth_state"] = state
     query = urlencode({'client_id': client_id, 'response_type': 'code', 'redirect_uri': redirect_uri,
         'scope': SCOPES, 'state': state, 'show_dialog': 'true'})
     return AUTHORIZE_URL + '?' + query
