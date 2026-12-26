@@ -83,7 +83,7 @@ def _make_signal_figure(signal: np.ndarray, fs: float, record: dict | None = Non
         y=signal,
         mode="lines",
         name="EKG",
-        line={"color": "#9bc9ed", "width": 1.55},
+        line={"color": "#dce3ec", "width": 1.55},
         hovertemplate="%{x:.3f} s<br>%{y:.2f} ADC<extra></extra>",
     ))
 
@@ -105,15 +105,15 @@ def _make_signal_figure(signal: np.ndarray, fs: float, record: dict | None = Non
             y=highlighted,
             mode="lines",
             name="Algılanan fizyolojik değişim",
-            line={"color": "#70b7e8", "width": 2.9},
+            line={"color": "#aeb8c6", "width": 2.9},
             connectgaps=False,
             hovertemplate="Değişim bölgesi · %{x:.3f} s<br>%{y:.2f} ADC<extra></extra>",
         ))
         fig.add_vrect(
             x0=float(start_idx) / fs,
             x1=float(end_idx) / fs,
-            fillcolor="rgba(112,183,232,.10)",
-            line={"color": "rgba(112,183,232,.55)", "width": 1, "dash": "dot"},
+            fillcolor="rgba(220,227,236,.08)",
+            line={"color": "rgba(174,184,198,.50)", "width": 1, "dash": "dot"},
             layer="below",
         )
 
@@ -121,7 +121,7 @@ def _make_signal_figure(signal: np.ndarray, fs: float, record: dict | None = Non
         height=420,
         margin={"l": 18, "r": 18, "t": 22, "b": 22},
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="#091321",
+        plot_bgcolor="#090c10",
         font={"color": "#dce2e9", "family": "Manrope, Arial, sans-serif"},
         xaxis_title="Zaman (s)",
         yaxis_title="EKG genliği (ADC)",
@@ -244,7 +244,7 @@ def render(uid: str) -> None:
                 ))
                 mini_fig.update_layout(
                     height=104, margin={"l": 4, "r": 4, "t": 4, "b": 4},
-                    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#091321",
+                    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#090c10",
                     font={"color": "#dce6f2", "family": "Manrope, Arial, sans-serif"},
                     showlegend=False, xaxis={"visible": False, "fixedrange": True},
                     yaxis={"visible": False, "fixedrange": True},
@@ -314,7 +314,7 @@ def render(uid: str) -> None:
             start_s = _number(selected.get("Fizyolojik Değişim Başlangıç (sn)"))
             end_s = _number(selected.get("Fizyolojik Değişim Bitiş (sn)"))
             st.markdown(
-                "<div style='border:1px solid rgba(112,183,232,.68);border-left:4px solid #70b7e8;"
+                "<div style='border:1px solid rgba(112,183,232,.68);border-left:4px solid #aeb8c6;"
                 "border-radius:10px;padding:12px 14px;background:rgba(42,105,158,.14);'>"
                 "<div style='color:#a9d8f5;font-weight:700;'>Fizyolojik değişim işaretlendi</div>"
                 "<div style='color:#e8eee4;margin-top:5px;'>Grafikte safir-mavi bölüm, "
