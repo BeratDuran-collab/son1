@@ -1320,11 +1320,11 @@ def render(cfg: dict, user: dict) -> None:
                         else "markers"
                     ),
                     line={
-                        "color": "#148da4",
+                        "color": "#d5dae1",
                         "width": 1.8
                     },
                     marker={
-                        "color": "#3c7183",
+                        "color": "#d5dae1",
                         "size": 5
                     },
                     name="EKG"
@@ -1418,7 +1418,7 @@ def render(cfg: dict, user: dict) -> None:
             )
             if change_detected:
                 st.caption(
-                    f"Mavi vurgu: {change_info.get('direction', 'Fizyolojik değişim')} bölgesi · "
+                    f"Gümüş vurgu: {change_info.get('direction', 'Fizyolojik değişim')} bölgesi · "
                     f"önceki {change_info.get('baseline_bpm', '—')} BPM → "
                     f"güncel {change_info.get('current_bpm', '—')} BPM. "
                     "Bu işaret tıbbi ritim bozukluğu tanısı değildir."
