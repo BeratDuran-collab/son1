@@ -150,7 +150,7 @@ def _owner_setup_callback(client_id: str, client_secret: str, redirect_uri: str,
         save_owner_credentials(refresh, owner_id, client_secret)
         st.session_state.pop("sn_spotify_owner_setup_refresh", None)
         st.session_state.pop("sn_spotify_owner_setup_user_id", None)
-        st.session_state["sn_spotify_notice"] = "Merkezî Spotify hesabı doğrulandı ve güvenli depoya kaydedildi. Artık token kopyalamanız gerekmiyor."
+        st.session_state["sn_spotify_notice"] = "Merkezî Spotify hesabı başarıyla doğrulandı ve güvenli depoya kaydedildi. Artık token kopyalamanız gerekmiyor."
     except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
         st.session_state["sn_spotify_notice"] = "Merkezî Spotify kurulumu başarısız: " + str(exc)
     finally:
