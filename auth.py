@@ -79,7 +79,12 @@ def _google_component(directory: str):
 
 
 def _render_google_login() -> None:
-    client_id = secret("GOOGLE_OAUTH_CLIENT_ID")
+    # Accept the documented key and common aliases; keep the value in Streamlit Secrets only.
+    client_id = (
+        secret("GOOGLE_OAUTH_CLIENT_ID")
+        or secret("GOOGLE_CLIENT_ID")
+        or secret("GOOGLE_WEB_CLIENT_ID")
+    )
     if not client_id:
         st.caption("Google ile giriş etkinleştirilmemiş. E-posta ve şifre ile devam edebilirsiniz.")
         return
