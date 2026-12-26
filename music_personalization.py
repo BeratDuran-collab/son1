@@ -215,36 +215,6 @@ def build_query_plan(
     return preference[:12], list(dict.fromkeys(mood_queries))[:12]
 
 
-def select_tracks(items: list[dict], excluded_artists: list[str], target_count: int = 50, target_duration_ms: int | None = None) -> list[dict]:
-    blocked = {str(item).strip().casefold() for item in excluded_artists if str(item).strip()}
-    selected, seen = [], set()
-    for item in items:
-        if not isinstance(item, dict):
-            continue
-        uri, track_id = str(item.get("uri") or ""), str(item.get("id") or "")
-        if not uri.startswith("spotify:track:") or not track_id or track_id in seen:
-            continue
-        if item.get("is_playable") is False or item.get("is_local") is True:
-            continue
-        artists = item.get("artists") if isinstance(item.get("artists"), list) else []
-        names = [str(artist.get("name") or "").strip() for artist in artists if isinstance(artist, dict)]
-        if any(name.casefold() in blocked for name in names if name):
-            continue
-        seen.add(track_id)
-        selected.append({
-            "id": track_id,
-            "uri": uri,
-            "name": str(item.get("name") or "Bilinmeyen parça")[:150],
-            "artists": names[:8],
-            "url": str(item.get("external_urls", {}).get("spotify") or ""),
-            "album": item.get("album") if isinstance(item.get("album"), dict) else {},
-            "duration_ms": max(0, int(item.get("duration_ms") or 0)),
-        })
-        if (target_duration_ms is not None and sum(row.get("duration_ms", 0) for row in selected) >= max(300000, int(target_duration_ms))) or len(selected) >= max(1, min(int(target_count), 50)):
-            break
-    return selected
-
-
 def _collect_tracks(queries: list[str], client_id: str, client_secret: str, excluded: list[str], target_duration_ms: int = 1800000) -> list[dict]:
     """Collect displayable catalog tracks; playlist URIs are deliberately not required."""
     candidates, seen = [], set()
