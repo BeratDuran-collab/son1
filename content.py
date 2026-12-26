@@ -44,7 +44,7 @@ FREQUENCY_GENERAL = (
 ZETA_SELF = (
     "Ben Zeta, Spektral Nabız projesinin sesli asistanıyım. Siteyi yönetmeye yardımcı olurum: canlı EKG akışını başlatıp durdurabilir, "
     "test sinyalini açıp kapatabilir, sayfalar arasında gezdirebilir, ölçümü kaydedip sonraki veriye geçebilir, geçmiş raporları açabilir "
-    "ve ölçüm sonuçlarını açıklayıp günlük yaşam önerileri sunabilirim. Analiz alanında duygu bildiriminizi alır, seçtiğiniz sanatçı ve müzik tercihleriyle tek bir Spotify listesi hazırlamanıza yardımcı olurum. İki alkışla uyanır, doğal Türkçe komutları anlamaya çalışırım. "
+    "ve ölçüm sonuçlarını açıklayıp günlük yaşam önerileri sunabilirim. Analiz alanında duygu bildiriminizi, sevdiğiniz sanatçıyı ve müzik hedefinizi aynı Zeta akışında kullanarak tek bir Spotify listesi hazırlamanıza yardımcı olurum. Sanatçı arama, tür/dil tercihleri, hariç tutma ve kayıtlı tercih profili seçeneklerini de açıklayabilirim. Doğal Türkçe komutları anlamaya çalışırım. "
     "Önemli bir not: Ben tıbbi tanı koymam; önerilerim araştırma prototipinin deneysel çıktılarıdır."
 )
 ZETA_SITE = (
@@ -76,7 +76,7 @@ ZETA_BOTH = ZETA_SELF + " " + ZETA_SITE
 ZETA_HELP = (
     "Şunları yapabilirim: test sinyalini açıp kapatmak, canlı akışı ve yumuşatmayı yönetmek, veriyi çekmek, sayfalar arasında gezdirmek, "
     "grup adını ayarlamak, ölçümü kaydedip sonraki veriye geçmek, kayıtları sıfırlamak, EKG sonucuna göre öneri vermek, "
-    "kişisel müzik akışını, Spotify bağlantısını ve tek liste oluşturmayı anlatmak; kendimi, siteyi, araştırma yöntemini ve deneysel frekansların sınırlarını açıklamak; ölçüm değerlerinizi, nefes ve günlük yaşam önerilerini söylemek. Farklı kelimelerle söyleyebilirsiniz; niyetinizi anlamaya çalışırım."
+    "kişisel müzik akışını yönetmek, duygu bildirimi ile sanatçı tercihlerinin nasıl aynı alanda kullanıldığını anlatmak, Spotify hesabını bağlamayı ve yaklaşık 30 dakikalık tek liste oluşturmayı açıklamak; kendimi, siteyi, araştırma yöntemini ve deneysel frekansların sınırlarını açıklamak; ölçüm değerlerinizi, nefes ve günlük yaşam önerilerini söylemek. Farklı kelimelerle söyleyebilirsiniz; niyetinizi anlamaya çalışırım."
 )
 
 # ------------------------------------------------------------------ Sayfa metinleri
@@ -159,7 +159,7 @@ Analiz ekranında Zeta, katılımcının kendi kelimeleriyle yazdığı duygu bi
 Spotify kataloğundaki ticari parçaların içine 174, 396, 432, 528, 639 veya 741 Hz saf tonları gömülmez. Bu frekanslar Spotify parçası ya da Spotify çalma listesi öğesi değildir; projede ayrı deneysel ses uyaranları olarak değerlendirilir. Bir frekans etiketi, tek başına bilimsel etkinlik veya tedavi kanıtı sayılmaz.
 
 ### 8. Kişisel hesap bağlantısı ve veri sınırı
-Spotify bağlantısı OAuth yetkilendirmesiyle kurulur. Uygulama, liste oluşturma için kullanıcının açık izniyle gerekli çalma listesi kapsamlarını ister. Kullanıcının Spotify şifresi Spektral Nabız tarafından alınmaz. Spotify Developer erişim katmanları uygulama sahibi ve test kullanıcıları bakımından ek kısıtlar getirebilir; her kullanıcının erişebileceği genel kullanıma açık bir hizmet olduğu varsayılmamalıdır. Bu sürümde müzik tercihleri ve token bilgisi Streamlit oturumunda tutulur; kalıcı hesaplar arası profil eşitlemesi veya çoklu cihaz token kasası olarak sunulmaz.
+Spotify bağlantısı OAuth yetkilendirmesiyle kurulur. Uygulama, liste oluşturma için kullanıcının açık izniyle gerekli çalma listesi kapsamlarını ister. Kullanıcının Spotify şifresi Spektral Nabız tarafından alınmaz. Spotify Developer erişim katmanları uygulama sahibi ve test kullanıcıları bakımından ek kısıtlar getirebilir; her kullanıcının erişebileceği genel kullanıma açık bir hizmet olduğu varsayılmamalıdır. Bu sürümde Spotify erişim/yenileme tokenı Streamlit oturumunda tutulur; oturum tamamen yenilendiğinde veya yeni cihazdan girildiğinde yeniden yetkilendirme gerekebilir. Kalıcı kullanıcı token kasası ve çoklu cihaz eşitlemesi bu sürümde bulunmaz. Kullanıcı parolası uygulamaya alınmaz.
 """
 
 # Kaynakça: yalnızca kullanıcının sağladığı sekiz kaynak. Künye bilgisi URL'den doğrulanamıyorsa uydurulmaz.
