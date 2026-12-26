@@ -154,7 +154,7 @@ bu nedenle gerçek ad yerine **kod veya takma ad** (ör. “Grup 1”, “K-07�
 
 SCIENCE_MD += """
 ### 7. Güncel kişiselleştirilmiş müzik akışı
-Analiz ekranında Zeta, katılımcının kendi kelimeleriyle yazdığı duygu bildirimini alır. Bu bildirim öznel veridir; EKG'den otomatik duygu tanısı çıkarıldığı anlamına gelmez. Kullanıcı Spotify kataloğunda sevdiği sanatçıları seçebilir; isteğe bağlı tür, dil ve hariç tutma tercihleri ayrıntılı ayarlarda bulunur. Sistem, sanatçı tercihleriyle seçilen dinleme hedefine uygun parçaları tek bir çalma listesinde dengeli biçimde birleştirir ve yaklaşık 30 dakikalık toplam süreyi hedefler. Süre, Spotify kataloğunda bulunan oynatılabilir parçaların gerçek sürelerine bağlıdır.
+Analiz ekranında Zeta, katılımcının kendi kelimeleriyle yazdığı duygu bildirimini alır. Bu bildirim öznel veridir; EKG'den otomatik duygu tanısı çıkarıldığı anlamına gelmez. Kullanıcı Spotify kataloğunda sevdiği sanatçıları ve eklenecek Hz kayıtlarını seçebilir; isteğe bağlı tür, dil ve hariç tutma tercihleri ayrıntılı ayarlarda bulunur. Sistem Spotify'da mevcut Hz kayıtlarını arar, bulunanları seçilen sanatçılardan birkaç parçayla birleştirir ve playlist'i merkezî Spektral Nabız hesabında oluşturur.
 
 Spotify kataloğunda 174, 396, 432, 528, 639 veya 741 Hz adını taşıyan mevcut kayıtlar aranabilir ve bulunanlar playlist'e eklenir. Spektral Nabız bu kayıtların sesini üretmez veya parçaların gerçekten yalnızca belirtilen frekanstan oluştuğunu doğruladığını iddia etmez. Bir frekans etiketi, tek başına bilimsel etkinlik veya tedavi kanıtı sayılmaz.
 
