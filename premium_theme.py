@@ -63,6 +63,41 @@ html,body,[data-testid="stApp"],.stApp{
  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),
   inset 0 -13px 20px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.36)!important;
 }
+/* Shared deep-material treatment for the existing custom components. */
+.sn-card,.sn-footer,.sn-member,.sn-emotion-panel,.zeta-chat-heading{
+ border:1px solid transparent!important;
+ border-radius:16px!important;
+ background:
+  radial-gradient(ellipse at 92% 0%,rgba(77,139,190,.16),transparent 48%),
+  linear-gradient(145deg,rgba(218,235,250,.075),transparent 28%),
+  linear-gradient(155deg,#1b2938 0%,#0b121b 54%,#111d2a 100%) padding-box,
+  var(--sn-chrome) border-box!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.16),
+  inset 0 -16px 26px rgba(0,0,0,.30),0 13px 30px rgba(0,0,0,.36)!important;
+}
+.sn-banner{
+ border-radius:17px!important;
+ background:
+  linear-gradient(145deg,rgba(255,255,255,.42),transparent 25%),
+  linear-gradient(115deg,#f1f5f9 0%,#aab5c1 18%,#e1e7ee 34%,#596777 52%,#c7d2df 70%,#778697 86%,#eef3f8 100%)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.72),
+  inset 0 -15px 24px rgba(0,0,0,.20),0 14px 34px rgba(0,0,0,.38)!important;
+}
+.sn-card:before,.sn-footer:before,.sn-member:before,.sn-emotion-panel:before{
+ background:linear-gradient(118deg,rgba(255,255,255,.16),transparent 23%,transparent 70%,rgba(120,177,221,.08))!important;
+ opacity:.72!important;
+}
+.sn-chip{
+ border-radius:999px!important;
+ background:var(--sn-chrome)!important;
+}
+.stTextInput input,.stNumberInput input,.stTextArea textarea,
+[data-baseweb="select"]>div,[data-testid="stDateInput"] input{
+ border-radius:13px!important;
+}
+[data-testid="stCheckbox"],[data-testid="stRadio"],[data-testid="stMultiSelect"]{
+ accent-color:#80b8e5;
+}
 [data-testid="stMetric"] *{color:#edf4fb!important}
 [data-testid="stMetricLabel"]{color:#aebfd0!important}
 [data-testid="stPlotlyChart"],[data-testid="stVegaLiteChart"],
