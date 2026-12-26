@@ -158,14 +158,14 @@ def _owner_setup_callback(client_id: str, client_secret: str, redirect_uri: str,
 
 def _owner_token(client_id: str, client_secret: str) -> str | None:
     """Return an access token for the centrally configured Spektral Nabız Spotify account."""
+    cached = st.session_state.get("sn_spotify_owner_token")
+    if isinstance(cached, dict) and cached.get("access_token") and float(cached.get("expires_at") or 0) > time.time() + 45:
+        return str(cached["access_token"])
     from spotify_owner_store import load_owner_credentials, save_owner_credentials
     credentials = load_owner_credentials(client_secret)
     if not credentials:
         return None
     refresh = credentials["refresh_token"]
-    cached = st.session_state.get("sn_spotify_owner_token")
-    if isinstance(cached, dict) and cached.get("access_token") and float(cached.get("expires_at") or 0) > time.time() + 45:
-        return str(cached["access_token"])
     response = requests.post(TOKEN_URL, auth=(client_id, client_secret),
         data={"grant_type": "refresh_token", "refresh_token": refresh}, timeout=(4, 12))
     data = _payload(response)
@@ -290,7 +290,7 @@ def _clear_callback_params() -> None:
 
 def _signed_oauth_state(client_secret: str) -> str:
     timestamp = str(int(time.time())).encode("ascii")
-    nonce = secrets.token_bytes(24)
+    nonce = secrets.token_urlsafe(24).encode("ascii")
     message = timestamp + b"." + nonce
     signature = hmac.new(client_secret.encode("utf-8"), message, hashlib.sha256).digest()
     return base64.urlsafe_b64encode(message + b"." + signature).decode("ascii").rstrip("=")
