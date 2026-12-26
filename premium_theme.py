@@ -14,7 +14,7 @@ CSS = r"""
  --sn-graphite:#111923;
  --sn-sapphire:#0d2946;
  --sn-sapphire-light:#245b86;
- --sn-chrome:linear-gradient(128deg,#f3f6fa 0%,#8593a4 14%,#e6edf5 27%,#536477 42%,#c7d2df 58%,#6b7b8d 75%,#eef3f8 100%);
+ --sn-chrome:linear-gradient(135deg,#f4f6f9 0%,#9097a1 16%,#e3e6ea 32%,#5f666f 50%,#cfd4da 66%,#737a84 82%,#eef1f4 100%);
  --sn-blue-metal:linear-gradient(132deg,#d8e8f8 0%,#4e81aa 14%,#122f4e 32%,#79add7 48%,#183b5c 66%,#bfdcf4 82%,#355a7d 100%);
  --sn-obsidian-metal:linear-gradient(145deg,#4a5664 0%,#111923 18%,#05080d 44%,#273442 62%,#080c12 82%,#34404d 100%);
 }
@@ -43,12 +43,13 @@ html,body,[data-testid="stApp"],.stApp{
 }
 .stApp{
  background:
-  radial-gradient(ellipse 950px 520px at 88% -5%,rgba(25,91,145,.22),transparent 68%),
-  radial-gradient(ellipse 780px 460px at 8% 8%,rgba(191,207,226,.10),transparent 67%),
-  linear-gradient(115deg,transparent 0 37%,rgba(201,221,240,.035) 42%,transparent 49%),
-  repeating-linear-gradient(90deg,rgba(215,229,244,.012) 0 1px,transparent 1px 4px),
-  linear-gradient(180deg,#111a25 0%,#060a10 42%,#090e15 72%,#03060a 100%)!important;
- background-attachment:scroll!important;
+  linear-gradient(115deg,transparent 0 36%,rgba(255,255,255,.045) 42%,transparent 48%,transparent 100%),
+  linear-gradient(65deg,transparent 0 58%,rgba(190,200,215,.035) 64%,transparent 70%),
+  radial-gradient(1100px 520px at 12% -8%,rgba(255,255,255,.085),transparent 62%),
+  radial-gradient(900px 480px at 100% 0%,rgba(165,175,190,.055),transparent 60%),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px),
+  linear-gradient(180deg,#0e0f12 0%,#050506 40%,#0b0c0f 72%,#030304 100%)!important;
+ background-attachment:fixed!important;
 }
 [data-testid="stMain"],[data-testid="stMainBlockContainer"],.main .block-container,
 [data-testid="stMain"]>div{background:transparent!important}
@@ -126,8 +127,8 @@ html,body,[data-testid="stApp"],.stApp{
 [data-testid="stCheckbox"],[data-testid="stRadio"],[data-testid="stMultiSelect"]{
  accent-color:#80b8e5;
 }
-[data-testid="stMetric"] *{color:#edf4fb!important}
-[data-testid="stMetricLabel"]{color:#aebfd0!important}
+[data-testid="stMetric"] *{color:#0b0c0e!important}
+[data-testid="stMetricLabel"]{color:#30353b!important}
 [data-testid="stPlotlyChart"],[data-testid="stVegaLiteChart"],
 [data-testid="stArrowVegaLiteChart"]{
  border:1px solid rgba(116,155,190,.28);
