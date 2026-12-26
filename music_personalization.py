@@ -296,7 +296,7 @@ def _valid_oauth_state(value: str, client_secret: str) -> bool:
 def _auth_url(client_id: str, client_secret: str, redirect_uri: str) -> str:
     state = _signed_oauth_state(client_secret)
     query = urlencode({'client_id': client_id, 'response_type': 'code', 'redirect_uri': redirect_uri,
-        'scope': SCOPES, 'state': state, 'show_dialog': 'false'})
+        'scope': SCOPES, 'state': state, 'show_dialog': 'true'})
     return AUTHORIZE_URL + '?' + query
 
 def _query_text(text: str) -> str:
@@ -587,7 +587,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
         st.markdown("#### Spotify")
         if is_admin and st.session_state.get("sn_spotify_owner_setup_refresh"):
             st.warning("Bu gizli anahtarı yalnızca Streamlit Cloud → Settings → Secrets alanına kaydedin. Depoya veya sohbet mesajlarına koymayın.")
-            st.code("SPOTIFY_OWNER_REFRESH_TOKEN = \\\"" + str(st.session_state["sn_spotify_owner_setup_refresh"]) + "\\\"\n" +
+            st.code("SPOTIFY_OWNER_REFRESH_TOKEN = \\\"" + str(st.session_state["sn_spotify_owner_setup_refresh"]) + "\"\n" +
                     "SPOTIFY_OWNER_USER_ID = \\\"" + str(st.session_state.get("sn_spotify_owner_setup_user_id") or "") + "\\\"")
         frequency_result = st.session_state.get("zeta_self_report_result") or {}
         frequency_note = ""
@@ -689,7 +689,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             st.text_input("Ek arama sözcükleri", key="sn_music_custom_terms", placeholder="Akustik, melankolik…")
             st.multiselect("Hariç tutulan sanatçılar", options=artist_ids, format_func=label_for, key="sn_music_excluded_artist_ids")
             st.multiselect("Hariç tutulan türler", options=list(GENRES), key="sn_music_excluded_genres")
-            st.checkbox("Herkese açık liste", key="sn_music_public", value=False)
+            st.checkbox("Herkese açık liste (bağlantıyla paylaşılabilir)", key="sn_music_public", value=True)
             profile = _profile_data(catalog, liked, st.session_state.get("sn_music_excluded_artist_ids", []))
             st.download_button("Tercih profilini indir", json.dumps(profile, ensure_ascii=False, indent=2),
                 file_name="spektral_nabiz_muzik_profili.json", mime="application/json", use_container_width=True)
@@ -741,7 +741,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                         playlist = _create_playlist(client_id, client_secret,
                             "Spektral Nabız · Kişisel Akış",
                             ("Spotify kataloğundaki frekans kayıtları (" + hz_note + ") ve seçilen sanatçı/müzik tercihlerine göre oluşturuldu. " + frequency_note)[:300],
-                            tracks, bool(st.session_state.get("sn_music_public", False)))
+                            tracks, True)
                     st.success(f"Listen hazır · {len(tracks)} parça · yaklaşık {duration // 60000} dakika.")
                     st.link_button("Spotify'da çal", playlist["url"], width="stretch")
                     if missing_hz:
