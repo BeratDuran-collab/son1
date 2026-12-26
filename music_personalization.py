@@ -885,18 +885,19 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
     frequency_result = st.session_state.get("zeta_self_report_result") or {}
     frequency_hz = int(frequency_result.get("hz") or 0) if isinstance(frequency_result, dict) and frequency_result.get("status") == "ok" else 0
     if frequency_hz > 0:
-        st.markdown(f"**Frekans önerisi · {frequency_hz} Hz**")
-        st.caption("Bu değer duygu bildiriminle eşleştirilen deneysel öneridir. Spotify'da aynı frekans adını taşıyan gerçek kayıtlar aranır; bulunmayan kayıt uydurulmaz.")
-        if st.button("Spotify'da frekans kayıtlarını bul", key="sn_music_find_frequency", use_container_width=True):
+        if st.session_state.get("sn_music_frequency_loaded_for") != frequency_hz:
             try:
                 found, missing = _frequency_tracks(client_id, client_secret, [frequency_hz])
                 st.session_state["sn_music_frequency_tracks"] = found
                 st.session_state["sn_music_frequency_missing"] = missing
                 st.session_state["sn_music_frequency_error"] = ""
+                st.session_state["sn_music_frequency_loaded_for"] = frequency_hz
             except (requests.RequestException, SpotifyIntegrationError) as exc:
                 st.session_state["sn_music_frequency_error"] = str(exc)
                 st.session_state["sn_music_frequency_tracks"] = []
-            st.rerun()
+                st.session_state["sn_music_frequency_loaded_for"] = frequency_hz
+        st.markdown(f"**Frekans önerisi · {frequency_hz} Hz**")
+        st.caption("Bu değer duygu bildiriminle eşleştirilen deneysel öneridir. Eşleşen kayıt varsa kapağıyla gösterilir; Spotify düğmesi ilgili aramayı açar.")
         frequency_error = st.session_state.get("sn_music_frequency_error")
         if frequency_error:
             st.error(f"Frekans araması başarısız: {frequency_error}")
