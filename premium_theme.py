@@ -8,6 +8,7 @@ import streamlit as st
 
 CSS = r"""
 <style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
 :root{
  --sn-obsidian:#05080d;
  --sn-graphite:#111923;
