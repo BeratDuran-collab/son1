@@ -7,6 +7,7 @@ import hmac
 import json
 import math
 import os
+import re
 import secrets
 import statistics
 import time
@@ -17,9 +18,6 @@ import numpy as np
 import plotly.graph_objects as go
 import requests
 import streamlit as st
-from cryptography.fernet import Fernet, InvalidToken
-
-from database import get_profile, update_profile
 from content import FREQ_BY_HZ, FREQUENCIES
 
 API = "https://api.spotify.com/v1"
@@ -147,6 +145,62 @@ def _check_response(response: requests.Response, data: dict) -> None:
     message = err.get("message", "") if isinstance(err, dict) else str(err or "")
     raise SpotifyIntegrationError(f"Spotify API hatası (HTTP {response.status_code}): {str(message)[:160] or 'İstek tamamlanamadı.'}")
 
+
+def _owner_token(client_id: str, client_secret: str) -> str | None:
+    """Return an access token for the centrally configured Spektral Nabız Spotify account."""
+    refresh = _secret("SPOTIFY_OWNER_REFRESH_TOKEN")
+    if not refresh:
+        return None
+    cached = st.session_state.get("sn_spotify_owner_token")
+    if isinstance(cached, dict) and cached.get("access_token") and float(cached.get("expires_at") or 0) > time.time() + 45:
+        return str(cached["access_token"])
+    response = requests.post(TOKEN_URL, auth=(client_id, client_secret),
+        data={"grant_type": "refresh_token", "refresh_token": refresh}, timeout=(4, 12))
+    data = _payload(response)
+    _check_response(response, data)
+    access = str(data.get("access_token") or "")
+    if not access:
+        raise SpotifyIntegrationError("Merkezî Spotify erişim anahtarı yenilenemedi.")
+    profile = _api("GET", "/me", access)
+    expected_id = _secret("SPOTIFY_OWNER_USER_ID")
+    if expected_id and str(profile.get("id") or "") != expected_id:
+        raise SpotifyIntegrationError("Spotify yetkilendirmesi beklenen Spektral Nabız hesabına ait değil.")
+    st.session_state["sn_spotify_owner_token"] = {"access_token": access, "expires_at": time.time() + max(60, int(data.get("expires_in") or 3600)) - 60}
+    return access
+
+
+def _owner_api(method: str, endpoint: str, client_id: str, client_secret: str, body: dict | None = None) -> dict:
+    token = _owner_token(client_id, client_secret)
+    if not token:
+        raise SpotifyIntegrationError("Merkezî Spotify hesabı henüz yetkilendirilmedi. Proje yöneticisi kurulum adımını tamamlamalı.")
+    return _api(method, endpoint, token, body=body)
+
+
+def _frequency_tracks(client_id: str, client_secret: str, frequencies: list[int]) -> tuple[list[dict], list[int]]:
+    """Only accept existing Spotify tracks whose title or album explicitly names the selected Hz."""
+    found, missing, seen = [], [], set()
+    for hz in list(dict.fromkeys(int(value) for value in frequencies if int(value) > 0))[:8]:
+        candidates = []
+        for query in (f"{hz} Hz", f"{hz}Hz"):
+            candidates.extend(_track_search(client_id, client_secret, query))
+        pattern = re.compile(rf"(?<!\\d){hz}\\s*hz(?![a-z])", re.IGNORECASE)
+        exact = []
+        for item in candidates:
+            if not isinstance(item, dict):
+                continue
+            album = item.get("album") if isinstance(item.get("album"), dict) else {}
+            if not pattern.search(str(item.get("name") or "") + " " + str(album.get("name") or "")):
+                continue
+            track_id = str(item.get("id") or "")
+            if track_id and track_id not in seen:
+                seen.add(track_id)
+                exact.append(item)
+        selected = select_tracks(exact, [], target_count=2)
+        if selected:
+            found.extend(selected)
+        else:
+            missing.append(hz)
+    return found, missing
 
 @st.cache_data(ttl=3300, show_spinner=False)
 def _app_token(client_id: str, client_secret: str) -> str:
@@ -444,18 +498,17 @@ def _collect_tracks(queries: list[str], client_id: str, client_secret: str, excl
 
 
 def _create_playlist(client_id: str, client_secret: str, name: str, description: str, tracks: list[dict], public: bool) -> dict:
-    """Create one playlist for the authenticated Spotify user and add tracks."""
-    uris = [str(row.get("uri") or "") for row in tracks[:50] if str(row.get("uri") or "").startswith("spotify:track:")]
+    """Create the playlist on the centrally authorized Spektral Nabız Spotify account."""
+    uris = list(dict.fromkeys(str(row.get("uri") or "") for row in tracks[:50]
+        if str(row.get("uri") or "").startswith("spotify:track:")))
     if not uris:
-        raise SpotifyIntegrationError("Tercihlerle eşleşen oynatılabilir parça bulunamadı.")
-    playlist = _user_api(
-        "POST", "/me/playlists", client_id, client_secret,
-        {"name": name[:100], "description": description[:300], "public": bool(public)},
-    )
+        raise SpotifyIntegrationError("Tercihlerle eşleşen oynatılabilir Spotify parçası bulunamadı.")
+    playlist = _owner_api("POST", "/me/playlists", client_id, client_secret,
+        {"name": name[:100], "description": description[:300], "public": bool(public)})
     playlist_id = str(playlist.get("id") or "")
     if not playlist_id:
         raise SpotifyIntegrationError("Spotify çalma listesi kimliği döndürmedi.")
-    _user_api("POST", f"/playlists/{playlist_id}/items", client_id, client_secret, {"uris": uris})
+    _owner_api("POST", f"/playlists/{playlist_id}/items", client_id, client_secret, {"uris": uris})
     url = str(playlist.get("external_urls", {}).get("spotify") or f"https://open.spotify.com/playlist/{playlist_id}")
     return {"name": name, "url": url, "count": len(uris)}
 
@@ -610,15 +663,10 @@ def _apply_profile(data: dict, catalog: dict) -> None:
 
 
 def render_personalization_panel(metrics: dict | None = None, recommendation=None, user: dict | None = None) -> None:
-    """Duygu ve Spotify tercihlerini Zeta ana kartında kompakt sunar."""
+    """Duygu ve Spotify tercihlerini merkezî Spektral Nabız hesabında kişiselleştirir."""
     client_id, client_secret, redirect_uri = _config()
     user = user if isinstance(user, dict) else {}
-    st.session_state["sn_spotify_owner_uid"] = str(user.get("uid") or "")
-    st.session_state["sn_spotify_firebase_token"] = str(st.session_state.get("auth_token") or "")
-    if client_id and client_secret:
-        _restore_saved_refresh_token(client_secret)
-    if client_id and client_secret and redirect_uri:
-        _auth_callback(client_id, client_secret, redirect_uri)
+    is_admin = bool(user.get("is_admin"))
 
     with st.container(key="sn-spotify-panel"):
         notice = st.session_state.pop("sn_spotify_notice", None)
@@ -639,26 +687,22 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             st.info("Spotify bağlantısı henüz yapılandırılmamış. Gerekli değerleri Streamlit Secrets bölümünden ekleyin.")
             return
 
-        connected = _user_token(client_id, client_secret)
+        try:
+            connected = bool(_owner_token(client_id, client_secret))
+        except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
+            connected = False
+            st.warning(f"Merkezî Spotify hesabına erişilemedi: {exc}")
         status_col, action_col = st.columns([1.45, 1])
         with status_col:
-            st.caption("Tek listede duygu durumun ve sevdiğin sanatçılar.")
-            st.markdown("**Bağlantı aktif**" if connected else "**Hesabını bağla**")
+            st.caption("Bütün listeler Spektral Nabız'ın merkezî Spotify hesabında oluşturulur.")
+            st.markdown("**Merkezî hesap hazır**" if connected else "**Merkezî hesap kurulumu bekleniyor**")
         with action_col:
             if connected:
-                if st.button("Bağlantıyı kes", key="sn_music_disconnect", type="secondary", use_container_width=True):
-                    st.session_state.pop("sn_spotify_user_token", None)
-                    uid = str(st.session_state.get("sn_spotify_owner_uid") or "")
-                    firebase_token = str(st.session_state.get("sn_spotify_firebase_token") or "")
-                    if uid and firebase_token:
-                        try:
-                            update_profile(uid, firebase_token, {"spotify_refresh_token_enc": ""})
-                        except Exception as exc:
-                            st.warning(f"Yerel bağlantı kesildi; kayıtlı bağlantı kaldırılamadı: {str(exc)[:120]}")
-                    st.session_state["sn_spotify_restore_checked_uid"] = uid
-                    st.rerun()
+                st.caption("Kullanıcının kendi Spotify hesabını bağlaması gerekmez.")
+            elif is_admin:
+                st.caption("SPOTIFY_OWNER_REFRESH_TOKEN ve SPOTIFY_OWNER_USER_ID değerlerini Streamlit Secrets'e ekleyin.")
             else:
-                st.link_button("Spotify'a bağlan", _auth_url(client_id, client_secret, redirect_uri), width="stretch")
+                st.caption("Spotify kurulumu proje yöneticisi tarafından tamamlanıyor.")
 
         catalog = st.session_state.setdefault("sn_music_artist_catalog", {})
         if not isinstance(catalog, dict):
@@ -716,6 +760,14 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
 
         with st.expander("İsteğe bağlı tercihler", expanded=False):
             _heart_profile(metrics)
+            st.multiselect(
+                "Spotify kataloğundan eklenecek frekans kayıtları",
+                options=[int(row["hz"]) for row in FREQUENCIES],
+                default=[int(row["hz"]) for row in FREQUENCIES],
+                format_func=lambda hz: f"{hz} Hz · {FREQ_BY_HZ.get(int(hz), {}).get('tag', 'Frekans')}",
+                key="sn_music_spotify_frequencies",
+                help="Spotify'da zaten bulunan ve parça/albüm adında Hz değeri geçen kayıtlar aranır; yeni ses üretilmez.",
+            )
             st.selectbox("Müzik yaklaşımı", ["Sakinlik", "Odak", "Enerji", "Dengeli", "Kendi tercihlerim"], key="sn_music_goal")
             st.multiselect("Türler", options=list(GENRES), key="sn_music_liked_genres")
             st.selectbox("Dil", ["Karışık", "Türkçe", "İngilizce"], key="sn_music_language")
@@ -741,7 +793,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
 
         excluded = st.session_state.get("sn_music_excluded_artist_ids", [])
         blocked = [label_for(item) for item in excluded]
-        if st.button("Tek listemi oluştur · 30 dk", key="sn_music_create_playlists",
+        if st.button("Kişisel Spotify listemi oluştur", key="sn_music_create_playlists",
             type="primary", use_container_width=True, disabled=not bool(connected)):
             preferred, mood = build_query_plan(
                 [label_for(item) for item in liked],
@@ -752,35 +804,35 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                 str(st.session_state.get("sn_music_custom_terms") or ""),
                 str(st.session_state.get("zeta_self_report_text") or ""),
             )
-            if not preferred and not mood:
-                st.warning("Önce en az bir sanatçı veya tür seç.")
+            selected_hz = st.session_state.get("sn_music_spotify_frequencies", [row["hz"] for row in FREQUENCIES])
+            if not preferred and not mood and not selected_hz:
+                st.warning("En az bir sanatçı, tür veya Spotify frekansı seç.")
             else:
                 try:
-                    with st.spinner("Kişisel listen hazırlanıyor…"):
-                        artist_tracks = _collect_tracks(preferred, client_id, client_secret, blocked, 1800000)
-                        mood_tracks = _collect_tracks(mood, client_id, client_secret, blocked, 1800000)
-                        mixed = []
-                        artist_index = mood_index = 0
-                        while artist_index < len(artist_tracks) or mood_index < len(mood_tracks):
-                            for slot in range(5):
-                                if slot < 2 and artist_index < len(artist_tracks):
-                                    mixed.append(artist_tracks[artist_index]); artist_index += 1
-                                elif mood_index < len(mood_tracks):
-                                    mixed.append(mood_tracks[mood_index]); mood_index += 1
-                                elif artist_index < len(artist_tracks):
-                                    mixed.append(artist_tracks[artist_index]); artist_index += 1
-                        tracks = select_tracks(mixed, blocked, 50, 1800000)
-                        duration = sum(int(track.get("duration_ms") or 0) for track in tracks)
+                    with st.spinner("Spotify kataloğundaki frekans kayıtları ve sanatçı parçaları aranıyor…"):
+                        frequency_tracks, missing_hz = _frequency_tracks(client_id, client_secret, selected_hz)
+                        artist_tracks = []
+                        for artist_id in liked[:8]:
+                            artist_rows = _track_search(client_id, client_secret, "artist:" + _query_text(label_for(artist_id)))
+                            artist_tracks.extend(select_tracks(artist_rows, blocked, target_count=3))
+                        mood_tracks = _collect_tracks(mood, client_id, client_secret, blocked, 600000) if mood else []
+                        if not artist_tracks and preferred:
+                            artist_tracks = select_tracks(_collect_tracks(preferred, client_id, client_secret, blocked, 600000), blocked, target_count=8)
+                        tracks = select_tracks(frequency_tracks + artist_tracks + mood_tracks, blocked, target_count=50)
                         if not tracks:
-                            raise SpotifyIntegrationError("Seçimlerinle eşleşen oynatılabilir parça bulunamadı.")
+                            raise SpotifyIntegrationError("Spotify kataloğunda seçiminle eşleşen frekans veya müzik kaydı bulunamadı.")
+                        duration = sum(int(track.get("duration_ms") or 0) for track in tracks)
+                        hz_note = ", ".join(str(int(value)) + " Hz" for value in selected_hz) or "frekans seçilmedi"
                         playlist = _create_playlist(client_id, client_secret,
                             "Spektral Nabız · Kişisel Akış",
-                            ("Duygu bildirimi ve sanatçı tercihlerine göre oluşturulan tek kişisel liste. " + frequency_note)[:300],
+                            ("Spotify kataloğundaki frekans kayıtları (" + hz_note + ") ve seçilen sanatçı/müzik tercihlerine göre oluşturuldu. " + frequency_note)[:300],
                             tracks, bool(st.session_state.get("sn_music_public", False)))
                     st.success(f"Listen hazır · {len(tracks)} parça · yaklaşık {duration // 60000} dakika.")
-                    st.link_button("Spotify'da aç", playlist["url"], width="stretch")
-                    if duration < 1800000:
-                        st.info("Eşleşen parçalar 30 dakikayı doldurmadı; daha fazla sanatçı veya tür seçebilirsin.")
+                    st.link_button("Spotify'da çal", playlist["url"], width="stretch")
+                    if missing_hz:
+                        st.warning("Spotify kataloğunda açıkça eşleşen kayıt bulunamadı: " + ", ".join(str(hz) + " Hz" for hz in missing_hz) + ". Bu frekanslar için sahte kayıt eklenmedi.")
+                    if not artist_tracks:
+                        st.info("Seçilen sanatçılar için uygun parça bulunamadı; eşleşen frekans ve tür kayıtları kullanıldı.")
                 except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
                     st.error(f"Liste oluşturulamadı: {exc}")
 
