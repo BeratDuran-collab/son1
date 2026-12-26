@@ -11,8 +11,8 @@ import plotly.graph_objects as go
 import streamlit as st
 
 
-BG = "#0d1014"
-GRID = "#29313b"
+BG = "#091321"
+GRID = "rgba(110,155,195,.16)"
 TEXT = "#dce2e9"
 MUTED = "#929daa"
 SILVER = "#c4ccd6"
@@ -20,7 +20,7 @@ ACCENT = "#9eabc0"
 # Soğuk krom / metalik gümüş paleti: parlak yüzey, koyu çelik tonları.
 SILVER_BRIGHT = "#F1F4F7"
 SILVER_LIGHT = "#DCE2E8"
-SILVER_PALETTE = ["#D9E0E7", "#AEB8C4", "#EEF2F6", "#929EAC", "#C4CDD7"]
+SILVER_PALETTE = ["#dce8f4", "#80b8e5", "#547fa6", "#aab7c6", "#eef3f8"]
 
 
 def _number(value: Any) -> float | None:
@@ -215,7 +215,7 @@ def _ecg_figure(
             x=time_axis[change_start:change_end + 1],
             y=samples[change_start:change_end + 1],
             mode="lines",
-            line={"color": "#7CFF8B", "width": 1.8},
+            line={"color": "#dce8f4", "width": 2.1},
             name="İşaretlenen değişim aralığı",
             hovertemplate="Zaman: %{x:.3f} sn<br>Örnek: %{y:.1f}<extra></extra>",
         ))
@@ -224,7 +224,7 @@ def _ecg_figure(
         x=time_axis,
         y=samples,
         mode="lines",
-        line={"color": "#c4ccd6", "width": 1.35},
+        line={"color": "#9bc9ed", "width": 1.55},
         name="EKG",
         hovertemplate="Zaman: %{x:.3f} sn<br>Örnek değeri: %{y:.1f}<extra></extra>",
     ))
