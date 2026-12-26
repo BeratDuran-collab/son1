@@ -377,7 +377,7 @@ def _render_pending() -> None:
            "adresine bir <b>doğrulama bağlantısı</b> gönderildi. Bağlantıya tıkladıktan sonra aşağıdaki düğmeye basın.")
     safe_email = escape(str(pend.get("email", "")))
     st.markdown(f"""<div class="auth-shell"><div class="auth-kicker">S P E K T R A L&nbsp; N A B I Z</div>
-    <div class="auth-heading">E-postanızı doğrulayın</div>
+    <div class="auth-heading" style="font-family:'Cormorant Garamond',Georgia,serif!important;font-style:normal!important;font-weight:400!important;">E-postanızı doğrulayın</div>
     <div class="auth-sub"><b>{safe_email}</b> {how}<br>Gelen kutusunda yoksa Spam/Önemsiz klasörünü kontrol edin.</div></div>""",
                 unsafe_allow_html=True)
     if st.session_state.get("auth_notice"):
@@ -444,7 +444,7 @@ def render_auth_gate():
     st.markdown("""
     <div class="auth-shell">
       <div class="auth-kicker">S P E K T R A L&nbsp; N A B I Z</div>
-      <div class="auth-heading">Hoş geldiniz</div>
+      <div class="auth-heading" style="font-family:'Cormorant Garamond',Georgia,serif!important;font-style:normal!important;font-weight:400!important;">Hoş geldiniz</div>
       <div class="auth-sub">Araştırma alanınıza güvenli şekilde devam edin.</div>
     </div>
     """, unsafe_allow_html=True)
