@@ -1376,10 +1376,10 @@ def render(cfg: dict, user: dict) -> None:
                 },
 
                 paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="#f3f6f8",
+                plot_bgcolor="#091321",
 
                 font={
-                    "color": "#2b3b48",
+                    "color": "#dce6f2",
                     "family": "Manrope, Arial, sans-serif"
                 },
 
