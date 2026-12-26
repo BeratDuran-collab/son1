@@ -1,4 +1,9 @@
-from music_personalization import build_query_plan, select_tracks
+from music_personalization import (
+    _signed_oauth_state,
+    _valid_oauth_state,
+    build_query_plan,
+    select_tracks,
+)
 
 
 def test_query_plan_respects_preferences_and_exclusions():
@@ -32,3 +37,26 @@ def test_select_tracks_deduplicates_and_excludes_artists():
 def test_select_tracks_caps_requested_limit():
     rows = [{"id": str(i), "uri": f"spotify:track:{i}", "artists": []} for i in range(60)]
     assert len(select_tracks(rows, [], 999)) == 50
+
+
+
+def test_select_tracks_targets_real_duration_and_keeps_track_cap():
+    rows = [
+        {
+            "id": str(i),
+            "uri": f"spotify:track:{i}",
+            "artists": [{"name": "Artist"}],
+            "duration_ms": 210000,
+        }
+        for i in range(20)
+    ]
+    result = select_tracks(rows, [], 50, 30 * 60 * 1000)
+    assert sum(row["duration_ms"] for row in result) >= 30 * 60 * 1000
+    assert len(result) <= 50
+
+
+def test_signed_oauth_state_survives_session_independent_validation():
+    state = _signed_oauth_state("test-client-secret")
+    assert _valid_oauth_state(state, "test-client-secret")
+    assert not _valid_oauth_state(state, "different-secret")
+    assert not _valid_oauth_state("invalid", "test-client-secret")
