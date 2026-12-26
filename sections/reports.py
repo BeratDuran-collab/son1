@@ -213,6 +213,47 @@ def render(uid: str) -> None:
     )
     indices = [item[0] for item in indexed]
 
+    # Her kayıt tek satırda: grup/katılımcı, BPM, duygu ve küçük EKG önizlemesi.
+    st.markdown("### Kayıtların hızlı görünümü")
+    current_user = st.session_state.get("auth_user") or {}
+    participant_name = str(current_user.get("name") or current_user.get("email") or "Katılımcı").strip()
+    for row_index, record in indexed:
+        group_name = str(record.get("Grup Adı") or f"Kayıt {row_index + 1}")
+        bpm_value = _number(record.get("BPM"))
+        emotion_value = str(record.get("Katılımcı Duygu Bildirimi") or "").strip()
+        if not emotion_value:
+            emotion_value = str(record.get("Duygu Kategorisi") or "Belirtilmedi")
+        row_cols = st.columns([1.55, 0.85, 1.35, 4.25], vertical_alignment="center")
+        with row_cols[0]:
+            st.markdown(f"**{escape(group_name)}**")
+            st.caption(escape(participant_name))
+        with row_cols[1]:
+            st.metric("BPM", f"{bpm_value:.0f}" if bpm_value is not None else "—")
+        with row_cols[2]:
+            st.markdown("**Duygu durumu**")
+            st.write(emotion_value[:90] if emotion_value else "Belirtilmedi")
+        with row_cols[3]:
+            mini_signal, mini_fs = _signal(record)
+            if mini_signal.size >= 2 and mini_fs > 0:
+                sample_idx = np.linspace(0, mini_signal.size - 1, min(180, mini_signal.size)).astype(int)
+                mini_times = sample_idx / mini_fs
+                mini_fig = go.Figure(go.Scattergl(
+                    x=mini_times, y=mini_signal[sample_idx], mode="lines",
+                    line={"color": "#78b5e7", "width": 1.5},
+                    hovertemplate="%{x:.2f} s · %{y:.1f} ADC<extra></extra>",
+                ))
+                mini_fig.update_layout(
+                    height=104, margin={"l": 4, "r": 4, "t": 4, "b": 4},
+                    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#091321",
+                    font={"color": "#dce6f2", "family": "Manrope, Arial, sans-serif"},
+                    showlegend=False, xaxis={"visible": False, "fixedrange": True},
+                    yaxis={"visible": False, "fixedrange": True},
+                )
+                st.plotly_chart(mini_fig, width="stretch", config={"displayModeBar": False}, key=f"history_mini_{record.get('Kayıt ID', row_index)}")
+            else:
+                st.caption("Bu kayıt için EKG önizlemesi bulunmuyor.")
+        st.divider()
+
     selected_default = st.session_state.get("history_selected_index")
     if selected_default not in indices:
         selected_default = indices[0]
