@@ -535,103 +535,186 @@ def _apply_profile(data: dict, catalog: dict) -> None:
 
 
 def render_personalization_panel(metrics: dict | None = None, recommendation=None) -> None:
-    """Compact music controls embedded in the existing Zeta/emotion card."""
+    """Tek Zeta kartı içinde sade duygu-müzik kişiselleştirme akışı."""
     client_id, client_secret, redirect_uri = _config()
     if client_id and client_secret and redirect_uri:
         _auth_callback(client_id, client_secret, redirect_uri)
-    notice = st.session_state.pop('sn_spotify_notice', None)
+
+    notice = st.session_state.pop("sn_spotify_notice", None)
     if notice:
-        (st.success if 'başarıyla' in notice.lower() else st.warning)(notice)
-    with st.expander('Kalp geçmişim'):
+        (st.success if "başarıyla" in notice.lower() else st.warning)(notice)
+
+    # Kalp geçmişi ana akışta yer kaplamaz; gelişmiş tercihler aşağıda ayrı ve kapalıdır.
+    with st.expander("Kalp geçmişim", expanded=False):
         _heart_profile(metrics)
-    st.markdown('#### Müzik')
-    st.caption('Duygunuza ve sevdiğiniz sanatçılara göre tek bir Spotify listesi hazırlayın.')
+
+    st.markdown("#### Müzik")
+    st.caption("Nasıl hissettiğini yaz, sevdiğin sanatçıyı seç; tek bir kişisel liste hazırlayalım.")
+
     if not client_id or not client_secret or not redirect_uri:
-        st.info('Spotify bağlantısı için Client ID, Client Secret ve Redirect URI değerlerini Streamlit Secrets bölümünde tanımlayın.')
+        st.info("Spotify bağlantısı henüz yapılandırılmamış. Client ID, Client Secret ve Redirect URI değerlerini Streamlit Secrets bölümüne ekleyin.")
         return
+
     connected = _user_token(client_id, client_secret)
     if connected:
-        st.success('Spotify bağlı')
-        if st.button('Bağlantıyı kes', key='sn_music_disconnect', type='secondary'):
-            st.session_state.pop('sn_spotify_user_token', None)
+        st.success("Spotify hesabın bağlı.")
+        if st.button("Bağlantıyı kes", key="sn_music_disconnect", type="secondary"):
+            st.session_state.pop("sn_spotify_user_token", None)
             st.rerun()
     else:
-        st.link_button('Spotify\'ı bağla', _auth_url(client_id, client_secret, redirect_uri), width='stretch')
-    catalog = st.session_state.setdefault('sn_music_artist_catalog', {})
+        st.link_button("Spotify hesabını bağla", _auth_url(client_id, client_secret, redirect_uri), width="stretch")
+
+    catalog = st.session_state.setdefault("sn_music_artist_catalog", {})
     if not isinstance(catalog, dict):
-        catalog = {}; st.session_state['sn_music_artist_catalog'] = catalog
-    with st.form('sn_music_artist_search_form', clear_on_submit=False):
-        query = st.text_input('Sanatçı', placeholder='Örn. Murda, Yanguzo, Sezen Aksu…', key='sn_music_artist_query_input')
-        submitted = st.form_submit_button('Sanatçı ara', use_container_width=True)
+        catalog = {}
+        st.session_state["sn_music_artist_catalog"] = catalog
+
+    with st.form("sn_music_artist_search_form", clear_on_submit=False):
+        query = st.text_input(
+            "Sevdiğin sanatçı",
+            placeholder="Örn. Murda, Yanguzo, Sezen Aksu",
+            key="sn_music_artist_query_input",
+            label_visibility="collapsed",
+        )
+        submitted = st.form_submit_button("Sanatçı ara", use_container_width=True)
+
     if submitted:
         cleaned = _query_text(query)
-        if len(cleaned) < 2: st.warning('En az iki karakter yazın.')
-        else: st.session_state['sn_music_artist_query'] = cleaned; st.session_state['sn_music_artist_offset'] = 0
-    active_query = str(st.session_state.get('sn_music_artist_query') or '')
+        if len(cleaned) < 2:
+            st.warning("Sanatçı adı en az iki karakter olmalı.")
+        else:
+            st.session_state["sn_music_artist_query"] = cleaned
+            st.session_state["sn_music_artist_offset"] = 0
+
+    active_query = str(st.session_state.get("sn_music_artist_query") or "")
     if active_query:
-        offset = max(0, min(990, int(st.session_state.get('sn_music_artist_offset', 0) or 0)))
+        offset = max(0, min(990, int(st.session_state.get("sn_music_artist_offset", 0) or 0)))
         try:
             result = _artist_search(client_id, client_secret, active_query, offset)
-            for artist in result: catalog[artist['id']] = artist
+            for artist in result:
+                catalog[artist["id"]] = artist
             if result:
-                st.caption('Arama sonuçları')
-                chosen = st.multiselect('Bu sonuçlardan sevdikleriniz', options=[x['id'] for x in result],
-                    format_func=lambda artist_id: catalog.get(artist_id, {}).get('name', artist_id), key='sn_music_search_selection')
-                existing = list(st.session_state.get('sn_music_liked_artist_ids', []))
-                st.session_state['sn_music_liked_artist_ids'] = list(dict.fromkeys(existing + chosen))
-                c1,c2=st.columns(2)
-                with c1:
-                    if st.button('Önceki', key='sn_music_prev', disabled=offset<=0, width='stretch'):
-                        st.session_state['sn_music_artist_offset']=max(0,offset-10); st.rerun()
-                with c2:
-                    if st.button('Daha fazla', key='sn_music_next', disabled=len(result)<10 or offset>=990, width='stretch'):
-                        st.session_state['sn_music_artist_offset']=min(990,offset+10); st.rerun()
-            else: st.info('Sanatçı bulunamadı; farklı bir yazım deneyin.')
-        except (requests.RequestException, SpotifyIntegrationError) as exc: st.warning(str(exc))
-    artist_ids=list(catalog)
-    label_for=lambda artist_id: str(catalog.get(str(artist_id),{}).get('name') or artist_id)
-    liked=st.multiselect('Seçtiğiniz sanatçılar', options=artist_ids, format_func=label_for, key='sn_music_liked_artist_ids')
-    st.selectbox('Nasıl bir müzik iyi gelir?', ['Sakinlik','Odak','Enerji','Dengeli','Kendi tercihlerim'], key='sn_music_goal')
-    with st.expander('Diğer tercihler'):
-        st.multiselect('Müzik türleri', options=list(GENRES), key='sn_music_liked_genres')
-        st.selectbox('Dil', ['Karışık','Türkçe','İngilizce'], key='sn_music_language')
-        st.text_input('Ek arama (isteğe bağlı)', key='sn_music_custom_terms', placeholder='Akustik, melankolik…')
-        st.multiselect('İstemediğim sanatçılar', options=artist_ids, format_func=label_for, key='sn_music_excluded_artist_ids')
-        st.multiselect('İstemediğim türler', options=list(GENRES), key='sn_music_excluded_genres')
-        st.checkbox('Spotify listem herkese açık olsun', key='sn_music_public', value=False)
-        payload=_profile_data(catalog, liked, st.session_state.get('sn_music_excluded_artist_ids', []))
-        st.download_button('Tercihleri indir', json.dumps(payload,ensure_ascii=False,indent=2), file_name='spektral_nabiz_muzik_profili.json', mime='application/json', use_container_width=True)
-        uploaded=st.file_uploader('Tercihleri yükle', type=['json'], key='sn_music_profile_upload')
-        if uploaded and st.button('Profili uygula', key='sn_music_apply_profile'):
+                selected_from_results = st.multiselect(
+                    "Arama sonuçlarından seç",
+                    options=[item["id"] for item in result],
+                    format_func=lambda artist_id: catalog.get(artist_id, {}).get("name", artist_id),
+                    key="sn_music_search_selection",
+                )
+                existing = list(st.session_state.get("sn_music_liked_artist_ids", []))
+                st.session_state["sn_music_liked_artist_ids"] = list(
+                    dict.fromkeys(existing + selected_from_results)
+                )
+                if len(result) >= 10 or offset > 0:
+                    left, right = st.columns(2)
+                    with left:
+                        if st.button("Önceki sonuçlar", key="sn_music_prev", disabled=offset <= 0, width="stretch"):
+                            st.session_state["sn_music_artist_offset"] = max(0, offset - 10)
+                            st.rerun()
+                    with right:
+                        if st.button("Sonraki sonuçlar", key="sn_music_next", disabled=len(result) < 10 or offset >= 990, width="stretch"):
+                            st.session_state["sn_music_artist_offset"] = min(990, offset + 10)
+                            st.rerun()
+            else:
+                st.caption("Sanatçı bulunamadı. Farklı bir yazım deneyebilirsin.")
+        except (requests.RequestException, SpotifyIntegrationError) as exc:
+            st.warning(str(exc))
+
+    artist_ids = list(catalog)
+    label_for = lambda artist_id: str(catalog.get(str(artist_id), {}).get("name") or artist_id)
+    liked = st.multiselect(
+        "Seçtiğin sanatçılar",
+        options=artist_ids,
+        format_func=label_for,
+        key="sn_music_liked_artist_ids",
+        placeholder="Henüz sanatçı seçilmedi",
+    )
+    st.selectbox(
+        "Şu an hangi müzik sana iyi gelir?",
+        ["Sakinlik", "Odak", "Enerji", "Dengeli", "Kendi tercihlerim"],
+        key="sn_music_goal",
+    )
+
+    with st.expander("İsteğe bağlı tercihler", expanded=False):
+        st.multiselect("Müzik türleri", options=list(GENRES), key="sn_music_liked_genres")
+        st.selectbox("Dil", ["Karışık", "Türkçe", "İngilizce"], key="sn_music_language")
+        st.text_input("Ek arama kelimeleri", key="sn_music_custom_terms", placeholder="Akustik, melankolik…")
+        st.multiselect("Hariç tutulacak sanatçılar", options=artist_ids, format_func=label_for, key="sn_music_excluded_artist_ids")
+        st.multiselect("Hariç tutulacak türler", options=list(GENRES), key="sn_music_excluded_genres")
+        st.checkbox("Çalma listem herkese açık olsun", key="sn_music_public", value=False)
+        profile = _profile_data(catalog, liked, st.session_state.get("sn_music_excluded_artist_ids", []))
+        st.download_button(
+            "Tercih profilini indir",
+            json.dumps(profile, ensure_ascii=False, indent=2),
+            file_name="spektral_nabiz_muzik_profili.json",
+            mime="application/json",
+            use_container_width=True,
+        )
+        uploaded = st.file_uploader("Kayıtlı tercih profilini yükle", type=["json"], key="sn_music_profile_upload")
+        if uploaded and st.button("Profili uygula", key="sn_music_apply_profile"):
             try:
-                raw=uploaded.getvalue()
-                if len(raw)>MAX_PROFILE_BYTES: raise ValueError('Tercih dosyası çok büyük.')
-                _apply_profile(json.loads(raw.decode('utf-8')),catalog); st.session_state['sn_music_artist_catalog']=catalog
-                st.success('Tercihler aktarıldı.'); st.rerun()
-            except (UnicodeDecodeError,json.JSONDecodeError,ValueError,TypeError) as exc: st.error(f'Profil yüklenemedi: {exc}')
-    if st.button('Kişisel listemi oluştur', key='sn_music_create_playlists', type='primary', use_container_width=True, disabled=not bool(connected)):
-        blocked=[label_for(x) for x in st.session_state.get('sn_music_excluded_artist_ids',[])]
-        preferred,mood=build_query_plan([label_for(x) for x in liked],st.session_state.get('sn_music_liked_genres',[]),
-            st.session_state.get('sn_music_excluded_genres',[]),str(st.session_state.get('sn_music_goal') or 'Dengeli'),
-            str(st.session_state.get('sn_music_language') or 'Karışık'),str(st.session_state.get('sn_music_custom_terms') or ''))
-        if not preferred and not mood: st.warning('Bir sanatçı veya müzik türü seçin.')
+                raw = uploaded.getvalue()
+                if len(raw) > MAX_PROFILE_BYTES:
+                    raise ValueError("Tercih dosyası çok büyük.")
+                _apply_profile(json.loads(raw.decode("utf-8")), catalog)
+                st.session_state["sn_music_artist_catalog"] = catalog
+                st.success("Tercihler aktarıldı.")
+                st.rerun()
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
+                st.error(f"Profil yüklenemedi: {exc}")
+
+    excluded = st.session_state.get("sn_music_excluded_artist_ids", [])
+    blocked = [label_for(item) for item in excluded]
+    if st.button(
+        "30 dakikalık listemi oluştur",
+        key="sn_music_create_playlists",
+        type="primary",
+        use_container_width=True,
+        disabled=not bool(connected),
+    ):
+        preferred, mood = build_query_plan(
+            [label_for(item) for item in liked],
+            st.session_state.get("sn_music_liked_genres", []),
+            st.session_state.get("sn_music_excluded_genres", []),
+            str(st.session_state.get("sn_music_goal") or "Dengeli"),
+            str(st.session_state.get("sn_music_language") or "Karışık"),
+            str(st.session_state.get("sn_music_custom_terms") or ""),
+        )
+        if not preferred and not mood:
+            st.warning("En az bir sanatçı veya müzik türü seç.")
         else:
             try:
-                with st.spinner('Yaklaşık 30 dakikalık tek liste hazırlanıyor…'):
-                    artists=_collect_tracks(preferred,client_id,client_secret,blocked,1800000)
-                    mood_tracks=_collect_tracks(mood,client_id,client_secret,blocked,1800000)
-                    combined=[]
-                    for i in range(max(len(artists),len(mood_tracks))):
-                        if i<len(artists): combined.append(artists[i])
-                        if i<len(mood_tracks): combined.append(mood_tracks[i])
-                    tracks=select_tracks(combined,blocked,50,1800000)
-                    duration=sum(int(x.get('duration_ms') or 0) for x in tracks)
-                    if not tracks: raise SpotifyIntegrationError('Tercihlerinizle eşleşen oynatılabilir parça bulunamadı.')
-                    row=_create_playlist(client_id,client_secret,'Spektral Nabız · Kişisel Akış',
-                        'Duygu bildirimi ve müzik tercihleriyle oluşturulan tek liste. Deneysel frekanslar Spotify parçasına eklenmez.',
-                        tracks,bool(st.session_state.get('sn_music_public',False)))
-                st.success(f'Tek listeniz hazır · {len(tracks)} parça · yaklaşık {duration//60000} dakika.')
-                st.link_button('Spotify’da aç',row['url'],width='stretch')
-                if duration<1800000: st.info('Eşleşen parçalar 30 dakikayı doldurmadı. Daha fazla sanatçı veya tür seçerek yeniden deneyin.')
-            except (requests.RequestException,SpotifyIntegrationError,TypeError,ValueError) as exc: st.error(f'Liste oluşturulamadı: {exc}')
-    st.caption('Frekans eşleştirmesi deneysel bir öneridir; Spotify şarkısına saf ton eklenmez. EKG tek başına duygu belirlemez.')
+                with st.spinner("Tek kişisel listen hazırlanıyor…"):
+                    artist_tracks = _collect_tracks(preferred, client_id, client_secret, blocked, 1800000)
+                    mood_tracks = _collect_tracks(mood, client_id, client_secret, blocked, 1800000)
+                    mixed = []
+                    # Sanatçı tercihleri ve duyguya uygun parçalar tek listede dengeli dağıtılır.
+                    for index in range(max(len(artist_tracks), len(mood_tracks))):
+                        if index < len(artist_tracks):
+                            mixed.append(artist_tracks[index])
+                        if index < len(mood_tracks):
+                            mixed.append(mood_tracks[index])
+                    tracks = select_tracks(mixed, blocked, 50, 1800000)
+                    duration = sum(int(track.get("duration_ms") or 0) for track in tracks)
+                    if not tracks:
+                        raise SpotifyIntegrationError("Seçimlerinle eşleşen oynatılabilir parça bulunamadı.")
+                    playlist = _create_playlist(
+                        client_id,
+                        client_secret,
+                        "Spektral Nabız · Kişisel Akış",
+                        "Kullanıcının duygu bildirimi ve sanatçı tercihleriyle oluşturulan tek kişisel liste.",
+                        tracks,
+                        bool(st.session_state.get("sn_music_public", False)),
+                    )
+                st.success(f"Listen hazır · {len(tracks)} parça · yaklaşık {duration // 60000} dakika.")
+                st.link_button("Spotify'da aç", playlist["url"], width="stretch")
+                if duration < 1800000:
+                    st.info("Spotify kataloğunda eşleşen parçalar 30 dakikayı doldurmadı. Bir sanatçı veya tür daha ekleyip tekrar deneyebilirsin.")
+            except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
+                st.error(f"Liste oluşturulamadı: {exc}")
+
+    # Spotify API, ticari parçaların içine özel saf ton eklemeye izin vermez.
+    frequency_note = ""
+    if isinstance(recommendation, dict):
+        frequency_note = str(recommendation.get("frequency_note") or "")
+    st.caption("Frekans eşleştirmesi ayrı bir deneysel ses uyaranı değildir ve Spotify şarkısına eklenmez; liste yalnızca Spotify kataloğundaki parçalardan oluşur. EKG tek başına duygu belirlemez.")
+

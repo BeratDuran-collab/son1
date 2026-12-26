@@ -188,7 +188,7 @@ def parse(original: str, awaiting_confirm: bool = False) -> Intent:
     self_ref = has_any(t, ("kendin", "kimsin", "zeta nedir", "sen kimsin", "kendini")) or "sen kimsin" in t
     site_ref = has_any(t, ("site", "proje", "sistem", "uygulama", "platform", "spektral", "nabiz"))
     music_ref = has_any(t, ("spotify", "playlist", "muzik", "sarkici", "sanatci", "calma listesi", "calma listem"))
-    if music_ref and has_any(t, ("nasil", "bagla", "baglan", "olustur", "sec", "ekle", "calma listesi", "calma listem", "frekans")):
+    if music_ref and has_any(t, ("nasil", "bagla", "baglan", "olustur", "sec", "secmek", "tercih", "ara", "ekle", "calma listesi", "calma listem", "frekans")):
         return Intent("explain_site", heard=heard)
     info = has_any(t, INFO_STEMS) or t.endswith("mi") or t.endswith("mu")
     freq_ref = has_any(t, ("frekans", "hertz", "hz", "solfej", "solfeggio", "ses dalga", "ses uyaran"))
