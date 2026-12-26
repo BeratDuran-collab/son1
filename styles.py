@@ -1076,3 +1076,93 @@ def apply_theme():
         CSS,
         unsafe_allow_html=True
     )
+
+
+# Hedefli metalik gümüş kart ve dik/italik olmayan Cormorant tipografi kuralları
+CSS = CSS.replace("</style>", r"""
+
+/* ---------- FREKANS REHBERİ + PROJE EKİBİ: METALİK GÜMÜŞ ---------- */
+.sn-frequency-card,
+.sn-member,
+.sn-advisor-card,
+.sn-quote-card{
+ position:relative;
+ isolation:isolate;
+ overflow:hidden;
+ border:1.5px solid #e5e9ee!important;
+ border-radius:9px;
+ background:
+  linear-gradient(112deg,transparent 0 24%,rgba(255,255,255,.72) 31%,transparent 39% 67%,rgba(255,255,255,.38) 74%,transparent 82%),
+  linear-gradient(145deg,#f5f7f9 0%,#c5cbd2 17%,#eef1f4 34%,#9ba3ad 51%,#dce1e6 68%,#aab2bc 84%,#f4f6f8 100%)!important;
+ color:#11151a!important;
+ box-shadow:inset 0 1px 0 #fff, inset 0 -12px 20px rgba(25,32,40,.16),0 10px 26px #0008!important;
+}
+.sn-frequency-card:before,
+.sn-member:before,
+.sn-advisor-card:before,
+.sn-quote-card:before{
+ content:"";
+ position:absolute;
+ inset:0;
+ z-index:-1;
+ pointer-events:none;
+ background:linear-gradient(118deg,transparent 12%,rgba(255,255,255,.52) 27%,transparent 43%,rgba(255,255,255,.18) 68%,transparent 82%);
+}
+.sn-frequency-card,
+.sn-frequency-card *,
+.sn-member,
+.sn-member *,
+.sn-advisor-card,
+.sn-advisor-card *,
+.sn-quote-card,
+.sn-quote-card *{
+ font-family:'Cormorant Garamond',Georgia,serif!important;
+ font-style:normal!important;
+ color:#11151a!important;
+ text-shadow:0 1px 0 rgba(255,255,255,.5);
+}
+.sn-frequency-card{padding:18px 20px;margin:0 0 14px;min-height:220px}
+.sn-frequency-card .sn-hz{
+ display:inline-block;
+ font-size:2.25rem;
+ font-weight:600;
+ letter-spacing:.035em;
+ color:#11151a!important;
+ background:none!important;
+ -webkit-text-fill-color:#11151a!important;
+}
+.sn-frequency-card .sn-chip{
+ color:#11151a!important;
+ background:linear-gradient(145deg,#f8fafb,#aab2bc 55%,#e8ebef)!important;
+ border:1px solid #7e8792;
+ font-family:'Cormorant Garamond',Georgia,serif!important;
+ font-size:.88rem;
+}
+.sn-frequency-card p{
+ color:#171b20!important;
+ font-size:1.12rem;
+ line-height:1.42;
+ margin:.48rem 0;
+}
+.sn-frequency-card p b{font-weight:700;color:#080b0e!important}
+.sn-members{align-items:stretch}
+.sn-member{padding:16px 18px;min-height:160px}
+.sn-member-name{font-size:1.65rem;font-weight:700;color:#101419!important;background:none!important;-webkit-text-fill-color:#101419!important}
+.sn-member-role{font-size:1.05rem;font-weight:600;letter-spacing:.04em;color:#242a31!important;text-transform:none}
+.sn-member p{font-size:1.08rem;line-height:1.42;color:#20262d!important}
+.sn-advisor-card{margin:16px auto 0;padding:12px 20px;max-width:620px}
+.sn-advisor-card span{display:block;font-size:.98rem;font-weight:600;letter-spacing:.04em;color:#252b32!important}
+.sn-advisor-card b{display:block;font-size:1.55rem;font-weight:700;color:#101419!important}
+.sn-quote-card{margin:16px auto 0;padding:18px 22px;max-width:900px}
+.sn-quote-card .sn-quote{margin:0 auto 4px;font-size:1.8rem;line-height:1.3;color:#101419!important;background:none!important;-webkit-text-fill-color:#101419!important}
+.sn-quote-card .sn-quote small{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:1.05rem;font-style:normal!important;letter-spacing:.06em;color:#252b32!important;-webkit-text-fill-color:#252b32!important}
+.sn-footer-title{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:1.3rem;letter-spacing:.2em;color:#d7dce2}
+.sn-disclaimer{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:.95rem;color:#aeb6c0}
+@media(max-width:600px){
+ .sn-frequency-card{padding:15px;min-height:0}
+ .sn-frequency-card .sn-hz{font-size:1.9rem}
+ .sn-member{min-height:0}
+ .sn-quote-card .sn-quote{font-size:1.45rem}
+}
+
+</style>""")
