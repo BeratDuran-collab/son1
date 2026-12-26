@@ -753,7 +753,7 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
         st.text_area(
             "Duygu bildiriminiz",
             key="zeta_self_report_text",
-            height=105,
+            height=82,
             placeholder=(
                 "Örneğin: Şu anda biraz gerginim ve endişeli hissediyorum..."
             ),
@@ -761,7 +761,7 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
         )
 
         if st.button(
-            "Duygu durumumu değerlendir",
+            "Değerlendir",
             key="evaluate_self_report",
             type="primary",
             width="stretch"
@@ -785,7 +785,6 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
             if emotion_result.get("status") == "ok":
 
                 selected_label = emotion_result["label"]
-                selected_hz = int(emotion_result["hz"])
 
                 st.markdown("#### Zeta'nın duygu değerlendirmesi")
 
@@ -809,16 +808,10 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
                 for item in emotion_data["immediate"]:
                     st.markdown(f"- {item}")
 
-                st.caption(
-                    f"Deneysel ses eşleştirmesi: {selected_hz} Hz. "
-                    "Bu değer Spotify parçasının içine eklenmez ve kanıtlanmış bir tedavi değildir."
-                )
-
-                # Günlük yaşam önerileri
-                st.markdown("#### Günlük yaşam önerileri")
-
-                for item in emotion_data["daily"]:
-                    st.markdown(f"- {item}")
+                # Günlük öneriler ana akışı uzatmaz; ihtiyaç halinde açılır.
+                with st.expander("Günlük öneriler", expanded=False):
+                    for item in emotion_data["daily"]:
+                        st.markdown(f"- {item}")
 
             else:
 
@@ -838,8 +831,8 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
             )
 
         st.caption(
-            "Bilimsel not: Duygu bildirimi öznel beyana dayanır. EKG tek başına duygu belirlemez; "
-            "frekans eşleştirmeleri deneysel öneridir, tanı veya tedavi değildir."
+            "Duygu bildirimi öznel beyana dayanır; EKG tek başına duygu tanısı koymaz. "
+            "Bu alan destekleyici bir deneysel öneri sunar, tanı veya tedavi değildir."
         )
 
         # Duygu bildirimi ve kişisel müzik aynı ana kartta sunulur.
