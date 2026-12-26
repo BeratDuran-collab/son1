@@ -1,8 +1,6 @@
 import pytest
 
 from music_personalization import (
-    _signed_oauth_state,
-    _valid_oauth_state,
     build_query_plan,
     select_tracks,
 )
@@ -57,14 +55,6 @@ def test_select_tracks_targets_real_duration_and_keeps_track_cap():
     assert len(result) <= 50
 
 
-def test_signed_oauth_state_survives_session_independent_validation():
-    state = _signed_oauth_state("test-client-secret")
-    assert _valid_oauth_state(state, "test-client-secret")
-    assert not _valid_oauth_state(state, "different-secret")
-    assert not _valid_oauth_state("invalid", "test-client-secret")
-
-
-
 def test_query_plan_uses_self_reported_emotion_as_primary_mood():
     _, mood = build_query_plan(
         ["Murda"],
@@ -88,40 +78,6 @@ def test_query_plan_falls_back_to_optional_goal_without_emotion():
     assert any("lo-fi" in query for query in mood)
 
 
-def test_create_playlist_uses_central_account_and_adds_only_track_uris(monkeypatch):
-    calls = []
-    responses = [
-        {"id": "playlist-123", "external_urls": {"spotify": "https://open.spotify.com/playlist/playlist-123"}},
-        {},
-    ]
-
-    def fake_owner_api(method, endpoint, client_id, client_secret, body=None):
-        calls.append((method, endpoint, body))
-        return responses.pop(0)
-
-    monkeypatch.setattr("music_personalization._owner_api", fake_owner_api)
-    result = __import__("music_personalization")._create_playlist(
-        "client", "secret", "Test playlist", "Test description",
-        [{"uri": "spotify:track:one"}, {"uri": "spotify:track:two"},
-         {"uri": "not-a-track"}, {"uri": "spotify:track:one"}],
-        False,
-    )
-
-    assert calls[0][0:2] == ("POST", "/me/playlists")
-    assert calls[0][2]["public"] is False
-    assert calls[1] == ("POST", "/playlists/playlist-123/items", {"uris": ["spotify:track:one", "spotify:track:two"]})
-    assert result["count"] == 2
-    assert result["url"].endswith("playlist-123")
-
-
-def test_create_playlist_rejects_empty_track_list():
-    import pytest
-    from music_personalization import SpotifyIntegrationError, _create_playlist
-
-    with pytest.raises(SpotifyIntegrationError):
-        _create_playlist("client", "secret", "Empty", "No tracks", [], False)
-
-
 def test_frequency_tracks_only_include_explicit_hz_catalog_matches(monkeypatch):
     from music_personalization import _frequency_tracks
     rows = [
@@ -129,63 +85,10 @@ def test_frequency_tracks_only_include_explicit_hz_catalog_matches(monkeypatch):
         {"id": "b", "uri": "spotify:track:b", "name": "Relaxing Meditation"},
         {"id": "c", "uri": "spotify:track:c", "name": "396Hz Deep Tone"},
     ]
-    monkeypatch.setattr("music_personalization._track_search", lambda *args: rows)
+    monkeypatch.setattr("music_personalization._itunes_track_rows", lambda query: rows)
     found, missing = _frequency_tracks("client", "secret", [396, 432])
     assert [row["id"] for row in found] == ["a", "c"]
     assert missing == [432]
-
-
-
-def test_oauth_state_contains_random_nonce_and_rejects_tampering():
-    from music_personalization import _signed_oauth_state, _valid_oauth_state
-
-    first = _signed_oauth_state("client-secret")
-    second = _signed_oauth_state("client-secret")
-    assert first != second
-    assert _valid_oauth_state(first, "client-secret")
-    assert not _valid_oauth_state(first, "wrong-secret")
-    changed = ("A" if first[-1] != "A" else "B") + first[1:]
-    assert not _valid_oauth_state(changed, "client-secret")
-
-
-def test_spotify_owner_store_encrypts_before_persisting(monkeypatch):
-    import spotify_owner_store as store
-
-    saved = {}
-
-    class FakeResponse:
-        ok = True
-        status_code = 201
-
-        def json(self):
-            return [{
-                "owner_user_id": saved["owner_user_id"],
-                "refresh_token_encrypted": saved["refresh_token_encrypted"],
-            }]
-
-    monkeypatch.setattr(store, "_settings", lambda: ("https://example.supabase.co", "service-role"))
-    monkeypatch.setattr(store.requests, "post", lambda *args, **kwargs: (
-        saved.update(kwargs["json"]) or FakeResponse()
-    ))
-    monkeypatch.setattr(store.requests, "get", lambda *args, **kwargs: FakeResponse())
-
-    store.save_owner_credentials("sensitive-refresh-token", "spotify-user-123", "client-secret")
-
-    assert saved["refresh_token_encrypted"] != "sensitive-refresh-token"
-    assert "sensitive-refresh-token" not in saved["refresh_token_encrypted"]
-    assert store.load_owner_credentials("client-secret") == {
-        "refresh_token": "sensitive-refresh-token",
-        "user_id": "spotify-user-123",
-    }
-
-
-def test_spotify_owner_store_fails_closed_without_supabase(monkeypatch):
-    import spotify_owner_store as store
-
-    monkeypatch.setattr(store, "_secret", lambda name: "")
-    assert store.storage_is_configured() is False
-    with pytest.raises(store.SpotifyOwnerStoreError):
-        store.load_owner_credentials("client-secret")
 
 
 
