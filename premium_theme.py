@@ -74,14 +74,10 @@ html,body,[data-testid="stApp"],.stApp{
  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 28px rgba(0,0,0,.48)!important;
 }
 [data-testid="stMetric"]{
- border:1px solid rgba(181,207,232,.48)!important;
- border-radius:14px!important;
- overflow:hidden;
- background:
-  linear-gradient(145deg,rgba(216,230,244,.16),transparent 30%),
-  linear-gradient(155deg,#23364a 0%,#101c2a 44%,#0b111a 100%)!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.22),
-  inset 0 -13px 20px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.36)!important;
+ position:relative;overflow:hidden;padding:14px 16px!important;
+ border:1px solid #f0f2f5!important;border-radius:7px!important;
+ background:linear-gradient(150deg,#eceff2 0%,#c3c8ce 22%,#8e949d 48%,#b9bec6 70%,#7b828b 100%)!important;
+ box-shadow:inset 0 1px 0 #fff,inset 0 -12px 20px rgba(0,0,0,.12),0 8px 22px rgba(0,0,0,.55)!important;
 }
 /* Arşivdeki özgün kart dili: Manrope gövde metni, Cormorant başlıklar ve nötr krom kenarlar. */
 .sn-footer{text-align:center!important;padding:26px 22px 18px!important;border-radius:10px!important}
@@ -140,14 +136,11 @@ html,body,[data-testid="stApp"],.stApp{
 }
 .stButton>button,.stDownloadButton>button,[data-testid="stLinkButton"] a,
 [data-testid="stFormSubmitButton"]>button{
- min-height:2.55rem;border:1px solid transparent!important;border-radius:13px!important;
- color:#edf4fb!important;
- background:
-  linear-gradient(145deg,rgba(228,241,253,.16),transparent 32%),
-  linear-gradient(155deg,#315577 0%,#142b43 42%,#0a1726 100%) padding-box,
-  var(--sn-blue-metal) border-box!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.24),
-  inset 0 -9px 16px rgba(0,0,0,.28),0 6px 17px rgba(0,0,0,.34)!important;
+ min-height:2.45rem;border:1px solid #f4f6f8!important;border-radius:5px!important;
+ color:#0c0e11!important;
+ background:linear-gradient(150deg,#eceff2 0%,#c3c8ce 22%,#8e949d 48%,#b9bec6 70%,#7b828b 100%)!important;
+ box-shadow:inset 0 1px 0 #fff,0 5px 16px rgba(0,0,0,.58)!important;
+ font-weight:500!important;letter-spacing:.04em!important;
  transition:transform .16s ease,border-color .16s ease,filter .16s ease;
 }
 .stButton>button:hover,.stDownloadButton>button:hover,[data-testid="stLinkButton"] a:hover{
@@ -157,9 +150,9 @@ html,body,[data-testid="stApp"],.stApp{
 .stButton>button:active,.stDownloadButton>button:active{transform:translateY(0)}
 [data-testid="stMain"] input,[data-testid="stMain"] textarea,
 [data-testid="stMain"] [data-baseweb="select"]>div{
- background:linear-gradient(145deg,#172332,#0b121b)!important;
- color:#edf4fb!important;border-color:rgba(130,164,195,.62)!important;
- border-radius:12px!important;
+ background:linear-gradient(160deg,#1d2024,#0f1113)!important;
+ color:#eceff2!important;border:1px solid #565e68!important;
+ border-radius:5px!important;
 }
 [data-testid="stMain"] input:focus,[data-testid="stMain"] textarea:focus{
  border-color:#83b9e3!important;
@@ -167,8 +160,8 @@ html,body,[data-testid="stApp"],.stApp{
 }
 [data-testid="stExpander"] summary,[data-testid="stExpander"] summary:hover{border-radius:14px!important}
 [data-testid="stAlert"]{
- border-radius:13px!important;border:1px solid rgba(133,169,201,.48)!important;
- background:linear-gradient(145deg,rgba(33,52,72,.92),rgba(12,20,30,.96))!important;
+ border-radius:7px!important;border:1px solid #646c76!important;
+ background:linear-gradient(160deg,#23272c,#131518)!important;
 }
 h1,h2,h3{color:#e9f0f7!important}
 a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
