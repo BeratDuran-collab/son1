@@ -28,9 +28,11 @@ function init(id){
  retryCount=0;
  if(rendered&&clientId===id)return;
  clientId=id;rendered=true;
- google.accounts.id.initialize({client_id:id,callback:onCredential,auto_select:false,cancel_on_tap_outside:true});
+ google.accounts.id.initialize({client_id:id,callback:onCredential,auto_select:true,cancel_on_tap_outside:true});
  google.accounts.id.renderButton(document.getElementById('googleBtn'),{theme:'filled_black',size:'large',shape:'rectangular',text:'continue_with',width:320,logo_alignment:'left'});
  document.getElementById('note').textContent='';resize();
+  // Recognize returning users who have already approved Google sign-in.
+  google.accounts.id.prompt();
 }
 window.addEventListener('message',event=>{
  const data=event.data||{};

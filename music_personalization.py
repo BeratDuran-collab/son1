@@ -17,7 +17,9 @@ import numpy as np
 import plotly.graph_objects as go
 import requests
 import streamlit as st
+from cryptography.fernet import Fernet, InvalidToken
 
+from database import get_profile, update_profile
 from content import FREQ_BY_HZ, FREQUENCIES
 
 API = "https://api.spotify.com/v1"
@@ -65,6 +67,43 @@ def _secret(key: str) -> str:
 
 def _config() -> tuple[str, str, str]:
     return _secret("SPOTIFY_CLIENT_ID"), _secret("SPOTIFY_CLIENT_SECRET"), _secret("SPOTIFY_REDIRECT_URI")
+
+
+def _spotify_fernet(client_secret: str) -> Fernet:
+    """Derive a per-app encryption key without storing Spotify tokens in plaintext."""
+    digest = hashlib.sha256(("spektral-nabiz:spotify-refresh:v1:" + client_secret).encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(digest))
+
+
+def _persist_refresh_token(refresh_token: str, client_secret: str) -> None:
+    uid = str(st.session_state.get("sn_spotify_owner_uid") or "")
+    firebase_token = str(st.session_state.get("sn_spotify_firebase_token") or "")
+    if not uid or not firebase_token or not refresh_token:
+        raise SpotifyIntegrationError("Spotify bağlantısını kalıcı kaydetmek için Spektral Nabız oturumu gerekli.")
+    encrypted = _spotify_fernet(client_secret).encrypt(refresh_token.encode("utf-8")).decode("ascii")
+    update_profile(uid, firebase_token, {"spotify_refresh_token_enc": encrypted})
+    st.session_state["sn_spotify_restore_checked_uid"] = uid
+
+
+def _restore_saved_refresh_token(client_secret: str) -> bool:
+    uid = str(st.session_state.get("sn_spotify_owner_uid") or "")
+    firebase_token = str(st.session_state.get("sn_spotify_firebase_token") or "")
+    if not uid or not firebase_token:
+        return False
+    if st.session_state.get("sn_spotify_restore_checked_uid") == uid:
+        return isinstance(st.session_state.get("sn_spotify_user_token"), dict)
+    st.session_state["sn_spotify_restore_checked_uid"] = uid
+    profile = get_profile(uid, firebase_token)
+    encrypted = str(profile.get("spotify_refresh_token_enc") or "")
+    if not encrypted:
+        return False
+    try:
+        refresh = _spotify_fernet(client_secret).decrypt(encrypted.encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError, UnicodeError):
+        st.session_state["sn_spotify_notice"] = "Kayıtlı Spotify bağlantısı doğrulanamadı. Lütfen hesabı yeniden bağlayın."
+        return False
+    st.session_state["sn_spotify_user_token"] = {"access_token": "", "refresh_token": refresh, "expires_at": 0}
+    return True
 
 
 def _payload(response: requests.Response) -> dict:
@@ -217,7 +256,11 @@ def _auth_callback(client_id: str, client_secret: str, redirect_uri: str) -> Non
             raise SpotifyIntegrationError('Spotify kullanıcı token yanıtı eksik.')
         st.session_state['sn_spotify_user_token'] = {'access_token': access, 'refresh_token': refresh,
             'expires_at': time.time() + max(60, int(data.get('expires_in') or 3600)) - 60}
-        st.session_state['sn_spotify_notice'] = 'Spotify hesabı başarıyla bağlandı.'
+        try:
+            _persist_refresh_token(refresh, client_secret)
+            st.session_state['sn_spotify_notice'] = 'Spotify hesabı başarıyla bağlandı ve güvenli biçimde kaydedildi.'
+        except Exception as exc:
+            st.session_state['sn_spotify_notice'] = f'Spotify bağlandı ancak kalıcı kaydedilemedi: {str(exc)[:180]}'
     except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
         st.session_state['sn_spotify_notice'] = f'Spotify bağlantısı başarısız: {exc}'
     finally:
@@ -250,11 +293,19 @@ def _refresh_token(client_id: str, client_secret: str) -> str:
         token_data["refresh_token"] = str(data["refresh_token"])
     token_data["expires_at"] = time.time() + max(60, int(data.get("expires_in") or 3600)) - 60
     st.session_state["sn_spotify_user_token"] = token_data
+    if token_data.get("refresh_token"):
+        try:
+            _persist_refresh_token(str(token_data["refresh_token"]), client_secret)
+        except Exception as exc:
+            st.session_state["sn_spotify_notice"] = f"Spotify oturumu yenilendi ancak kalıcı kayıt güncellenemedi: {str(exc)[:160]}"
     return access
 
 
 def _user_token(client_id: str, client_secret: str) -> str | None:
     data = st.session_state.get("sn_spotify_user_token")
+    if not isinstance(data, dict):
+        _restore_saved_refresh_token(client_secret)
+        data = st.session_state.get("sn_spotify_user_token")
     if not isinstance(data, dict):
         return None
     if data.get("access_token") and float(data.get("expires_at") or 0) > time.time() + 45:
@@ -391,12 +442,8 @@ def _create_playlist(client_id: str, client_secret: str, name: str, description:
     uris = [str(row.get("uri") or "") for row in tracks[:50] if str(row.get("uri") or "").startswith("spotify:track:")]
     if not uris:
         raise SpotifyIntegrationError("Tercihlerle eşleşen oynatılabilir parça bulunamadı.")
-    profile = _user_api("GET", "/me", client_id, client_secret)
-    user_id = str(profile.get("id") or "")
-    if not user_id:
-        raise SpotifyIntegrationError("Spotify kullanıcı profili kimliği alınamadı.")
     playlist = _user_api(
-        "POST", f"/users/{user_id}/playlists", client_id, client_secret,
+        "POST", "/me/playlists", client_id, client_secret,
         {"name": name[:100], "description": description[:300], "public": bool(public)},
     )
     playlist_id = str(playlist.get("id") or "")
@@ -556,9 +603,14 @@ def _apply_profile(data: dict, catalog: dict) -> None:
     st.session_state["sn_music_public"] = bool(data.get("playlist_public", False))
 
 
-def render_personalization_panel(metrics: dict | None = None, recommendation=None) -> None:
+def render_personalization_panel(metrics: dict | None = None, recommendation=None, user: dict | None = None) -> None:
     """Duygu ve Spotify tercihlerini Zeta ana kartında kompakt sunar."""
     client_id, client_secret, redirect_uri = _config()
+    user = user if isinstance(user, dict) else {}
+    st.session_state["sn_spotify_owner_uid"] = str(user.get("uid") or "")
+    st.session_state["sn_spotify_firebase_token"] = str(st.session_state.get("auth_token") or "")
+    if client_id and client_secret:
+        _restore_saved_refresh_token(client_secret)
     if client_id and client_secret and redirect_uri:
         _auth_callback(client_id, client_secret, redirect_uri)
 
@@ -568,6 +620,15 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             (st.success if "başarıyla" in notice.lower() else st.warning)(notice)
 
         st.markdown("#### Spotify")
+        frequency_result = st.session_state.get("zeta_self_report_result") or {}
+        frequency_note = ""
+        if isinstance(frequency_result, dict) and frequency_result.get("status") == "ok":
+            frequency_hz = int(frequency_result.get("hz") or 0)
+            frequency_label = str(frequency_result.get("label") or "Duygu bildirimi")
+            if frequency_hz > 0:
+                frequency_note = f"Frekans referansı: {frequency_hz} Hz ({frequency_label})."
+                st.markdown(f"**Frekans referansı · {frequency_hz} Hz**")
+                st.caption("Parçalar duygu bildiriminin müzikal temaları ve seçtiğin sanatçıya göre eşleştirilir. Hz değeri Spotify şarkısına eklenmez; ayrı bir ses bileşeni değildir.")
         if not client_id or not client_secret or not redirect_uri:
             st.info("Spotify bağlantısı henüz yapılandırılmamış. Gerekli değerleri Streamlit Secrets bölümünden ekleyin.")
             return
@@ -581,6 +642,14 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             if connected:
                 if st.button("Bağlantıyı kes", key="sn_music_disconnect", type="secondary", use_container_width=True):
                     st.session_state.pop("sn_spotify_user_token", None)
+                    uid = str(st.session_state.get("sn_spotify_owner_uid") or "")
+                    firebase_token = str(st.session_state.get("sn_spotify_firebase_token") or "")
+                    if uid and firebase_token:
+                        try:
+                            update_profile(uid, firebase_token, {"spotify_refresh_token_enc": ""})
+                        except Exception as exc:
+                            st.warning(f"Yerel bağlantı kesildi; kayıtlı bağlantı kaldırılamadı: {str(exc)[:120]}")
+                    st.session_state["sn_spotify_restore_checked_uid"] = uid
                     st.rerun()
             else:
                 st.link_button("Spotify'a bağlan", _auth_url(client_id, client_secret, redirect_uri), width="stretch")
@@ -700,7 +769,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                             raise SpotifyIntegrationError("Seçimlerinle eşleşen oynatılabilir parça bulunamadı.")
                         playlist = _create_playlist(client_id, client_secret,
                             "Spektral Nabız · Kişisel Akış",
-                            "Duygu bildirimi ve sanatçı tercihlerine göre oluşturulan tek kişisel liste.",
+                            ("Duygu bildirimi ve sanatçı tercihlerine göre oluşturulan tek kişisel liste. " + frequency_note)[:300],
                             tracks, bool(st.session_state.get("sn_music_public", False)))
                     st.success(f"Listen hazır · {len(tracks)} parça · yaklaşık {duration // 60000} dakika.")
                     st.link_button("Spotify'da aç", playlist["url"], width="stretch")

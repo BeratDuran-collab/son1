@@ -549,7 +549,7 @@ def finish_measurement(
 # TEK METALİK GÜMÜŞ KUTU
 # ---------------------------------------------------------------------
 
-def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
+def _render_zeta_emotion_box(reco, change_info: dict | None = None, user: dict | None = None) -> None:
     """
     Fizyolojik değerlendirme, duygu girişi ve bütün önerileri
     tek bir Streamlit metalik kutusu içinde gösterir.
@@ -743,7 +743,7 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
         )
 
         # Duygu bildirimi ve kişisel müzik aynı ana kartta sunulur.
-        render_personalization_panel(None, reco)
+        render_personalization_panel(None, reco, user=user)
 
 
 # ---------------------------------------------------------------------
@@ -1498,7 +1498,7 @@ def render(cfg: dict, user: dict) -> None:
         # BÜTÜN ZETA / DUYGU İÇERİĞİ TEK KUTUDA
         # ---------------------------------------------------------
 
-        _render_zeta_emotion_box(reco, change_info)
+        _render_zeta_emotion_box(reco, change_info, user)
 
         # ---------------------------------------------------------
         # ÖLÇÜMÜ BİTİR
