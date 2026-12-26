@@ -144,8 +144,8 @@ def apply_premium_theme() -> None:
             layout=go.Layout(
                 font={"family": "Manrope, Arial, sans-serif", "color": "#26333e"},
                 paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="#091321",
-                colorway=["#b8c3ce", "#36b3cb", "#6c879c", "#8799a8", "#1b6c87"],
+                plot_bgcolor="#eef2f5",
+                colorway=["#7f8e9b", "#1aa5bb", "#536d83", "#a4b2be", "#236b82"],
                 hoverlabel={"bgcolor": "#122033", "bordercolor": "#7595b3", "font": {"color": "#eef5fc"}},
                 xaxis={"gridcolor": "rgba(110,155,195,.14)", "zerolinecolor": "rgba(160,190,220,.28)"},
                 yaxis={"gridcolor": "rgba(110,155,195,.14)", "zerolinecolor": "rgba(160,190,220,.28)"},
