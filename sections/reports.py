@@ -121,7 +121,7 @@ def _make_signal_figure(signal: np.ndarray, fs: float, record: dict | None = Non
         height=420,
         margin={"l": 18, "r": 18, "t": 22, "b": 22},
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="#090c10",
+        plot_bgcolor="#0e1115",
         font={"color": "#dce2e9", "family": "Manrope, Arial, sans-serif"},
         xaxis_title="Zaman (s)",
         yaxis_title="EKG genliği (ADC)",
@@ -239,13 +239,13 @@ def render(uid: str) -> None:
                 mini_times = sample_idx / mini_fs
                 mini_fig = go.Figure(go.Scattergl(
                     x=mini_times, y=mini_signal[sample_idx], mode="lines",
-                    line={"color": "#78b5e7", "width": 1.5},
+                    line={"color": "#d5dae1", "width": 1.5},
                     hovertemplate="%{x:.2f} s · %{y:.1f} ADC<extra></extra>",
                 ))
                 mini_fig.update_layout(
                     height=104, margin={"l": 4, "r": 4, "t": 4, "b": 4},
                     paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#090c10",
-                    font={"color": "#dce6f2", "family": "Manrope, Arial, sans-serif"},
+                    font={"color": "#e5e7eb", "family": "Manrope, Arial, sans-serif"},
                     showlegend=False, xaxis={"visible": False, "fixedrange": True},
                     yaxis={"visible": False, "fixedrange": True},
                 )
@@ -314,10 +314,10 @@ def render(uid: str) -> None:
             start_s = _number(selected.get("Fizyolojik Değişim Başlangıç (sn)"))
             end_s = _number(selected.get("Fizyolojik Değişim Bitiş (sn)"))
             st.markdown(
-                "<div style='border:1px solid rgba(112,183,232,.68);border-left:4px solid #aeb8c6;"
-                "border-radius:10px;padding:12px 14px;background:rgba(42,105,158,.14);'>"
+                "<div style='border:1px solid rgba(195,203,212,.55);border-left:4px solid #aeb8c6;"
+                "border-radius:10px;padding:12px 14px;background:rgba(190,198,208,.10);'>"
                 "<div style='color:#a9d8f5;font-weight:700;'>Fizyolojik değişim işaretlendi</div>"
-                "<div style='color:#e8eee4;margin-top:5px;'>Grafikte safir-mavi bölüm, "
+                "<div style='color:#e8eee4;margin-top:5px;'>Grafikte gümüş vurgulu bölüm, "
                 "önceki başlangıç aralığına göre algılanan değişim bölgesidir.</div></div>",
                 unsafe_allow_html=True,
             )
