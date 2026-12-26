@@ -585,7 +585,7 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
             border: 1px solid #8d98a5 !important;
             border-radius: 10px !important;
 
-            font-family: Manrope, Arial, sans-serif !important;
+            font-family: Cormorant Garamond, Arial, sans-serif !important;
             font-size: 14px !important;
             font-weight: 500 !important;
 
@@ -613,19 +613,19 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
         div[data-testid="stVerticalBlockBorderWrapper"] h3,
         div[data-testid="stVerticalBlockBorderWrapper"] h4 {
             color: #edf0f4 !important;
-            font-family: Manrope, Arial, sans-serif !important;
+            font-family: Cormorant Garamond, Arial, sans-serif !important;
         }
 
         div[data-testid="stVerticalBlockBorderWrapper"] p,
         div[data-testid="stVerticalBlockBorderWrapper"] li {
             color: #d0d6de;
-            font-family: Manrope, Arial, sans-serif !important;
+            font-family: Cormorant Garamond, Arial, sans-serif !important;
         }
 
         /* Kutunun içindeki butonlar */
         div[data-testid="stVerticalBlockBorderWrapper"] button {
             border-radius: 9px !important;
-            font-family: Manrope, Arial, sans-serif !important;
+            font-family: Cormorant Garamond, Arial, sans-serif !important;
             font-weight: 600 !important;
         }
 
@@ -1506,7 +1506,7 @@ def render(cfg: dict, user: dict) -> None:
 
                 font={
                     "color": "#e5e7eb",
-                    "family": "Manrope, Arial, sans-serif"
+                    "family": "Cormorant Garamond, Arial, sans-serif"
                 },
 
                 xaxis_title=(
