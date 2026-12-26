@@ -89,7 +89,6 @@ def test_query_plan_falls_back_to_optional_goal_without_emotion():
 def test_create_playlist_uses_authenticated_user_and_adds_only_track_uris(monkeypatch):
     calls = []
     responses = [
-        {"id": "spotify-user"},
         {"id": "playlist-123", "external_urls": {"spotify": "https://open.spotify.com/playlist/playlist-123"}},
         {},
     ]
@@ -109,10 +108,9 @@ def test_create_playlist_uses_authenticated_user_and_adds_only_track_uris(monkey
         False,
     )
 
-    assert calls[0] == ("GET", "/me", None)
-    assert calls[1][0:2] == ("POST", "/users/spotify-user/playlists")
-    assert calls[1][2]["public"] is False
-    assert calls[2] == ("POST", "/playlists/playlist-123/items", {"uris": ["spotify:track:one", "spotify:track:two"]})
+    assert calls[0][0:2] == ("POST", "/me/playlists")
+    assert calls[0][2]["public"] is False
+    assert calls[1] == ("POST", "/playlists/playlist-123/items", {"uris": ["spotify:track:one", "spotify:track:two"]})
     assert result["count"] == 2
     assert result["url"].endswith("playlist-123")
 
@@ -123,3 +121,12 @@ def test_create_playlist_rejects_empty_track_list():
 
     with pytest.raises(SpotifyIntegrationError):
         _create_playlist("client", "secret", "Empty", "No tracks", [], False)
+
+
+def test_spotify_refresh_token_encryption_round_trip():
+    from music_personalization import _spotify_fernet
+
+    cipher = _spotify_fernet("test-client-secret")
+    encrypted = cipher.encrypt(b"refresh-token-example")
+    assert cipher.decrypt(encrypted) == b"refresh-token-example"
+    assert encrypted != b"refresh-token-example"
