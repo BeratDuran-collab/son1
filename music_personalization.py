@@ -97,11 +97,10 @@ def _check_response(response: requests.Response, data: dict) -> None:
         )
     if response.status_code == 403:
         raise SpotifyIntegrationError(
-            "Spotify isteği yetki nedeniyle reddedildi (403). Personal erişim katmanında "
-            "uygulama sahibinin Premium hesabı, izin verilen kullanıcı listesi ve "
-            "playlist-modify-private / playlist-modify-public izinleri gerekir. "
-            "Bu uygulama herkese açık son kullanıcı entegrasyonu olacaksa Business erişimi "
-            "için Spotify onayı gerekebilir. Hesap bağlamak tek başına erişim katmanı kısıtını kaldırmaz."
+            "Spotify katalog isteği 403 ile reddedildi. Bu, Spotify Developer uygulamasının "
+            "erişim katmanı veya uygulama erişim ayarlarıyla ilgili olabilir. "
+            "Bu ekranda kullanıcı Spotify hesabı bağlamaz ve playlist oluşturulmaz; "
+            "uygulamanın katalog arama erişimi Spotify Developer Dashboard üzerinden kontrol edilmelidir."
         )
     if response.status_code == 404:
         raise SpotifyIntegrationError("Spotify kataloğunda bu kayıt bulunamadı.")
