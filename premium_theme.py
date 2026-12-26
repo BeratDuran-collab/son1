@@ -93,6 +93,19 @@ html,body,button,input,textarea,select,[data-testid="stMarkdownContainer"],[data
 h1,h2,h3,h4{font-family:'Manrope',Arial,sans-serif!important;font-style:normal!important;color:#253744!important;font-weight:700!important;letter-spacing:-.025em!important}
 p,li,label,small,[data-testid="stCaptionContainer"],[data-testid="stMarkdownContainer"]{color:#344956}
 a,[data-testid="stMarkdownContainer"] a{color:#087f96!important}
+.sn-title{font-size:clamp(1.55rem,3vw,2.15rem)!important;font-weight:800!important;letter-spacing:-.04em!important;color:#253744!important;text-shadow:0 1px 0 #fff}
+.sn-desc{color:#435866!important;font-size:.9rem!important;font-weight:500!important}
+.sn-tag{color:#176f83!important;font-size:.76rem!important;font-weight:800!important;letter-spacing:.14em!important}
+.sn-avatar{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid #fff;background:linear-gradient(145deg,#fff,#9eabb6);color:#263744!important;box-shadow:inset 0 1px 0 #fff,0 4px 12px rgba(45,65,82,.16)}
+.sn-footer-title{font-weight:800;color:#2d414f;letter-spacing:.12em}
+.sn-member-name{font-weight:700;color:#2c3d49}
+.sn-member-role{color:#087f96;font-weight:600}
+.sn-advisor{color:#435866}
+.sn-quote{color:#31566a;font-size:1.25rem;font-weight:600}
+.sn-disclaimer{color:#62727e;font-size:.75rem}
+.auth-shell{max-width:560px;margin:4vh auto 1.1rem;text-align:center}
+.auth-heading{font-size:2rem;font-weight:800;color:#263744!important;letter-spacing:-.04em}
+.auth-sub,.auth-kicker{color:#596c79!important;font-weight:500}
 [data-testid="stSidebar"] *{font-family:'Manrope',Arial,sans-serif!important;font-style:normal!important;color:#2c3d49}
 .sn-spotify-result{
  display:flex;align-items:center;justify-content:space-between;gap:14px;margin:7px 0;padding:12px 15px;
@@ -119,7 +132,7 @@ def apply_premium_theme() -> None:
                 colorway=["#7f8e9b", "#1aa5bb", "#536d83", "#a4b2be", "#236b82"],
                 hoverlabel={"bgcolor": "#122033", "bordercolor": "#7595b3", "font": {"color": "#eef5fc"}},
                 xaxis={"gridcolor": "rgba(76,105,126,.15)", "zerolinecolor": "rgba(76,105,126,.26)"},
-                yaxis={"gridcolor": "rgba(110,155,195,.14)", "zerolinecolor": "rgba(160,190,220,.28)"},
+                yaxis={"gridcolor": "rgba(76,105,126,.15)", "zerolinecolor": "rgba(76,105,126,.26)"},
             )
         )
         pio.templates.default = "spektral_nabiz"
