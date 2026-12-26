@@ -7,6 +7,7 @@ import os
 import secrets
 import statistics
 import time
+from datetime import datetime
 from urllib.parse import urlencode
 
 import numpy as np
@@ -141,13 +142,10 @@ def _artist_search(client_id: str, client_secret: str, query: str, offset: int) 
     for row in rows if isinstance(rows, list) else []:
         if not isinstance(row, dict) or not row.get("id") or not row.get("name"):
             continue
-        images = row.get("images") if isinstance(row.get("images"), list) else []
-        image_url = next((str(item.get("url")) for item in images if isinstance(item, dict) and item.get("url")), "")
         result.append({
             "id": str(row["id"]),
             "name": str(row["name"])[:120],
             "genres": [str(value)[:60] for value in row.get("genres", [])[:20] if value],
-            "image": image_url,
             "url": str(row.get("external_urls", {}).get("spotify") or ""),
         })
     return result
@@ -413,7 +411,29 @@ def _heart_profile(metrics: dict | None) -> None:
             "rmssd": _num(row.get("RMSSD (ms)")),
         })
     history.sort(key=lambda row: row["date"])
-    history = history[-30:]
+    history = history[-120:]
+    period = st.selectbox(
+        "Kişisel kalp profili dönemi",
+        ["Son 24 saat", "Son 7 gün", "Son 30 gün", "Son 90 gün", "Tüm kayıtlar"],
+        key="sn_music_history_period",
+    )
+    period_seconds = {
+        "Son 24 saat": 24 * 60 * 60,
+        "Son 7 gün": 7 * 24 * 60 * 60,
+        "Son 30 gün": 30 * 24 * 60 * 60,
+        "Son 90 gün": 90 * 24 * 60 * 60,
+    }.get(period)
+    if period_seconds is not None:
+        cutoff = time.time() - period_seconds
+        filtered = []
+        for item in history:
+            try:
+                stamp = datetime.fromisoformat(item["date"].replace("Z", "+00:00")).timestamp()
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if stamp >= cutoff:
+                filtered.append(item)
+        history = filtered
     bpm_vals = [row["bpm"] for row in history]
     hrv_vals = [row["rmssd"] for row in history if row["rmssd"] is not None]
     bpm_base = statistics.median(bpm_vals) if len(bpm_vals) >= 3 else None
@@ -488,7 +508,7 @@ def _apply_profile(data: dict, catalog: dict) -> None:
             artist_id = str(row["id"])[:100]
             catalog[artist_id] = {"id": artist_id, "name": str(row["name"])[:120],
                                   "genres": [str(value)[:60] for value in row.get("genres", [])[:20]],
-                                  "image": "", "url": ""}
+                                  "url": ""}
             chosen.append(artist_id)
         st.session_state[key] = chosen
     valid = set(GENRES)
