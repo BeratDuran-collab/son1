@@ -451,7 +451,6 @@ def render_auth_gate():
     _, center, _ = st.columns([1.3, 1.0, 1.3])
     with center:
         with st.container(border=True):
-            st.divider()
             tab1, tab2, tab3 = st.tabs(["Giriş yap", "Hesap oluştur", "Admin"])
             with tab1:
                 email = st.text_input("E-posta", key="login_email", placeholder="ornek@eposta.com")
