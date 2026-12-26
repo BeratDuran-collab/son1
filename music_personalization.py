@@ -146,6 +146,48 @@ def _check_response(response: requests.Response, data: dict) -> None:
     raise SpotifyIntegrationError(f"Spotify API hatası (HTTP {response.status_code}): {str(message)[:160] or 'İstek tamamlanamadı.'}")
 
 
+def _owner_setup_callback(client_id: str, client_secret: str, redirect_uri: str, is_admin: bool) -> None:
+    """One-time admin-only OAuth bootstrap for the central project Spotify account."""
+    try:
+        code = st.query_params.get("code")
+        state = st.query_params.get("state")
+        error = st.query_params.get("error")
+    except Exception:
+        return
+    if not code and not error:
+        return
+    if not is_admin:
+        st.session_state["sn_spotify_notice"] = "Merkezî Spotify yetkilendirmesi yalnızca proje yöneticisi tarafından yapılabilir."
+        _clear_callback_params()
+        return
+    if error:
+        st.session_state["sn_spotify_notice"] = "Spotify yetkilendirmesi iptal edildi."
+        _clear_callback_params()
+        return
+    if not state or not _valid_oauth_state(str(state), client_secret):
+        st.session_state["sn_spotify_notice"] = "Spotify güvenlik doğrulaması başarısız veya süresi dolmuş. Yeniden deneyin."
+        _clear_callback_params()
+        return
+    try:
+        response = requests.post(TOKEN_URL, auth=(client_id, client_secret),
+            data={"grant_type": "authorization_code", "code": str(code), "redirect_uri": redirect_uri}, timeout=(4, 12))
+        data = _payload(response)
+        _check_response(response, data)
+        access, refresh = str(data.get("access_token") or ""), str(data.get("refresh_token") or "")
+        if not access or not refresh:
+            raise SpotifyIntegrationError("Spotify yenileme anahtarı döndürmedi.")
+        profile = _api("GET", "/me", access)
+        owner_id = str(profile.get("id") or "")
+        if not owner_id:
+            raise SpotifyIntegrationError("Spotify hesap kimliği doğrulanamadı.")
+        st.session_state["sn_spotify_owner_setup_refresh"] = refresh
+        st.session_state["sn_spotify_owner_setup_user_id"] = owner_id
+        st.session_state["sn_spotify_notice"] = "Merkezî Spotify hesabı doğrulandı. Aşağıdaki iki değeri yalnızca Streamlit Secrets alanına kaydedin."
+    except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
+        st.session_state["sn_spotify_notice"] = "Merkezî Spotify kurulumu başarısız: " + str(exc)
+    finally:
+        _clear_callback_params()
+
 def _owner_token(client_id: str, client_secret: str) -> str | None:
     """Return an access token for the centrally configured Spektral Nabız Spotify account."""
     refresh = _secret("SPOTIFY_OWNER_REFRESH_TOKEN")
@@ -667,6 +709,8 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
     client_id, client_secret, redirect_uri = _config()
     user = user if isinstance(user, dict) else {}
     is_admin = bool(user.get("is_admin"))
+    if client_id and client_secret and redirect_uri:
+        _owner_setup_callback(client_id, client_secret, redirect_uri, is_admin)
 
     with st.container(key="sn-spotify-panel"):
         notice = st.session_state.pop("sn_spotify_notice", None)
@@ -674,6 +718,10 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             (st.success if "başarıyla" in notice.lower() else st.warning)(notice)
 
         st.markdown("#### Spotify")
+        if is_admin and st.session_state.get("sn_spotify_owner_setup_refresh"):
+            st.warning("Bu gizli anahtarı yalnızca Streamlit Cloud → Settings → Secrets alanına kaydedin. Depoya veya sohbet mesajlarına koymayın.")
+            st.code("SPOTIFY_OWNER_REFRESH_TOKEN = \\\"" + str(st.session_state["sn_spotify_owner_setup_refresh"]) + "\\\"\n" +
+                    "SPOTIFY_OWNER_USER_ID = \\\"" + str(st.session_state.get("sn_spotify_owner_setup_user_id") or "") + "\\\"")
         frequency_result = st.session_state.get("zeta_self_report_result") or {}
         frequency_note = ""
         if isinstance(frequency_result, dict) and frequency_result.get("status") == "ok":
@@ -700,7 +748,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             if connected:
                 st.caption("Kullanıcının kendi Spotify hesabını bağlaması gerekmez.")
             elif is_admin:
-                st.caption("SPOTIFY_OWNER_REFRESH_TOKEN ve SPOTIFY_OWNER_USER_ID değerlerini Streamlit Secrets'e ekleyin.")
+                st.link_button("Spektral Nabız Spotify hesabını bir kez yetkilendir", _auth_url(client_id, client_secret, redirect_uri), width="stretch")
             else:
                 st.caption("Spotify kurulumu proje yöneticisi tarafından tamamlanıyor.")
 
