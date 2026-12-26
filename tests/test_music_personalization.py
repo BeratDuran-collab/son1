@@ -8,7 +8,7 @@ from music_personalization import (
 
 def test_query_plan_respects_preferences_and_exclusions():
     preferred, mood = build_query_plan(
-        ["Murda", "Yanguzo"],
+        ["Murda", "Yung Ouzo"],
         ["Rap / Hip-Hop", "Pop"],
         ["Pop"],
         "Odak",
@@ -77,7 +77,7 @@ def test_query_plan_uses_self_reported_emotion_as_primary_mood():
 
 def test_query_plan_falls_back_to_optional_goal_without_emotion():
     _, mood = build_query_plan(
-        ["Yanguzo"],
+        ["Yung Ouzo"],
         [],
         [],
         "Odak",
