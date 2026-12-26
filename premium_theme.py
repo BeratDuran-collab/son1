@@ -1,4 +1,4 @@
-"""Restored graphite, chrome and Manrope/Cormorant theme based on son1-main (2)."""
+"""Restored graphite, chrome and Cormorant Garamond theme based on son1-main (2)."""
 from __future__ import annotations
 
 import plotly.graph_objects as go
@@ -8,7 +8,7 @@ import streamlit as st
 
 CSS = r"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Manrope:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600;700&display=swap');
 :root{
  --sn-obsidian:#050506;
  --sn-graphite:#101215;
@@ -22,13 +22,13 @@ CSS = r"""
 html,body,[data-testid="stApp"],.stApp{
  background-color:var(--sn-obsidian)!important;
  color:#e8edf4!important;
- font-family:'Manrope',Arial,sans-serif!important;
+ font-family:'Cormorant Garamond',Arial,sans-serif!important;
  font-style:normal!important;
  font-weight:300!important;
  letter-spacing:.012em!important;
 }
 .stApp *:not(svg):not(path):not([data-testid="stIconMaterial"]):not(.material-symbols-rounded):not(.material-icons){
- font-family:'Manrope',Arial,sans-serif!important;
+ font-family:'Cormorant Garamond',Arial,sans-serif!important;
  font-style:normal!important;
  font-weight:300!important;
 }
@@ -38,7 +38,7 @@ html,body,[data-testid="stApp"],.stApp{
 }
 .stApp input,.stApp textarea,.stApp button,.stApp label,
 .stApp [data-testid="stMarkdownContainer"],.stApp [data-testid="stCaptionContainer"]{
- font-family:'Manrope',Arial,sans-serif!important;
+ font-family:'Cormorant Garamond',Arial,sans-serif!important;
  font-style:normal!important;font-weight:300!important;
 }
 .stApp{
@@ -79,7 +79,7 @@ html,body,[data-testid="stApp"],.stApp{
  background:linear-gradient(150deg,#eceff2 0%,#c3c8ce 22%,#8e949d 48%,#b9bec6 70%,#7b828b 100%)!important;
  box-shadow:inset 0 1px 0 #fff,inset 0 -12px 20px rgba(0,0,0,.12),0 8px 22px rgba(0,0,0,.55)!important;
 }
-/* Arşivdeki özgün kart dili: Manrope gövde metni, Cormorant başlıklar ve nötr krom kenarlar. */
+/* Arşivdeki özgün kart dili: Cormorant Garamond gövde metni, Cormorant başlıklar ve nötr krom kenarlar. */
 .sn-footer{text-align:center!important;padding:26px 22px 18px!important;border-radius:10px!important}
 .sn-footer-title{text-align:center!important;letter-spacing:.38em!important;font-size:11px!important;margin-bottom:16px!important;color:#b8bfc8!important}
 .sn-members{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))!important;gap:14px!important;align-items:stretch!important}
@@ -92,7 +92,7 @@ html,body,[data-testid="stApp"],.stApp{
 .sn-advisor{font-size:.9rem!important;color:#c9ced5!important}
 .sn-advisor b{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:1.25rem!important;font-weight:500!important;color:#f1f3f5!important}
 .sn-quote{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:1.7rem!important;font-style:normal!important;letter-spacing:.04em!important;background:linear-gradient(150deg,#eceff2 0%,#c3c8ce 22%,#8e949d 48%,#b9bec6 70%,#7b828b 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
-.sn-quote small{display:block!important;font-family:'Manrope',Arial,sans-serif!important;font-style:normal!important;font-size:.72rem!important;letter-spacing:.2em!important;color:#8f98a3!important;margin-top:4px!important;-webkit-text-fill-color:#8f98a3!important}
+.sn-quote small{display:block!important;font-family:'Cormorant Garamond',Arial,sans-serif!important;font-style:normal!important;font-size:.72rem!important;letter-spacing:.2em!important;color:#8f98a3!important;margin-top:4px!important;-webkit-text-fill-color:#8f98a3!important}
 .sn-card,.sn-footer,.sn-member,.sn-emotion-panel,.zeta-chat-heading{
  border:1px solid transparent!important;
  border-radius:9px!important;
@@ -192,9 +192,9 @@ a,[data-testid="stMarkdownContainer"] a{color:#c5cbd2}
 /* Specificity override: auth-shell headings must use the original Cormorant face. */
 .stApp .auth-heading{font-family:'Cormorant Garamond',Georgia,serif!important;font-style:normal!important;font-weight:400!important;}
 .auth-shell{max-width:560px;margin:4vh auto 1.1rem;text-align:center}
-.auth-kicker{font-family:'Manrope',Arial,sans-serif!important;font-size:10px!important;letter-spacing:.35em!important;color:#c3cad2!important;font-weight:300!important}
+.auth-kicker{font-family:'Cormorant Garamond',Arial,sans-serif!important;font-size:10px!important;letter-spacing:.35em!important;color:#c3cad2!important;font-weight:300!important}
 .auth-heading{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:2.6rem!important;font-weight:300!important;font-style:normal!important;color:#f0f2f4!important;letter-spacing:.015em!important;margin-top:9px!important}
-.auth-sub{font-family:'Manrope',Arial,sans-serif!important;font-size:12px!important;color:#9da5af!important;font-weight:300!important;letter-spacing:.035em!important;line-height:1.7!important}
+.auth-sub{font-family:'Cormorant Garamond',Arial,sans-serif!important;font-size:12px!important;color:#9da5af!important;font-weight:300!important;letter-spacing:.035em!important;line-height:1.7!important}
 .sn-frequency-readout,.sn-phase-status{
  position:relative!important;overflow:hidden!important;margin:0 0 14px!important;padding:16px 18px!important;
  border:1.5px solid transparent!important;border-radius:9px!important;
@@ -207,7 +207,7 @@ a,[data-testid="stMarkdownContainer"] a{color:#c5cbd2}
  opacity:.65!important;
 }
 .sn-frequency-readout span,.sn-phase-status span{
- position:relative;display:block;font-family:'Manrope',Arial,sans-serif!important;
+ position:relative;display:block;font-family:'Cormorant Garamond',Arial,sans-serif!important;
  font-size:9px!important;letter-spacing:.22em!important;color:#9da5af!important;text-transform:uppercase!important;
 }
 .sn-frequency-readout strong{
@@ -217,18 +217,18 @@ a,[data-testid="stMarkdownContainer"] a{color:#c5cbd2}
  background:linear-gradient(150deg,#f1f3f5 0%,#c3c8ce 28%,#858c95 52%,#d4d9df 75%,#8a919a 100%);
  -webkit-background-clip:text;background-clip:text;color:transparent!important;
 }
-.sn-frequency-readout strong small{display:inline!important;font-family:'Manrope',Arial,sans-serif!important;font-size:.85rem!important;color:#aeb6c0!important;-webkit-text-fill-color:#aeb6c0}
+.sn-frequency-readout strong small{display:inline!important;font-family:'Cormorant Garamond',Arial,sans-serif!important;font-size:.85rem!important;color:#aeb6c0!important;-webkit-text-fill-color:#aeb6c0}
 .sn-frequency-readout p{position:relative;margin:4px 0 0!important;color:#c3c9d0!important;font-size:.84rem!important;line-height:1.55!important}
 .sn-phase-status b{position:relative;display:block;margin:3px 0;font-family:'Cormorant Garamond',Georgia,serif!important;font-size:1.7rem!important;font-weight:400!important;color:#e6e9ed!important}
 .sn-phase-status small{position:relative;display:block;color:#9da5af!important;font-size:.78rem!important;line-height:1.5!important}
-/* Yeni Spotify bileşeni de arşivdeki nötr krom ve Manrope tipografisine uyar. */
+/* Yeni Spotify bileşeni de arşivdeki nötr krom ve Cormorant Garamond tipografisine uyar. */
 .st-key-sn-spotify-panel{margin-top:1rem;padding:.15rem 0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
 .st-key-sn-spotify-panel h4,.st-key-sn-spotify-panel h3{color:#e9ecef!important;font-family:'Cormorant Garamond',Georgia,serif!important;font-style:normal!important;font-weight:400!important;letter-spacing:.04em!important}
 .st-key-sn-spotify-panel p,.st-key-sn-spotify-panel label,.st-key-sn-spotify-panel [data-testid="stCaptionContainer"]{color:#c3c9d0!important}
-.st-key-sn-spotify-panel [data-testid="stBaseButton-secondary"],.st-key-sn-spotify-panel [data-testid="stFormSubmitButton"] button,.st-key-sn-spotify-panel [data-testid="stBaseButton-primary"],.st-key-sn-spotify-panel [data-testid="stLinkButton"] a{background:linear-gradient(150deg,#eceff2 0%,#c3c8ce 22%,#8e949d 48%,#b9bec6 70%,#7b828b 100%)!important;color:#0c0e11!important;border:1px solid #f4f6f8!important;box-shadow:inset 0 1px 0 #fff,0 5px 16px rgba(0,0,0,.58)!important;font-family:'Manrope',Arial,sans-serif!important;font-style:normal!important;font-weight:500!important}
+.st-key-sn-spotify-panel [data-testid="stBaseButton-secondary"],.st-key-sn-spotify-panel [data-testid="stFormSubmitButton"] button,.st-key-sn-spotify-panel [data-testid="stBaseButton-primary"],.st-key-sn-spotify-panel [data-testid="stLinkButton"] a{background:linear-gradient(150deg,#eceff2 0%,#c3c8ce 22%,#8e949d 48%,#b9bec6 70%,#7b828b 100%)!important;color:#0c0e11!important;border:1px solid #f4f6f8!important;box-shadow:inset 0 1px 0 #fff,0 5px 16px rgba(0,0,0,.58)!important;font-family:'Cormorant Garamond',Arial,sans-serif!important;font-style:normal!important;font-weight:500!important}
 .st-key-sn-spotify-panel input,.st-key-sn-spotify-panel textarea,.st-key-sn-spotify-panel [data-baseweb="select"]>div{background:linear-gradient(160deg,#1d2024,#0f1113)!important;border-color:#565e68!important;color:#eceff2!important}
 .st-key-sn-spotify-panel [data-testid="stExpander"],.st-key-sn-spotify-panel [data-testid="stAlert"]{background:linear-gradient(160deg,#1b1e22,#0f1113)!important;border:1px solid #555e68!important;box-shadow:none!important}
-.st-key-sn-spotify-panel [data-testid="stMarkdownContainer"] *,.st-key-sn-spotify-panel button{font-family:'Manrope',Arial,sans-serif!important;font-style:normal!important}
+.st-key-sn-spotify-panel [data-testid="stMarkdownContainer"] *,.st-key-sn-spotify-panel button{font-family:'Cormorant Garamond',Arial,sans-serif!important;font-style:normal!important}
 [data-testid="stSidebar"] [data-testid="stImage"] img{
  background:transparent!important;mix-blend-mode:screen;
  filter:drop-shadow(0 0 9px rgba(190,198,208,.12));object-fit:contain;
@@ -249,7 +249,7 @@ def apply_premium_theme() -> None:
     try:
         pio.templates["spektral_nabiz"] = go.layout.Template(
             layout=go.Layout(
-                font={"family": "Manrope, Arial, sans-serif", "color": "#dce2e9"},
+                font={"family": "Cormorant Garamond, Arial, sans-serif", "color": "#dce2e9"},
                 paper_bgcolor="#080a0d",
                 plot_bgcolor="#0e1115",
                 colorway=["#dce3ec", "#aeb8c6", "#eef1f4", "#8995a4", "#c4ccd6"],
