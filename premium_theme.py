@@ -165,6 +165,82 @@ a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;
  animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* 2026 UX refresh: brighter silver surfaces, restrained cyan and readable typography. */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+:root{
+ --sn-obsidian:#dce2e8;
+ --sn-graphite:#aeb8c3;
+ --sn-sapphire:#245b78;
+ --sn-sapphire-light:#63b9d1;
+}
+html,body,[data-testid="stApp"],.stApp{
+ color:#202a34!important;
+ background-color:#dce2e8!important;
+}
+.stApp{
+ background:
+  radial-gradient(ellipse 1000px 520px at 82% -8%,rgba(95,190,211,.28),transparent 68%),
+  radial-gradient(ellipse 800px 460px at 8% 4%,rgba(255,255,255,.88),transparent 66%),
+  linear-gradient(115deg,transparent 0 37%,rgba(255,255,255,.55) 43%,transparent 50%),
+  repeating-linear-gradient(90deg,rgba(75,91,108,.025) 0 1px,transparent 1px 4px),
+  linear-gradient(180deg,#e8edf1 0%,#cbd3dc 55%,#e0e5ea 100%)!important;
+}
+[data-testid="stSidebar"],[data-testid="stSidebarContent"]{
+ background:
+  linear-gradient(125deg,rgba(255,255,255,.55),transparent 36%),
+  linear-gradient(155deg,#d4dce4 0%,#aeb9c5 50%,#cbd4dd 100%)!important;
+ border-right:1px solid rgba(71,91,110,.35);
+ box-shadow:5px 0 24px rgba(42,55,68,.12);
+}
+[data-testid="stVerticalBlockBorderWrapper"],[data-testid="stPopover"],[data-testid="stExpander"]{
+ background:
+  linear-gradient(145deg,rgba(255,255,255,.96),rgba(222,229,236,.97) 58%,rgba(199,210,221,.96)) padding-box,
+  var(--sn-chrome) border-box!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -10px 20px rgba(76,94,112,.08),0 10px 25px rgba(53,69,85,.13)!important;
+}
+.sn-card,.sn-footer,.sn-member,.sn-emotion-panel,.zeta-chat-heading{
+ background:
+  radial-gradient(ellipse at 92% 0%,rgba(84,190,213,.18),transparent 48%),
+  linear-gradient(145deg,rgba(255,255,255,.88),transparent 28%),
+  linear-gradient(155deg,#e8edf1 0%,#cbd4dd 54%,#e2e7ec 100%) padding-box,
+  var(--sn-chrome) border-box!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -12px 20px rgba(77,93,110,.08),0 10px 25px rgba(52,68,84,.13)!important;
+}
+[data-testid="stMetric"]{
+ background:linear-gradient(145deg,#f8fafb 0%,#cbd5df 52%,#eef2f5 100%)!important;
+ box-shadow:inset 0 1px 0 #fff,0 7px 18px rgba(49,65,82,.13)!important;
+}
+[data-testid="stMetric"] *{color:#202b35!important}
+[data-testid="stMetricLabel"]{color:#586875!important}
+[data-testid="stMain"] input,[data-testid="stMain"] textarea,[data-testid="stMain"] [data-baseweb="select"]>div{
+ background:linear-gradient(145deg,#fbfcfd,#e2e8ed)!important;
+ color:#202a34!important;
+ border-color:rgba(91,112,132,.48)!important;
+}
+[data-testid="stMain"] input:focus,[data-testid="stMain"] textarea:focus{
+ border-color:#27a9c4!important;
+ box-shadow:0 0 0 2px rgba(39,169,196,.18),0 0 15px rgba(39,169,196,.12)!important;
+}
+.stButton>button,.stDownloadButton>button,[data-testid="stLinkButton"] a,[data-testid="stFormSubmitButton"]>button{
+ color:#f8fcfd!important;
+ background:linear-gradient(145deg,rgba(255,255,255,.35),transparent 34%),linear-gradient(155deg,#279bb4 0%,#17657f 55%,#16465d 100%) padding-box,linear-gradient(130deg,#eafaff,#55c4d9,#47758c) border-box!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -7px 12px rgba(0,0,0,.13),0 5px 14px rgba(30,105,128,.18)!important;
+}
+h1,h2,h3,h4,[data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li,
+[data-testid="stSidebar"] *{color:#26333e!important}
+a,[data-testid="stMarkdownContainer"] a{color:#087f9b!important}
+[data-testid="stAlert"]{
+ background:linear-gradient(145deg,#f5fafc,#dce8ed)!important;
+ border-color:rgba(49,147,169,.35)!important;
+}
+[data-testid="stPlotlyChart"]{background:rgba(246,249,251,.55)!important;border-color:rgba(92,118,139,.22)!important}
+.sn-spotify-result{
+ background:linear-gradient(145deg,#f8fbfc,#dce7ed) padding-box,var(--sn-chrome) border-box!important;
+ color:#26333e!important;
+}
+.sn-spotify-result small{color:#526b7b!important}
+*{font-style:normal!important;font-family:'Manrope','Arial',sans-serif!important;letter-spacing:normal!important}
 </style>
 """
 
@@ -174,10 +250,10 @@ def apply_premium_theme() -> None:
     try:
         pio.templates["spektral_nabiz"] = go.layout.Template(
             layout=go.Layout(
-                font={"family": "Manrope, Arial, sans-serif", "color": "#dce6f2"},
+                font={"family": "Manrope, Arial, sans-serif", "color": "#26333e"},
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="#091321",
-                colorway=["#dce8f4", "#80b8e5", "#547fa6", "#aab7c6", "#2e6d9f"],
+                colorway=["#b8c3ce", "#36b3cb", "#6c879c", "#8799a8", "#1b6c87"],
                 hoverlabel={"bgcolor": "#122033", "bordercolor": "#7595b3", "font": {"color": "#eef5fc"}},
                 xaxis={"gridcolor": "rgba(110,155,195,.14)", "zerolinecolor": "rgba(160,190,220,.28)"},
                 yaxis={"gridcolor": "rgba(110,155,195,.14)", "zerolinecolor": "rgba(160,190,220,.28)"},

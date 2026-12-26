@@ -44,18 +44,18 @@ FREQUENCY_GENERAL = (
 ZETA_SELF = (
     "Ben Zeta, Spektral Nabız projesinin sesli asistanıyım. Siteyi yönetmeye yardımcı olurum: canlı EKG akışını başlatıp durdurabilir, "
     "test sinyalini açıp kapatabilir, sayfalar arasında gezdirebilir, ölçümü kaydedip sonraki veriye geçebilir, geçmiş raporları açabilir "
-    "ve EKG sonucuna göre frekans ile günlük yaşam önerileri sunabilirim. İki alkışla uyanır, komutunuzu doğal cümlelerle anlarım. "
+    "ve ölçüm sonuçlarını açıklayıp günlük yaşam önerileri sunabilirim. Analiz alanında duygu bildiriminizi alır, seçtiğiniz sanatçı ve müzik tercihleriyle tek bir Spotify listesi hazırlamanıza yardımcı olurum. İki alkışla uyanır, doğal Türkçe komutları anlamaya çalışırım. "
     "Önemli bir not: Ben tıbbi tanı koymam; önerilerim araştırma prototipinin deneysel çıktılarıdır."
 )
 ZETA_SITE = (
     "Spektral Nabız, TÜBİTAK 2204-A kapsamında geliştirilen bir araştırma prototipidir. Elektrotlardan alınan sinyal AD8232 EKG modülünden geçer; ESP32 ile örneklenip veri tabanı üzerinden siteye aktarılır. "
     "Site bu sinyalden R tepelerini bulur, kalp atış hızını ve kalp hızı değişkenliğini hesaplar; "
-    "ölçüm geçerliyse kişinin fizyolojik uyarılma durumuna göre bir ses frekansı ve günlük yaşam önerisi sunar. "
+    "ölçüm geçerliyse fizyolojik göstergeleri değerlendirir; kullanıcı ayrıca kendi duygu durumunu serbest metinle bildirir. Analiz ekranındaki müzik alanı, seçilen sanatçı ve müzik tercihleriyle tek bir Spotify listesi oluşturur. Liste yaklaşık 30 dakikayı hedefler; süre katalogdaki uygun parçaların uzunluğuna bağlıdır. 174–741 Hz saf tonları Spotify şarkılarının içine eklenmez; ayrı deneysel uyaranlardır. "
     "Amaç, ses frekanslarının kalp atış hızı ve kalp hızı değişkenliği üzerindeki etkisini EKG ile nesnel biçimde incelemek ve buna dayalı öneriler sunmaktır."
 )
 ZETA_PURPOSE = (
     "Sitenin amacı, kişinin fizyolojik tepkilerini EKG üzerinden nesnel olarak ölçmek ve bu ölçümlere "
-    "dayanarak deneysel frekans ve yaşam tarzı önerileri üretmektir. Temel soru şudur: belirli ses uyaranları sırasında kalp hızı "
+    "dayanarak fizyolojik değerlendirme ve kişiselleştirilmiş müzik deneyimi sunmaktır. Kullanıcı kendi duygu bildirimini ve sevdiği sanatçıları girer; sistem tek bir Spotify listesi hazırlar. Saf ton frekansları Spotify kataloğuna parça olarak eklenmez. Temel soru şudur: belirli ses uyaranları sırasında kalp hızı "
     "ve kalp hızı değişkenliği anlamlı biçimde değişiyor mu? Proje, tedavi iddiasında bulunmaz; hipotezleri veriyle sınar."
 )
 ZETA_RUN = (
@@ -76,7 +76,7 @@ ZETA_BOTH = ZETA_SELF + " " + ZETA_SITE
 ZETA_HELP = (
     "Şunları yapabilirim: test sinyalini açıp kapatmak, canlı akışı ve yumuşatmayı yönetmek, veriyi çekmek, sayfalar arasında gezdirmek, "
     "grup adını ayarlamak, ölçümü kaydedip sonraki veriye geçmek, kayıtları sıfırlamak, EKG sonucuna göre öneri vermek, "
-    "önerilen frekansı dinletmek, kendimi, siteyi, frekansları ve proje ekibini anlatmak; ölçüm değerlerinizi, önerileri, nefes ve günlük yaşam tavsiyelerini ayrı ayrı söylemek; test sinyali sırasında dinletilecek frekansı çalmak. Farklı kelimelerle söyleyebilirsiniz; niyetinizi anlamaya çalışırım."
+    "kişisel müzik akışını, Spotify bağlantısını ve tek liste oluşturmayı anlatmak; kendimi, siteyi, araştırma yöntemini ve deneysel frekansların sınırlarını açıklamak; ölçüm değerlerinizi, nefes ve günlük yaşam önerilerini söylemek. Farklı kelimelerle söyleyebilirsiniz; niyetinizi anlamaya çalışırım."
 )
 
 # ------------------------------------------------------------------ Sayfa metinleri
@@ -150,6 +150,17 @@ bu nedenle gerçek ad yerine **kod veya takma ad** (ör. “Grup 1”, “K-07�
 
 """
 
+
+
+SCIENCE_MD += """
+### 7. Güncel kişiselleştirilmiş müzik akışı
+Analiz ekranında Zeta, katılımcının kendi kelimeleriyle yazdığı duygu bildirimini alır. Bu bildirim öznel veridir; EKG'den otomatik duygu tanısı çıkarıldığı anlamına gelmez. Kullanıcı Spotify kataloğunda sevdiği sanatçıları seçebilir; isteğe bağlı tür, dil ve hariç tutma tercihleri ayrıntılı ayarlarda bulunur. Sistem, sanatçı tercihleriyle seçilen dinleme hedefine uygun parçaları tek bir çalma listesinde dengeli biçimde birleştirir ve yaklaşık 30 dakikalık toplam süreyi hedefler. Süre, Spotify kataloğunda bulunan oynatılabilir parçaların gerçek sürelerine bağlıdır.
+
+Spotify kataloğundaki ticari parçaların içine 174, 396, 432, 528, 639 veya 741 Hz saf tonları gömülmez. Bu frekanslar Spotify parçası ya da Spotify çalma listesi öğesi değildir; projede ayrı deneysel ses uyaranları olarak değerlendirilir. Bir frekans etiketi, tek başına bilimsel etkinlik veya tedavi kanıtı sayılmaz.
+
+### 8. Kişisel hesap bağlantısı ve veri sınırı
+Spotify bağlantısı OAuth yetkilendirmesiyle kurulur. Uygulama, liste oluşturma için kullanıcının açık izniyle gerekli çalma listesi kapsamlarını ister. Kullanıcının Spotify şifresi Spektral Nabız tarafından alınmaz. Spotify Developer erişim katmanları uygulama sahibi ve test kullanıcıları bakımından ek kısıtlar getirebilir; her kullanıcının erişebileceği genel kullanıma açık bir hizmet olduğu varsayılmamalıdır. Bu sürümde müzik tercihleri ve token bilgisi Streamlit oturumunda tutulur; kalıcı hesaplar arası profil eşitlemesi veya çoklu cihaz token kasası olarak sunulmaz.
+"""
 
 # Kaynakça: yalnızca kullanıcının sağladığı sekiz kaynak. Künye bilgisi URL'den doğrulanamıyorsa uydurulmaz.
 REFERENCES_MD = """### 7. Kaynakça

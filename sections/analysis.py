@@ -563,13 +563,13 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
             background:
                 linear-gradient(
                     145deg,
-                    rgba(57,62,69,.97) 0%,
-                    rgba(27,30,35,.99) 36%,
-                    rgba(43,48,55,.98) 70%,
-                    rgba(22,25,29,.99) 100%
+                    rgba(248,250,252,.98) 0%,
+                    rgba(219,227,234,.99) 36%,
+                    rgba(239,243,246,.98) 70%,
+                    rgba(205,216,225,.99) 100%
                 ) !important;
 
-            border: 1px solid rgba(202,211,222,.43) !important;
+            border: 1px solid rgba(115,139,158,.48) !important;
             border-radius: 17px !important;
 
             box-shadow:
@@ -622,13 +622,13 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
         /* Kutudaki metin renkleri */
         div[data-testid="stVerticalBlockBorderWrapper"] h3,
         div[data-testid="stVerticalBlockBorderWrapper"] h4 {
-            color: #edf0f4 !important;
+            color: #26333e !important;
             font-family: Manrope, Arial, sans-serif !important;
         }
 
         div[data-testid="stVerticalBlockBorderWrapper"] p,
         div[data-testid="stVerticalBlockBorderWrapper"] li {
-            color: #d0d6de;
+            color: #435563;
             font-family: Manrope, Arial, sans-serif !important;
         }
 
@@ -651,7 +651,7 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
     # Bütün Zeta ve duygu içeriği aynı container içinde.
     with st.container(border=True):
 
-        st.markdown("### ZETA · DUYGU VE FİZYOLOJİK DEĞERLENDİRME")
+        st.markdown("### Zeta")
 
         st.caption(
             "Spektral Nabız · Katılımcı bildirimi ve biyometrik değerlendirme"
@@ -809,43 +809,10 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
                 for item in emotion_data["immediate"]:
                     st.markdown(f"- {item}")
 
-                # Frekans önerisi
-                st.markdown("#### Deneysel frekans dinletisi")
-
-                st.markdown(
-                    f"**Önerilen deneysel frekans: {selected_hz} Hz**"
-                )
-
                 st.caption(
-                    "Bu frekans eşleştirmesi deneysel amaçlıdır. "
-                    "Belirli bir frekansın belirli bir duyguyu "
-                    "değiştirdiği veya tedavi ettiği kanıtlanmış değildir."
+                    f"Deneysel ses eşleştirmesi: {selected_hz} Hz. "
+                    "Bu değer Spotify parçasının içine eklenmez ve kanıtlanmış bir tedavi değildir."
                 )
-
-                if st.button(
-                    "Frekans bilgisini Zeta'ya seslendir",
-                    key="play_self_report_frequency",
-                    type="primary",
-                    width="stretch"
-                ):
-                    try:
-                        zeta.say(
-                            (
-                                "Kendi duygu bildiriminize göre seçilen "
-                                f"deneysel ses frekansı {selected_hz} hertz."
-                            )
-                        )
-
-                        st.success(
-                            "Ses isteği Zeta'ya gönderildi."
-                        )
-
-                    except Exception as exc:
-                        st.warning(
-                            f"Ses isteği gönderilemedi: {exc}"
-                        )
-
-                st.caption("Saf deneysel tonu dinlemek ve öncesi/sonrası ölçümlerini etiketlemek için Frekans Laboratuvarı bölümünü kullanın.")
 
                 # Günlük yaşam önerileri
                 st.markdown("#### Günlük yaşam önerileri")
@@ -871,10 +838,12 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
             )
 
         st.caption(
-            "Bilimsel not: Duygu bildirimi katılımcının öznel beyanıdır. "
-            "Ses frekansı eşleştirmeleri deneysel niteliktedir; "
-            "tıbbi tanı veya tedavi önerisi değildir."
+            "Bilimsel not: Duygu bildirimi öznel beyana dayanır. EKG tek başına duygu belirlemez; "
+            "frekans eşleştirmeleri deneysel öneridir, tanı veya tedavi değildir."
         )
+
+        # Duygu bildirimi ve kişisel müzik aynı ana kartta sunulur.
+        render_personalization_panel(None, reco)
 
 
 # ---------------------------------------------------------------------
@@ -1658,16 +1627,6 @@ def render(cfg: dict, user: dict) -> None:
                 st.rerun()
             else:
                 st.warning(msg)
-
-    # -------------------------------------------------------------
-    # KİŞİSEL KALP PROFİLİ VE SPOTIFY TERCİHLERİ
-    # Bu alan mevcut Analiz sayfasında kalır; Firebase/cihaz hattına dokunmaz.
-    # -------------------------------------------------------------
-
-    try:
-        render_personalization_panel(metrics, reco)
-    except Exception as exc:
-        st.error(f"Kişiselleştirme alanı yüklenemedi: {type(exc).__name__}: {exc}")
 
     # -------------------------------------------------------------
     # CANLI VERİ YENİLEME
