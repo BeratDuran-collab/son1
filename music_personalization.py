@@ -291,7 +291,9 @@ def _itunes_artist_rows(query: str) -> list[dict]:
 def _itunes_track_rows(query: str) -> list[dict]:
     """Return artwork-backed catalog matches with a Spotify search destination."""
     import re as _re
-    clean = _re.sub(r'\\bartist\\s*:', " ", str(query or ""), flags=_re.IGNORECASE)
+    clean = str(query or "")
+    clean = _re.sub(r'\\b(?:NOT\\s+)?genre\\s*:', " ", clean, flags=_re.IGNORECASE)
+    clean = _re.sub(r'\\bartist\\s*:', " ", clean, flags=_re.IGNORECASE)
     clean = clean.replace('"', " ").replace("'", " ").strip()
     response = requests.get(
         "https://itunes.apple.com/search",
