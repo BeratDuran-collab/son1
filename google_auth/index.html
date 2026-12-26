@@ -1,40 +1,72 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600;700&display=swap');
-html,body{margin:0;padding:0;background:transparent;font-family:'Cormorant Garamond',Arial,sans-serif;font-style:normal;font-weight:300;color:#d8dee7}
-.wrap,.note{font-family:'Cormorant Garamond',Arial,sans-serif;font-style:normal;font-weight:300}
+:root{color-scheme:dark}
+html,body{margin:0;padding:0;background:transparent;font-family:'Cormorant Garamond',Georgia,serif;color:#e5e9ef}
 .wrap{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px}
-#googleBtn{min-height:42px;display:flex;justify-content:center;align-items:center;width:100%;max-width:360px}
-.note{font-size:11px;color:#929ba7;text-align:center;min-height:14px}
-</style></head><body><div class="wrap"><div id="googleBtn"></div><div class="note" id="note">Google hesabınızla güvenli giriş</div></div>
+#googleBtn,#continueWrap{width:100%;max-width:360px;display:flex;justify-content:center;align-items:center;min-height:48px}
+#googleBtn>div{border-radius:999px!important;overflow:hidden}
+#continueBtn{width:100%;min-height:48px;border:1px solid rgba(220,228,238,.58);border-radius:999px;background:linear-gradient(145deg,#f2f4f6,#c8ced5 48%,#aeb6c0);color:#171b20;display:flex;align-items:center;justify-content:center;gap:12px;padding:5px 20px;font:600 17px 'Cormorant Garamond',Georgia,serif;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 5px 16px rgba(0,0,0,.22);transition:filter .18s ease,transform .18s ease}
+#continueBtn:hover{filter:brightness(1.07);transform:translateY(-1px)}
+#continueBtn:focus-visible{outline:2px solid #e5edf7;outline-offset:3px}
+#avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;border:1px solid rgba(30,35,42,.35);background:#737d89;flex:0 0 30px}
+#continueWrap[hidden],#googleBtn[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div id="googleBtn"></div>
+ <div id="continueWrap" hidden><button id="continueBtn" type="button"><img id="avatar" alt=""><span>Devam et</span></button></div>
+</div>
 <script>
 'use strict';
+const googleBox=document.getElementById('googleBtn');
+const continueWrap=document.getElementById('continueWrap');
+const continueBtn=document.getElementById('continueBtn');
+const avatar=document.getElementById('avatar');
+let clientId='',pendingCredential='',rendered=false,retryCount=0;
 function send(value){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',dataType:'json',value},'*')}
-function resize(){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:72},'*')}
-let clientId='',lastCredential='',rendered=false,retryCount=0;
+function resize(){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:58},'*')}
+function decodePayload(jwt){
+ try{
+  const part=jwt.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+  const padded=part+'='.repeat((4-part.length%4)%4);
+  return JSON.parse(decodeURIComponent(Array.from(atob(padded),c=>'%'+c.charCodeAt(0).toString(16).padStart(2,'0')).join('')));
+ }catch(_){return {}}
+}
 function onCredential(response){
  const credential=String(response&&response.credential||'');
- if(!credential||credential===lastCredential)return;
- lastCredential=credential;
- send({credential,event_id:Date.now()+'-'+Math.random().toString(36).slice(2,9)});
- document.getElementById('note').textContent='Google oturumu Firebase ile doğrulanıyor…';
+ if(!credential)return;
+ pendingCredential=credential;
+ const picture=String(decodePayload(credential).picture||'');
+ if(picture){avatar.src=picture;avatar.hidden=false}
+ else{avatar.removeAttribute('src');avatar.hidden=true}
+ googleBox.hidden=true;
+ continueWrap.hidden=false;
+ resize();
 }
+continueBtn.addEventListener('click',()=>{
+ if(!pendingCredential)return;
+ send({credential:pendingCredential,event_id:Date.now()+'-'+Math.random().toString(36).slice(2,9)});
+ continueBtn.disabled=true;
+ continueBtn.querySelector('span').textContent='Giriş yapılıyor…';
+});
 function init(id){
- if(!id){document.getElementById('note').textContent='Google girişi yapılandırılmamış.';return}
+ if(!id)return;
  if(!window.google||!google.accounts||!google.accounts.id){
   if(retryCount<24){retryCount++;setTimeout(()=>init(id),250)}
-  else document.getElementById('note').textContent='Google giriş servisine ulaşılamadı; e-posta ile giriş yapabilirsiniz.';
   return;
  }
  retryCount=0;
  if(rendered&&clientId===id)return;
  clientId=id;rendered=true;
- google.accounts.id.initialize({client_id:id,callback:onCredential,auto_select:true,cancel_on_tap_outside:true});
- google.accounts.id.renderButton(document.getElementById('googleBtn'),{theme:'filled_black',size:'large',shape:'rectangular',text:'continue_with',width:320,logo_alignment:'left'});
- document.getElementById('note').textContent='';resize();
-  // Recognize returning users who have already approved Google sign-in.
-  google.accounts.id.prompt();
+ google.accounts.id.initialize({client_id:id,callback:onCredential,auto_select:false,cancel_on_tap_outside:true});
+ google.accounts.id.renderButton(googleBox,{theme:'filled_black',size:'large',shape:'pill',text:'continue_with',width:320,logo_alignment:'left'});
+ resize();
 }
 window.addEventListener('message',event=>{
  const data=event.data||{};
@@ -44,8 +76,11 @@ window.addEventListener('message',event=>{
   resize();
  }
 });
-const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.defer=true;
-script.onerror=()=>{document.getElementById('note').textContent='Google giriş servisi yüklenemedi; e-posta ile giriş yapabilirsiniz.'};
+const script=document.createElement('script');
+script.src='https://accounts.google.com/gsi/client';script.async=true;script.defer=true;
+script.onerror=()=>{googleBox.textContent='Google giriş servisi yüklenemedi.'};
 document.head.appendChild(script);
 window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*');
-</script></body></html>
+</script>
+</body>
+</html>
