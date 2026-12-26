@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html
 import hmac
 import json
 import math
@@ -408,6 +409,7 @@ def select_tracks(items: list[dict], excluded_artists: list[str], target_count: 
             "name": str(item.get("name") or "Bilinmeyen parça")[:150],
             "artists": names[:8],
             "url": str(item.get("external_urls", {}).get("spotify") or ""),
+            "album": item.get("album") if isinstance(item.get("album"), dict) else {},
             "duration_ms": max(0, int(item.get("duration_ms") or 0)),
         })
         if (target_duration_ms is not None and sum(row.get("duration_ms", 0) for row in selected) >= max(300000, int(target_duration_ms))) or len(selected) >= max(1, min(int(target_count), 50)):
