@@ -117,6 +117,18 @@ a,[data-testid="stMarkdownContainer"] a{color:#087f96!important}
 *{font-style:normal!important;font-family:'Manrope',Arial,sans-serif!important}
 @media(max-width:760px){.block-container{padding-left:.8rem!important;padding-right:.8rem!important}[data-testid="stMetric"]{padding:10px!important}.sn-spotify-result{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Spotify-specific compact treatment, scoped to the unified Zeta card. */
+.st-key-sn-spotify-panel{margin-top:1rem;padding:1rem 1.1rem!important;border:1px solid rgba(29,185,84,.32)!important;border-radius:18px!important;background:linear-gradient(145deg,#f7fff9 0%,#e7f6ec 48%,#f4faf6 100%)!important;box-shadow:inset 0 1px 0 #fff,0 8px 20px rgba(20,90,48,.08)!important}
+.st-key-sn-spotify-panel h4{color:#153d28!important;font-family:'Manrope',Arial,sans-serif!important;font-weight:800!important;letter-spacing:-.025em!important}
+.st-key-sn-spotify-panel p,.st-key-sn-spotify-panel label,.st-key-sn-spotify-panel [data-testid="stCaptionContainer"]{color:#355846!important}
+.st-key-sn-spotify-panel [data-testid="stBaseButton-secondary"],.st-key-sn-spotify-panel [data-testid="stFormSubmitButton"] button{background:linear-gradient(145deg,#25d366,#169b49)!important;color:#fff!important;border:1px solid rgba(10,110,49,.25)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 12px rgba(24,145,70,.18)!important}
+.st-key-sn-spotify-panel [data-testid="stBaseButton-primary"]{background:linear-gradient(145deg,#1ed760,#159447)!important;color:#082a16!important;border:1px solid rgba(13,115,53,.35)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.58),0 5px 14px rgba(29,185,84,.2)!important;font-weight:800!important}
+.st-key-sn-spotify-panel input,.st-key-sn-spotify-panel textarea,.st-key-sn-spotify-panel [data-baseweb="select"]>div{background:#fff!important;border-color:rgba(29,145,73,.28)!important;color:#183d29!important}
+.st-key-sn-spotify-panel [data-testid="stExpander"]{background:linear-gradient(145deg,#f7fff9,#e8f5ec)!important;border-color:rgba(29,185,84,.22)!important;box-shadow:none!important}
+.st-key-sn-spotify-panel [data-testid="stAlert"]{background:#f3fbf5!important;border-color:rgba(29,185,84,.25)!important;color:#244b32!important}
+@media(max-width:760px){.st-key-sn-spotify-panel{padding:.75rem!important}}
+
 </style>
 """
 
