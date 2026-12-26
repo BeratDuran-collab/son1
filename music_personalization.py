@@ -364,9 +364,9 @@ def _collect_tracks(queries: list[str], client_id: str, client_secret: str, excl
     for query in queries[:12]:
         candidates.extend(_track_search(client_id, client_secret, query))
         selected = select_tracks(candidates, excluded, target_duration_ms)
-        if len(selected) >= count:
+        if sum(row.get('duration_ms', 0) for row in selected) >= max(300000, int(target_duration_ms)):
             return selected
-    return select_tracks(candidates, excluded, count)
+    return select_tracks(candidates, excluded, target_duration_ms)
 
 
 def _create_playlist(client_id: str, client_secret: str, name: str, description: str, tracks: list[dict], public: bool) -> dict:
@@ -542,6 +542,8 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
     notice = st.session_state.pop('sn_spotify_notice', None)
     if notice:
         (st.success if 'başarıyla' in notice.lower() else st.warning)(notice)
+    with st.expander('Kalp geçmişim'):
+        _heart_profile(metrics)
     st.markdown('#### Müzik')
     st.caption('Duygunuza ve sevdiğiniz sanatçılara göre tek bir Spotify listesi hazırlayın.')
     if not client_id or not client_secret or not redirect_uri:
