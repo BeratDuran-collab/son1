@@ -330,7 +330,7 @@ def build_query_plan(
     return preference[:12], list(dict.fromkeys(mood_queries))[:12]
 
 
-def select_tracks(items: list[dict], excluded_artists: list[str], target_duration_ms: int = 1800000) -> list[dict]:
+def select_tracks(items: list[dict], excluded_artists: list[str], target_count: int = 50, target_duration_ms: int | None = None) -> list[dict]:
     blocked = {str(item).strip().casefold() for item in excluded_artists if str(item).strip()}
     selected, seen = [], set()
     for item in items:
@@ -354,7 +354,7 @@ def select_tracks(items: list[dict], excluded_artists: list[str], target_duratio
             "url": str(item.get("external_urls", {}).get("spotify") or ""),
             "duration_ms": max(0, int(item.get("duration_ms") or 0)),
         })
-        if sum(row.get("duration_ms", 0) for row in selected) >= max(300000, int(target_duration_ms)) or len(selected) >= 50:
+        if (target_duration_ms is not None and sum(row.get("duration_ms", 0) for row in selected) >= max(300000, int(target_duration_ms))) or len(selected) >= max(1, min(int(target_count), 50)):
             break
     return selected
 
@@ -363,7 +363,7 @@ def _collect_tracks(queries: list[str], client_id: str, client_secret: str, excl
     candidates = []
     for query in queries[:12]:
         candidates.extend(_track_search(client_id, client_secret, query))
-        selected = select_tracks(candidates, excluded, target_duration_ms)
+        selected = select_tracks(candidates, excluded, 50, target_duration_ms)
         if sum(row.get('duration_ms', 0) for row in selected) >= max(300000, int(target_duration_ms)):
             return selected
     return select_tracks(candidates, excluded, target_duration_ms)
@@ -624,7 +624,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                     for i in range(max(len(artists),len(mood_tracks))):
                         if i<len(artists): combined.append(artists[i])
                         if i<len(mood_tracks): combined.append(mood_tracks[i])
-                    tracks=select_tracks(combined,blocked,1800000)
+                    tracks=select_tracks(combined,blocked,50,1800000)
                     duration=sum(int(x.get('duration_ms') or 0) for x in tracks)
                     if not tracks: raise SpotifyIntegrationError('Tercihlerinizle eşleşen oynatılabilir parça bulunamadı.')
                     row=_create_playlist(client_id,client_secret,'Spektral Nabız · Kişisel Akış',
