@@ -451,7 +451,6 @@ def render_auth_gate():
     _, center, _ = st.columns([1.3, 1.0, 1.3])
     with center:
         with st.container(border=True):
-            _render_google_login()
             st.divider()
             tab1, tab2, tab3 = st.tabs(["Giriş yap", "Hesap oluştur", "Admin"])
             with tab1:
@@ -515,6 +514,7 @@ def render_auth_gate():
                                 st.error("Admin oturumu doğrulanamadı.")
                         except Exception as exc:
                             st.error(str(exc))
-            st.caption("Giriş: Firebase e-posta/şifre; yapılandırıldıysa Google hesabı.")
+            # Google girişi e-posta/şifre alanlarının altında, ikincil seçenek olarak gösterilir.
+            _render_google_login()
             st.caption("Spektral Nabız · Araştırma ve eğitim prototipi")
     return False
