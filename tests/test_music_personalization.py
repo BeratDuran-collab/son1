@@ -60,3 +60,27 @@ def test_signed_oauth_state_survives_session_independent_validation():
     assert _valid_oauth_state(state, "test-client-secret")
     assert not _valid_oauth_state(state, "different-secret")
     assert not _valid_oauth_state("invalid", "test-client-secret")
+
+
+
+def test_query_plan_uses_self_reported_emotion_as_primary_mood():
+    _, mood = build_query_plan(
+        ["Murda"],
+        [],
+        [],
+        "Enerji",
+        emotion_text="Şu anda gergin ve öfkeli hissediyorum",
+    )
+    assert any("ambient" in query or "chill" in query for query in mood)
+    assert not any("genre:edm" in query for query in mood)
+
+
+def test_query_plan_falls_back_to_optional_goal_without_emotion():
+    _, mood = build_query_plan(
+        ["Yanguzo"],
+        [],
+        [],
+        "Odak",
+        emotion_text="",
+    )
+    assert any("lo-fi" in query for query in mood)
