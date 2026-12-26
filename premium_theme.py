@@ -18,8 +18,8 @@ CSS = r"""
  --sn-blue-metal:linear-gradient(132deg,#d8e8f8 0%,#4e81aa 14%,#122f4e 32%,#79add7 48%,#183b5c 66%,#bfdcf4 82%,#355a7d 100%);
  --sn-obsidian-metal:linear-gradient(145deg,#4a5664 0%,#111923 18%,#05080d 44%,#273442 62%,#080c12 82%,#34404d 100%);
 }
-/* Site genelinde, giriş ekranı dahil tüm metinler italik. Spotify alanı aşağıda kendi marka tipografisiyle istisna tutulur. */
-.stApp,.stApp *{font-style:italic!important}
+/* Site genelinde hafif, ince italik tipografi. Başlıklar aşağıda orta ağırlıkta tanımlanır. */
+.stApp,.stApp *{font-style:italic!important;font-weight:400!important}
 html,body,[data-testid="stApp"],.stApp{
  background-color:var(--sn-obsidian)!important;
  color:#e8edf4!important;
@@ -28,7 +28,7 @@ html,body,[data-testid="stApp"],.stApp{
 }
 .stApp h1,.stApp h2,.stApp h3,.sn-title,.sn-footer-title,.sn-member-name{
  font-family:'Cormorant Garamond',Georgia,serif!important;
- font-style:italic!important;
+ font-style:italic!important;font-weight:500!important;
 }
 .stApp p,.stApp label,.stApp button,.stApp input,.stApp textarea,
 .stApp [data-testid="stMarkdownContainer"],.stApp [data-testid="stCaptionContainer"]{
@@ -189,8 +189,8 @@ a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
 
 /* Restore the dark, centered sign-in presentation. */
 .auth-shell{max-width:560px;margin:4vh auto 1.1rem;text-align:center}
-.auth-heading{font-size:2rem;font-weight:800;color:#edf4fb!important;letter-spacing:-.04em}
-.auth-sub,.auth-kicker{color:#a8bfd4!important;font-weight:500}
+.auth-heading{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:2.15rem;font-weight:500!important;font-style:italic!important;color:#edf4fb!important;letter-spacing:.005em}
+.auth-sub,.auth-kicker{font-family:'Manrope',Arial,sans-serif!important;color:#a8bfd4!important;font-weight:400!important;font-style:italic!important}
 /* Spotify is intentionally the only green-accented area. Keep its parent Zeta card dark. */
 .st-key-sn-spotify-panel{
  margin-top:1rem;padding:.15rem 0!important;border:0!important;border-radius:0!important;
