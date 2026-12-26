@@ -247,13 +247,13 @@ def apply_premium_theme() -> None:
     try:
         pio.templates["spektral_nabiz"] = go.layout.Template(
             layout=go.Layout(
-                font={"family": "Manrope, Arial, sans-serif", "color": "#e5e7eb"},
-                paper_bgcolor="rgba(0,0,0,0)",
+                font={"family": "Manrope, Arial, sans-serif", "color": "#dce2e9"},
+                paper_bgcolor="#080a0d",
                 plot_bgcolor="#0e1115",
-                colorway=["#dce8f4", "#c4cbd3", "#8e969f", "#b9c0c8", "#6d747d"],
-                hoverlabel={"bgcolor": "#122033", "bordercolor": "#7595b3", "font": {"color": "#eef5fc"}},
-                xaxis={"gridcolor": "rgba(170,178,188,.16)", "zerolinecolor": "rgba(170,178,188,.28)"},
-                yaxis={"gridcolor": "rgba(170,178,188,.16)", "zerolinecolor": "rgba(170,178,188,.28)"},
+                colorway=["#dce3ec", "#aeb8c6", "#eef1f4", "#8995a4", "#c4ccd6"],
+                hoverlabel={"bgcolor": "#171c23", "bordercolor": "#657181", "font": {"color": "#e5e8ec"}},
+                xaxis={"gridcolor": "#292e35", "zerolinecolor": "#3b414a"},
+                yaxis={"gridcolor": "#292e35", "zerolinecolor": "#3b414a"},
             )
         )
         pio.templates.default = "spektral_nabiz"
