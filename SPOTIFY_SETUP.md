@@ -9,28 +9,35 @@ Kullanıcılar kendi Spotify hesaplarını bağlamaz. Playlist oluşturma yetkis
 3. Client ID ve Client Secret değerlerini alın.
 4. Dashboard ve Streamlit Secrets içindeki Redirect URI birebir aynı olmalıdır.
 
-## 2. Streamlit Cloud Secrets
+## 2. Firebase'den bağımsız, kalıcı token deposu (Supabase)
 
-Streamlit Cloud → uygulama → Settings → Secrets alanında şu değerler bulunmalı:
+Spotify refresh token Streamlit oturum belleğinde tutulmaz ve ekranda gösterilmez. Kalıcı saklama için ayrı bir Supabase projesi kullanılır; **Firebase projesine, kurallarına veya EKG yollarına hiçbir istek gönderilmez.**
+
+1. https://supabase.com adresinden bir proje oluşturun (ücretsiz plan yeterli olabilir; kullanım sınırları Supabase'e bağlıdır).
+2. Projenin **SQL Editor** alanını açın.
+3. Depodaki `SPOTIFY_SUPABASE_SETUP.sql` dosyasının tamamını SQL Editor'e yapıştırıp çalıştırın. Bu, yalnızca `spotify_owner_credentials` tablosunu oluşturur ve RLS'yi etkinleştirir. Anon/authenticated kullanıcılar için erişim politikası oluşturulmaz.
+4. Supabase **Project Settings → API** alanından Project URL ve `service_role` anahtarını alın. `service_role` anahtarını herkese açık paylaşmayın.
+5. Streamlit Cloud → uygulama → Settings → Secrets alanına aşağıdaki değerleri ekleyin:
 
 ```toml
 SPOTIFY_CLIENT_ID = "..."
 SPOTIFY_CLIENT_SECRET = "..."
 SPOTIFY_REDIRECT_URI = "https://spektralnabiz.streamlit.app"
+SUPABASE_URL = "https://PROJECT_REF.supabase.co"
+SUPABASE_SERVICE_ROLE_KEY = "..."
 ```
 
-Client Secret ve refresh token GitHub'a, kaynak koduna veya sohbet mesajına yazılmaz.
+Refresh token Supabase'e gönderilmeden önce sunucu tarafında şifrelenir. Şifreleme anahtarı Spotify Client Secret'tan türetilir; token kaynak koduna, tarayıcıya, GitHub'a veya sohbet mesajına yazılmaz. Client Secret değiştirilirse merkezî Spotify hesabını yeniden yetkilendirmek gerekir. Supabase service role anahtarı yalnızca Streamlit Secrets'te kalmalıdır.
 
 ## 3. Merkezî Spotify hesabını bir kez yetkilendirme
 
 1. Spektral Nabız'da proje yöneticisi/admin hesabıyla giriş yapın.
 2. Analiz sayfasındaki Spotify alanında **Spektral Nabız Spotify hesabını bir kez yetkilendir** bağlantısına basın.
-3. Spotify giriş ekranında `spektralnabız@gmail.com` hesabına ait Spektral Nabız Spotify hesabıyla giriş yapıp izinleri onaylayın.
-4. Uygulamaya döndüğünüzde admin ekranında `SPOTIFY_OWNER_REFRESH_TOKEN` ve `SPOTIFY_OWNER_USER_ID` satırları gösterilir.
-5. Bu iki satırı yalnızca Streamlit Cloud → Settings → Secrets alanına ekleyin. Token'ı kimseyle paylaşmayın.
-6. Uygulamayı yenileyin. Spotify alanında **Merkezî hesap hazır** görünmelidir.
+3. Spotify giriş ekranında merkezî Spektral Nabız Spotify hesabıyla giriş yapıp izinleri onaylayın.
+4. Uygulamaya döndüğünüzde refresh token ve hesap kimliği otomatik olarak Supabase tablosuna şifreli kaydedilir. Token hiçbir zaman ekranda gösterilmez veya elle kopyalanmaz.
+5. Spotify alanında **Merkezî hesap hazır** görünmelidir.
 
-Gerekli izinler `playlist-modify-private` ve `playlist-modify-public` kapsamlarıdır. Refresh token parola gibi korunmalıdır. Token iptal edilir veya Spotify'ın belirlediği yenileme süresi biterse admin hesabıyla yetkilendirmeyi tekrarlayın.
+Gerekli izinler `playlist-modify-private` ve `playlist-modify-public` kapsamlarıdır. Refresh token şifreli olarak Supabase'te tutulur. Token iptal edilir veya Spotify'ın belirlediği yenileme süresi biterse admin hesabıyla yetkilendirmeyi tekrarlayın.
 
 ## 4. Playlist içeriği
 
@@ -52,4 +59,4 @@ Resmî belgeler:
 
 ## 6. API davranışı
 
-Playlist oluşturma `POST /me/playlists`, parça ekleme `POST /playlists/{playlist_id}/items` uç noktalarını kullanır. Kullanıcı tokenı tarayıcıya gönderilmez; merkezî token yalnızca Streamlit sunucu tarafında tutulur.
+Playlist oluşturma `POST /me/playlists`, parça ekleme `POST /playlists/{playlist_id}/items` uç noktalarını kullanır. Kullanıcı tokenı tarayıcıya gönderilmez; merkezî token yalnızca Streamlit sunucusunda çözülür ve Spotify API çağrıları için kullanılır. Kalıcı şifreli kayıt Supabase'tedir; Firebase'e dokunulmaz.
