@@ -563,13 +563,13 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
             background:
                 linear-gradient(
                     145deg,
-                    rgba(57,62,69,.97) 0%,
-                    rgba(27,30,35,.99) 36%,
-                    rgba(43,48,55,.98) 70%,
-                    rgba(22,25,29,.99) 100%
+                    rgba(248,250,252,.98) 0%,
+                    rgba(219,227,234,.99) 36%,
+                    rgba(239,243,246,.98) 70%,
+                    rgba(205,216,225,.99) 100%
                 ) !important;
 
-            border: 1px solid rgba(202,211,222,.43) !important;
+            border: 1px solid rgba(115,139,158,.48) !important;
             border-radius: 17px !important;
 
             box-shadow:
@@ -622,13 +622,13 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
         /* Kutudaki metin renkleri */
         div[data-testid="stVerticalBlockBorderWrapper"] h3,
         div[data-testid="stVerticalBlockBorderWrapper"] h4 {
-            color: #edf0f4 !important;
+            color: #26333e !important;
             font-family: Manrope, Arial, sans-serif !important;
         }
 
         div[data-testid="stVerticalBlockBorderWrapper"] p,
         div[data-testid="stVerticalBlockBorderWrapper"] li {
-            color: #d0d6de;
+            color: #435563;
             font-family: Manrope, Arial, sans-serif !important;
         }
 
