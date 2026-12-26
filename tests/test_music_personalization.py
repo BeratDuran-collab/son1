@@ -131,3 +131,6 @@ def test_spotify_refresh_token_encryption_round_trip():
     encrypted = cipher.encrypt(b"refresh-token-example")
     assert cipher.decrypt(encrypted) == b"refresh-token-example"
     assert encrypted != b"refresh-token-example"
+    from cryptography.fernet import InvalidToken
+    with pytest.raises(InvalidToken):
+        __import__("music_personalization")._spotify_fernet("different-client-secret").decrypt(encrypted)
