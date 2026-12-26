@@ -1,4 +1,4 @@
-"""Shared reflective obsidian, sapphire and chrome theme."""
+"""Restored graphite, chrome and Manrope/Cormorant theme based on son1-main (2)."""
 from __future__ import annotations
 
 import plotly.graph_objects as go
@@ -12,8 +12,8 @@ CSS = r"""
 :root{
  --sn-obsidian:#05080d;
  --sn-graphite:#111923;
- --sn-sapphire:#0d2946;
- --sn-sapphire-light:#245b86;
+ --sn-sapphire:#17191d;
+ --sn-sapphire-light:#555d67;
  --sn-chrome:linear-gradient(135deg,#f4f6f9 0%,#9097a1 16%,#e3e6ea 32%,#5f666f 50%,#cfd4da 66%,#737a84 82%,#eef1f4 100%);
  --sn-blue-metal:linear-gradient(132deg,#d8e8f8 0%,#4e81aa 14%,#122f4e 32%,#79add7 48%,#183b5c 66%,#bfdcf4 82%,#355a7d 100%);
  --sn-obsidian-metal:linear-gradient(145deg,#4a5664 0%,#111923 18%,#05080d 44%,#273442 62%,#080c12 82%,#34404d 100%);
@@ -58,9 +58,9 @@ html,body,[data-testid="stApp"],.stApp{
 [data-testid="stStatusWidget"]{background:transparent!important}
 [data-testid="stSidebar"],[data-testid="stSidebarContent"]{
  background:
-  linear-gradient(118deg,transparent 0 39%,rgba(224,237,250,.055) 47%,transparent 54%),
-  repeating-linear-gradient(90deg,rgba(210,225,240,.014) 0 1px,transparent 1px 4px),
-  linear-gradient(155deg,#1b2633 0%,#0a111b 44%,#05090f 100%)!important;
+  linear-gradient(118deg,transparent 0 39%,rgba(255,255,255,.045) 47%,transparent 54%),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.014) 0 1px,transparent 1px 4px),
+  linear-gradient(155deg,#1a1d21 0%,#0a0b0d 85%,#050506 100%)!important;
  border-right:1px solid rgba(177,202,226,.42);
  box-shadow:8px 0 36px rgba(0,0,0,.48);
 }
@@ -109,7 +109,7 @@ html,body,[data-testid="stApp"],.stApp{
   inset 0 -15px 24px rgba(0,0,0,.20),0 14px 34px rgba(0,0,0,.38)!important;
 }
 .sn-card:before,.sn-footer:before,.sn-member:before,.sn-emotion-panel:before{
- background:linear-gradient(118deg,rgba(255,255,255,.16),transparent 23%,transparent 70%,rgba(120,177,221,.08))!important;
+ background:linear-gradient(118deg,rgba(255,255,255,.16),transparent 23%,transparent 70%,rgba(255,255,255,.07))!important;
  opacity:.72!important;
 }
 .sn-chip{
@@ -121,18 +121,18 @@ html,body,[data-testid="stApp"],.stApp{
  border-radius:13px!important;
 }
 [data-testid="stCheckbox"],[data-testid="stRadio"],[data-testid="stMultiSelect"]{
- accent-color:#80b8e5;
+ accent-color:#c4cbd3;
 }
 [data-testid="stMetric"] *{color:#0b0c0e!important}
 [data-testid="stMetricLabel"]{color:#30353b!important}
 [data-testid="stPlotlyChart"],[data-testid="stVegaLiteChart"],
 [data-testid="stArrowVegaLiteChart"]{
- border:1px solid rgba(116,155,190,.28);
+ border:1px solid rgba(170,178,188,.24);
  border-radius:15px;overflow:hidden;
- background:linear-gradient(145deg,rgba(28,51,73,.28),rgba(6,11,17,.52));
+ background:linear-gradient(160deg,#17191d,#0b0c0e);
 }
 [data-testid="stDataFrame"],[data-testid="stTable"]{
- border:1px solid rgba(166,194,220,.36);border-radius:13px;overflow:hidden;
+ border:1px solid rgba(170,178,188,.30);border-radius:13px;overflow:hidden;
 }
 .stButton>button,.stDownloadButton>button,[data-testid="stLinkButton"] a,
 [data-testid="stFormSubmitButton"]>button{
@@ -145,7 +145,7 @@ html,body,[data-testid="stApp"],.stApp{
 }
 .stButton>button:hover,.stDownloadButton>button:hover,[data-testid="stLinkButton"] a:hover{
  transform:translateY(-1px);filter:brightness(1.10);
- border-color:rgba(198,225,248,.88)!important;
+ border-color:rgba(230,234,239,.88)!important;
 }
 .stButton>button:active,.stDownloadButton>button:active{transform:translateY(0)}
 [data-testid="stMain"] input,[data-testid="stMain"] textarea,
@@ -155,8 +155,8 @@ html,body,[data-testid="stApp"],.stApp{
  border-radius:5px!important;
 }
 [data-testid="stMain"] input:focus,[data-testid="stMain"] textarea:focus{
- border-color:#83b9e3!important;
- box-shadow:0 0 0 1px rgba(91,163,216,.45),0 0 18px rgba(55,128,183,.13)!important;
+ border-color:#b9c0c8!important;
+ box-shadow:0 0 0 1px rgba(190,198,208,.30),0 0 18px rgba(190,198,208,.10)!important;
 }
 [data-testid="stExpander"] summary,[data-testid="stExpander"] summary:hover{border-radius:14px!important}
 [data-testid="stAlert"]{
@@ -164,7 +164,7 @@ html,body,[data-testid="stApp"],.stApp{
  background:linear-gradient(160deg,#23272c,#131518)!important;
 }
 h1,h2,h3{color:#e9f0f7!important}
-a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
+a,[data-testid="stMarkdownContainer"] a{color:#c5cbd2}
 .sn-spotify-result{
  display:flex;align-items:center;justify-content:space-between;gap:14px;
  margin:8px 0;padding:13px 16px;text-decoration:none!important;
@@ -176,7 +176,7 @@ a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
 .sn-spotify-result span{font-weight:600}
 .sn-spotify-result small{color:#a8bfd4}
 @media(hover:hover){
- [data-testid="stVerticalBlockBorderWrapper"]:hover{border-color:rgba(179,210,238,.65)!important}
+ [data-testid="stVerticalBlockBorderWrapper"]:hover{border-color:rgba(210,216,224,.55)!important}
 }
 @media(max-width:760px){
  .block-container{padding-left:.8rem!important;padding-right:.8rem!important}
@@ -259,10 +259,10 @@ a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
 }
 [data-testid="stSidebar"] [data-testid="stImage"] img{
  background:transparent!important;mix-blend-mode:screen;
- filter:drop-shadow(0 0 9px rgba(82,105,235,.24));object-fit:contain;
+ filter:drop-shadow(0 0 9px rgba(190,198,208,.12));object-fit:contain;
 }
 .sn-avatar{border-radius:50%!important;object-fit:cover!important;border:2px solid rgba(232,239,247,.92)!important;
- box-shadow:0 0 0 3px rgba(205,218,232,.10),0 5px 16px rgba(0,0,0,.62),0 0 16px rgba(177,202,226,.16)!important;
+ box-shadow:0 0 0 3px rgba(205,218,232,.10),0 5px 16px rgba(0,0,0,.62),0 0 16px rgba(210,216,224,.12)!important;
  display:inline-block!important;vertical-align:middle!important}
 .sn-profile-avatar{display:flex;justify-content:center;align-items:center;margin:8px 0 12px}
 .sn-title,.sn-desc,.sn-tag{color:#08090b!important;text-shadow:none!important;font-style:normal!important}
@@ -277,13 +277,13 @@ def apply_premium_theme() -> None:
     try:
         pio.templates["spektral_nabiz"] = go.layout.Template(
             layout=go.Layout(
-                font={"family": "Manrope, Arial, sans-serif", "color": "#dce6f2"},
+                font={"family": "Manrope, Arial, sans-serif", "color": "#e5e7eb"},
                 paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="#091321",
-                colorway=["#dce8f4", "#80b8e5", "#547fa6", "#aab7c6", "#2e6d9f"],
+                plot_bgcolor="#0e1115",
+                colorway=["#dce8f4", "#c4cbd3", "#8e969f", "#b9c0c8", "#6d747d"],
                 hoverlabel={"bgcolor": "#122033", "bordercolor": "#7595b3", "font": {"color": "#eef5fc"}},
-                xaxis={"gridcolor": "rgba(110,155,195,.14)", "zerolinecolor": "rgba(160,190,220,.28)"},
-                yaxis={"gridcolor": "rgba(110,155,195,.14)", "zerolinecolor": "rgba(160,190,220,.28)"},
+                xaxis={"gridcolor": "rgba(170,178,188,.16)", "zerolinecolor": "rgba(170,178,188,.28)"},
+                yaxis={"gridcolor": "rgba(170,178,188,.16)", "zerolinecolor": "rgba(170,178,188,.28)"},
             )
         )
         pio.templates.default = "spektral_nabiz"
