@@ -19,7 +19,7 @@ TABLE = "spotify_owner_credentials"
 SLOT = "spektral-nabiz-owner"
 
 
-class SpotifyOwnerStoreError(RuntimeError):
+class SpotifyOwnerStoreError(ValueError):
     """Safe, user-readable persistent credential storage error."""
 
 
