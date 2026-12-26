@@ -166,6 +166,10 @@ a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
  animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
+/* Restore the dark, centered sign-in presentation. */
+.auth-shell{max-width:560px;margin:4vh auto 1.1rem;text-align:center}
+.auth-heading{font-size:2rem;font-weight:800;color:#edf4fb!important;letter-spacing:-.04em}
+.auth-sub,.auth-kicker{color:#a8bfd4!important;font-weight:500}
 /* Spotify is intentionally the only green-accented area. Keep its parent Zeta card dark. */
 .st-key-sn-spotify-panel{
  margin-top:1rem;padding:.15rem 0!important;border:0!important;border-radius:0!important;
