@@ -110,26 +110,26 @@ def render() -> None:
             y=signal_a,
             mode="lines",
             name="A · Referans",
-            line={"color": "#9ba7b6", "width": 1.25},
+            line={"color": "#7ea9cf", "width": 1.45},
         ))
         fig.add_trace(go.Scatter(
             x=np.arange(signal_b.size, dtype=float) / fs_b,
             y=signal_b,
             mode="lines",
             name="B · Karşılaştırılan",
-            line={"color": "#e4e9ef", "width": 1.45},
+            line={"color": "#dce8f4", "width": 1.65},
         ))
         fig.update_layout(
             height=410,
             margin={"l": 12, "r": 12, "t": 20, "b": 16},
             paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="#0d1014",
-            font={"color": "#dce2e9", "family": "Manrope, Arial, sans-serif"},
+            plot_bgcolor="#091321",
+            font={"color": "#dce6f2", "family": "Manrope, Arial, sans-serif"},
             xaxis_title="Kayıt içindeki zaman (s)",
             yaxis_title="EKG genliği / ADC",
             hovermode="x unified",
             legend={"orientation": "h", "y": 1.08, "x": 0},
-            xaxis={"gridcolor": "#29313b", "zerolinecolor": "#46515f"},
+            xaxis={"gridcolor": "rgba(110,155,195,.16)", "zerolinecolor": "rgba(160,190,220,.28)"},
             yaxis={"gridcolor": "#29313b", "zerolinecolor": "#46515f"},
         )
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": True, "responsive": True})

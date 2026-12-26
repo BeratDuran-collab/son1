@@ -83,7 +83,7 @@ def _make_signal_figure(signal: np.ndarray, fs: float, record: dict | None = Non
         y=signal,
         mode="lines",
         name="EKG",
-        line={"color": "#dce3ec", "width": 1.25},
+        line={"color": "#9bc9ed", "width": 1.55},
         hovertemplate="%{x:.3f} s<br>%{y:.2f} ADC<extra></extra>",
     ))
 
@@ -121,7 +121,7 @@ def _make_signal_figure(signal: np.ndarray, fs: float, record: dict | None = Non
         height=420,
         margin={"l": 18, "r": 18, "t": 22, "b": 22},
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="#090c10",
+        plot_bgcolor="#091321",
         font={"color": "#dce2e9", "family": "Manrope, Arial, sans-serif"},
         xaxis_title="Zaman (s)",
         yaxis_title="EKG genliği (ADC)",

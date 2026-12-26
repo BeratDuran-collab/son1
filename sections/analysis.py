@@ -25,6 +25,7 @@ from emotion_classifier import classify_emotion
 from zeta_context import build_analysis_context
 from record_manager import complete_measurement, next_default_name
 from physiological_change import detect_physiological_change
+from music_personalization import render_personalization_panel
 
 
 # ---------------------------------------------------------------------
@@ -1450,12 +1451,12 @@ def render(cfg: dict, user: dict) -> None:
                         else "markers"
                     ),
                     line={
-                        "color": "#d5dae1",
-                        "width": 1.6
+                        "color": "#9bc9ed",
+                        "width": 1.8
                     },
                     marker={
-                        "color": "#d5dae1",
-                        "size": 6
+                        "color": "#dce8f4",
+                        "size": 5
                     },
                     name="EKG"
                 )
@@ -1479,7 +1480,7 @@ def render(cfg: dict, user: dict) -> None:
                             y=highlighted,
                             mode="lines",
                             name="Fizyolojik değişim",
-                            line={"color": "#a3e635", "width": 3.2},
+                            line={"color": "#70b7e8", "width": 2.6},
                             connectgaps=False,
                             hovertemplate="Değişim bölgesi<br>%{x:.2f} sn · %{y:.1f} ADC<extra></extra>",
                         ))
@@ -1489,7 +1490,7 @@ def render(cfg: dict, user: dict) -> None:
                         fig.add_vrect(
                             x0=float(x_values[mark_start]),
                             x1=float(x_values[mark_end]),
-                            fillcolor="rgba(163,230,53,.08)",
+                            fillcolor="rgba(80,145,195,.12)",
                             line_width=0,
                             layer="below",
                         )
@@ -1505,8 +1506,8 @@ def render(cfg: dict, user: dict) -> None:
                     "b": 10
                 },
 
-                paper_bgcolor="#080a0d",
-                plot_bgcolor="#0e1115",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="#091321",
 
                 font={
                     "color": "#e5e7eb",
@@ -1520,8 +1521,8 @@ def render(cfg: dict, user: dict) -> None:
                 showlegend=change_detected,
 
                 xaxis={
-                    "gridcolor": "#292e35",
-                    "zerolinecolor": "#3b414a"
+                    "gridcolor": "rgba(110,155,195,.16)",
+                    "zerolinecolor": "rgba(160,190,220,.28)"
                 },
 
                 yaxis={
@@ -1548,7 +1549,7 @@ def render(cfg: dict, user: dict) -> None:
             )
             if change_detected:
                 st.caption(
-                    f"Fosforlu yeşil: {change_info.get('direction', 'Fizyolojik değişim')} bölgesi · "
+                    f"Mavi vurgu: {change_info.get('direction', 'Fizyolojik değişim')} bölgesi · "
                     f"önceki {change_info.get('baseline_bpm', '—')} BPM → "
                     f"güncel {change_info.get('current_bpm', '—')} BPM. "
                     "Bu işaret tıbbi ritim bozukluğu tanısı değildir."
@@ -1657,6 +1658,16 @@ def render(cfg: dict, user: dict) -> None:
                 st.rerun()
             else:
                 st.warning(msg)
+
+    # -------------------------------------------------------------
+    # KİŞİSEL KALP PROFİLİ VE SPOTIFY TERCİHLERİ
+    # Bu alan mevcut Analiz sayfasında kalır; Firebase/cihaz hattına dokunmaz.
+    # -------------------------------------------------------------
+
+    try:
+        render_personalization_panel(metrics, reco)
+    except Exception as exc:
+        st.error(f"Kişiselleştirme alanı yüklenemedi: {type(exc).__name__}: {exc}")
 
     # -------------------------------------------------------------
     # CANLI VERİ YENİLEME
