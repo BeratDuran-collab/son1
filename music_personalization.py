@@ -216,7 +216,7 @@ def build_query_plan(
 
 
 def _collect_tracks(queries: list[str], client_id: str, client_secret: str, excluded: list[str], target_duration_ms: int = 1800000) -> list[dict]:
-    """Collect displayable catalog tracks; playlist URIs are deliberately not required."""
+    """Collect displayable catalog tracks without requiring Spotify track URIs."""
     candidates, seen = [], set()
     blocked = {str(name).strip().casefold() for name in excluded if str(name).strip()}
     for query in queries[:12]:
