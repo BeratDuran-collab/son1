@@ -10,13 +10,13 @@ CSS = r"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Manrope:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700;800&display=swap');
 :root{
- --sn-obsidian:#05080d;
- --sn-graphite:#111923;
+ --sn-obsidian:#050506;
+ --sn-graphite:#101215;
  --sn-sapphire:#17191d;
  --sn-sapphire-light:#555d67;
  --sn-chrome:linear-gradient(135deg,#f4f6f9 0%,#9097a1 16%,#e3e6ea 32%,#5f666f 50%,#cfd4da 66%,#737a84 82%,#eef1f4 100%);
- --sn-blue-metal:linear-gradient(132deg,#d8e8f8 0%,#4e81aa 14%,#122f4e 32%,#79add7 48%,#183b5c 66%,#bfdcf4 82%,#355a7d 100%);
- --sn-obsidian-metal:linear-gradient(145deg,#4a5664 0%,#111923 18%,#05080d 44%,#273442 62%,#080c12 82%,#34404d 100%);
+ --sn-blue-metal:linear-gradient(135deg,#f4f6f9 0%,#9097a1 16%,#e3e6ea 32%,#5f666f 50%,#cfd4da 66%,#737a84 82%,#eef1f4 100%);
+ --sn-obsidian-metal:linear-gradient(160deg,#1d2025 0%,#101215 55%,#16191d 100%);
 }
 /* Site genelinde Zeta karakterindeki yazı ailesi: dik, sade ve düzenli. */
 html,body,[data-testid="stApp"],.stApp{
@@ -219,44 +219,14 @@ a,[data-testid="stMarkdownContainer"] a{color:#c5cbd2}
 .sn-frequency-readout p{position:relative;margin:4px 0 0!important;color:#c3c9d0!important;font-size:.84rem!important;line-height:1.55!important}
 .sn-phase-status b{position:relative;display:block;margin:3px 0;font-family:'Cormorant Garamond',Georgia,serif!important;font-size:1.7rem!important;font-weight:400!important;color:#e6e9ed!important}
 .sn-phase-status small{position:relative;display:block;color:#9da5af!important;font-size:.78rem!important;line-height:1.5!important}
-/* Spotify is intentionally the only green-accented area. Keep its parent Zeta card dark. */
-.st-key-sn-spotify-panel{
- margin-top:1rem;padding:.15rem 0!important;border:0!important;border-radius:0!important;
- background:transparent!important;box-shadow:none!important;
-}
-.st-key-sn-spotify-panel h4,.st-key-sn-spotify-panel h3{
- color:#f2faf4!important;font-family:'SpotifyMix','Circular Std','DM Sans',sans-serif!important;font-style:normal!important;
- font-weight:800!important;letter-spacing:-.025em!important;
-}
-.st-key-sn-spotify-panel p,.st-key-sn-spotify-panel label,
-.st-key-sn-spotify-panel [data-testid="stCaptionContainer"]{color:#c2d6c8!important}
-.st-key-sn-spotify-panel [data-testid="stBaseButton-secondary"],
-.st-key-sn-spotify-panel [data-testid="stFormSubmitButton"] button,
-.st-key-sn-spotify-panel [data-testid="stBaseButton-primary"],
-.st-key-sn-spotify-panel [data-testid="stLinkButton"] a{
- background:linear-gradient(145deg,#25e36f 0%,#1ed760 58%,#16b954 100%)!important;
- color:#000000!important;border:1px solid rgba(29,185,84,.65)!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 4px 13px rgba(29,185,84,.18)!important;
- font-family:'SpotifyMix','Circular Std','DM Sans',sans-serif!important;font-style:normal!important;font-weight:800!important;
-}
-.st-key-sn-spotify-panel input,.st-key-sn-spotify-panel textarea,
-.st-key-sn-spotify-panel [data-baseweb="select"]>div{
- background:linear-gradient(145deg,#101c19,#162820)!important;
- border-color:rgba(29,185,84,.34)!important;color:#edf8f0!important;
-}
-.st-key-sn-spotify-panel [data-testid="stExpander"]{
- background:linear-gradient(145deg,#14231c,#101b19)!important;
- border-color:rgba(29,185,84,.18)!important;box-shadow:none!important;
-}
-.st-key-sn-spotify-panel [data-testid="stAlert"]{
- background:linear-gradient(145deg,#14251c,#101c17)!important;
- border-color:rgba(29,185,84,.25)!important;color:#e0f1e5!important;
-}
-.st-key-sn-spotify-panel [data-testid="stMarkdownContainer"] *,
-.st-key-sn-spotify-panel button{
- font-family:'SpotifyMix','Circular Std','DM Sans',sans-serif!important;
- font-style:normal!important;
-}
+/* Yeni Spotify bileşeni de arşivdeki nötr krom ve Manrope tipografisine uyar. */
+.st-key-sn-spotify-panel{margin-top:1rem;padding:.15rem 0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.st-key-sn-spotify-panel h4,.st-key-sn-spotify-panel h3{color:#e9ecef!important;font-family:'Cormorant Garamond',Georgia,serif!important;font-style:normal!important;font-weight:400!important;letter-spacing:.04em!important}
+.st-key-sn-spotify-panel p,.st-key-sn-spotify-panel label,.st-key-sn-spotify-panel [data-testid="stCaptionContainer"]{color:#c3c9d0!important}
+.st-key-sn-spotify-panel [data-testid="stBaseButton-secondary"],.st-key-sn-spotify-panel [data-testid="stFormSubmitButton"] button,.st-key-sn-spotify-panel [data-testid="stBaseButton-primary"],.st-key-sn-spotify-panel [data-testid="stLinkButton"] a{background:linear-gradient(150deg,#eceff2 0%,#c3c8ce 22%,#8e949d 48%,#b9bec6 70%,#7b828b 100%)!important;color:#0c0e11!important;border:1px solid #f4f6f8!important;box-shadow:inset 0 1px 0 #fff,0 5px 16px rgba(0,0,0,.58)!important;font-family:'Manrope',Arial,sans-serif!important;font-style:normal!important;font-weight:500!important}
+.st-key-sn-spotify-panel input,.st-key-sn-spotify-panel textarea,.st-key-sn-spotify-panel [data-baseweb="select"]>div{background:linear-gradient(160deg,#1d2024,#0f1113)!important;border-color:#565e68!important;color:#eceff2!important}
+.st-key-sn-spotify-panel [data-testid="stExpander"],.st-key-sn-spotify-panel [data-testid="stAlert"]{background:linear-gradient(160deg,#1b1e22,#0f1113)!important;border:1px solid #555e68!important;box-shadow:none!important}
+.st-key-sn-spotify-panel [data-testid="stMarkdownContainer"] *,.st-key-sn-spotify-panel button{font-family:'Manrope',Arial,sans-serif!important;font-style:normal!important}
 [data-testid="stSidebar"] [data-testid="stImage"] img{
  background:transparent!important;mix-blend-mode:screen;
  filter:drop-shadow(0 0 9px rgba(190,198,208,.12));object-fit:contain;
