@@ -75,11 +75,23 @@ def _check_response(response: requests.Response, data: dict) -> None:
     if response.ok:
         return
     if response.status_code == 429:
+        error = data.get("error", {})
+        reason = error.get("reason") if isinstance(error, dict) else None
+        if reason == "QUOTA_EXCEEDED":
+            raise SpotifyIntegrationError(
+                "Spotify uygulamasının geliştirici kotası doldu (QUOTA_EXCEEDED). "
+                "Bu kota zaman penceresi boyunca yenilenene kadar yeni katalog isteği göndermeyin."
+            )
         retry = str(response.headers.get("Retry-After", "")).strip()
         suffix = f" Yeniden denemeden önce {retry} saniye bekleyin." if retry.isdigit() else ""
-        raise SpotifyIntegrationError("Spotify istek sınırına ulaşıldı." + suffix)
+        raise SpotifyIntegrationError("Spotify istek hız sınırına ulaşıldı." + suffix)
     if response.status_code in (401, 403):
-        raise SpotifyIntegrationError("Spotify yetkilendirmesi reddedildi. Hesap bağlantısını ve izinleri kontrol edin.")
+        raise SpotifyIntegrationError(
+            "Spotify erişimi reddedildi (401/403). Spotify Personal uygulamasında "
+            "uygulama sahibinin Premium hesabı ve kullanıcının Developer Dashboard "
+            "User Management izin listesinde olması gerekir. Ayrıca gerekli liste izinlerini "
+            "ve uygulamanın erişim katmanını kontrol edin."
+        )
     if response.status_code == 404:
         raise SpotifyIntegrationError("Spotify kataloğunda bu kayıt bulunamadı.")
     err = data.get("error", {})
@@ -569,9 +581,9 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                     shown = st.columns(min(5, len(result)))
                     for index, artist in enumerate(result[:5]):
                         with shown[index]:
-                            if artist.get("image"):
-                                st.image(artist["image"], width=68)
                             st.caption(artist["name"])
+                            if artist.get("url"):
+                                st.link_button("Spotify'da aç", artist["url"], width="stretch")
                     previous, next_page = st.columns(2)
                     with previous:
                         if st.button("Önceki 10 sanatçı", key="sn_music_prev", disabled=offset <= 0, width="stretch"):
@@ -696,5 +708,6 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                 except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
                     st.error(f"Spotify liste işlemi tamamlanamadı: {exc}")
 
+        st.caption("Sanatçı adları ve katalog bağlantıları Spotify tarafından sağlanır. Katalog sonuçlarını Spotify'da açarak görüntüleyebilirsiniz.")
         st.caption("Sanatçı ve tür tercihleri bu sürümde oturumda tutulur. Kalıcı kişisel kayıt için Firebase yapısını değiştirmemek adına profilinizi indirip daha sonra yeniden yükleyebilirsiniz.")
         st.caption("EKG tek başına duygu belirlemez. Frekans eşleştirmeleri deneysel ses önerileridir; tıbbi tanı veya tedavi amacı taşımaz.")
