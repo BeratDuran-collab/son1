@@ -1349,7 +1349,7 @@ def render(cfg: dict, user: dict) -> None:
                             y=highlighted,
                             mode="lines",
                             name="Fizyolojik değişim",
-                            line={"color": "#70b7e8", "width": 2.6},
+                            line={"color": "#c4cbd3", "width": 2.6},
                             connectgaps=False,
                             hovertemplate="Değişim bölgesi<br>%{x:.2f} sn · %{y:.1f} ADC<extra></extra>",
                         ))
@@ -1359,7 +1359,7 @@ def render(cfg: dict, user: dict) -> None:
                         fig.add_vrect(
                             x0=float(x_values[mark_start]),
                             x1=float(x_values[mark_end]),
-                            fillcolor="rgba(80,145,195,.12)",
+                            fillcolor="rgba(210,216,224,.12)",
                             line_width=0,
                             layer="below",
                         )
@@ -1375,11 +1375,11 @@ def render(cfg: dict, user: dict) -> None:
                     "b": 10
                 },
 
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="#091321",
+                paper_bgcolor="#080a0d",
+                plot_bgcolor="#0e1115",
 
                 font={
-                    "color": "#dce6f2",
+                    "color": "#e5e7eb",
                     "family": "Manrope, Arial, sans-serif"
                 },
 
@@ -1390,13 +1390,13 @@ def render(cfg: dict, user: dict) -> None:
                 showlegend=change_detected,
 
                 xaxis={
-                    "gridcolor": "rgba(76,105,126,.16)",
-                    "zerolinecolor": "rgba(76,105,126,.28)"
+                    "gridcolor": "#292e35",
+                    "zerolinecolor": "#3b414a"
                 },
 
                 yaxis={
-                    "gridcolor": "#d4dde4",
-                    "zerolinecolor": "#aebbc6"
+                    "gridcolor": "#292e35",
+                    "zerolinecolor": "#3b414a"
                 },
 
                 hovermode="x unified"
