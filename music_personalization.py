@@ -691,7 +691,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             st.text_input("Ek arama sözcükleri", key="sn_music_custom_terms", placeholder="Akustik, melankolik…")
             st.multiselect("Hariç tutulan sanatçılar", options=artist_ids, format_func=label_for, key="sn_music_excluded_artist_ids")
             st.multiselect("Hariç tutulan türler", options=list(GENRES), key="sn_music_excluded_genres")
-            st.checkbox("Herkese açık liste (bağlantıyla paylaşılabilir)", key="sn_music_public", value=True)
+            st.caption("Oluşturulan listeler, bağlantıyla açılabilmesi için herkese açık kaydedilir.")
             profile = _profile_data(catalog, liked, st.session_state.get("sn_music_excluded_artist_ids", []))
             st.download_button("Tercih profilini indir", json.dumps(profile, ensure_ascii=False, indent=2),
                 file_name="spektral_nabiz_muzik_profili.json", mime="application/json", use_container_width=True)
