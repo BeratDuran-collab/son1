@@ -587,8 +587,10 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
         st.markdown("#### Spotify")
         if is_admin and st.session_state.get("sn_spotify_owner_setup_refresh"):
             st.warning("Bu gizli anahtarı yalnızca Streamlit Cloud → Settings → Secrets alanına kaydedin. Depoya veya sohbet mesajlarına koymayın.")
-            st.code("SPOTIFY_OWNER_REFRESH_TOKEN = \\\"" + str(st.session_state["sn_spotify_owner_setup_refresh"]) + "\"\n" +
-                    "SPOTIFY_OWNER_USER_ID = \\\"" + str(st.session_state.get("sn_spotify_owner_setup_user_id") or "") + "\\\"")
+            st.code(
+                'SPOTIFY_OWNER_REFRESH_TOKEN = "' + str(st.session_state["sn_spotify_owner_setup_refresh"]) + '"\n' +
+                'SPOTIFY_OWNER_USER_ID = "' + str(st.session_state.get("sn_spotify_owner_setup_user_id") or "") + '"'
+            )
         frequency_result = st.session_state.get("zeta_self_report_result") or {}
         frequency_note = ""
         if isinstance(frequency_result, dict) and frequency_result.get("status") == "ok":
