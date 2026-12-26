@@ -189,6 +189,8 @@ a,[data-testid="stMarkdownContainer"] a{color:#c5cbd2}
 }
 
 /* Giriş ekranı da ana siteyle aynı dik Cormorant tipografisini kullanır. */
+/* Specificity override: auth-shell headings must use the original Cormorant face. */
+.stApp .auth-heading{font-family:'Cormorant Garamond',Georgia,serif!important;font-style:normal!important;font-weight:400!important;}
 .auth-shell{max-width:560px;margin:4vh auto 1.1rem;text-align:center}
 .auth-kicker{font-family:'Manrope',Arial,sans-serif!important;font-size:10px!important;letter-spacing:.35em!important;color:#c3cad2!important;font-weight:300!important}
 .auth-heading{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:2.6rem!important;font-weight:300!important;font-style:normal!important;color:#f0f2f4!important;letter-spacing:.015em!important;margin-top:9px!important}
