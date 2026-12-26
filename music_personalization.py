@@ -759,6 +759,13 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                 if isinstance(row, dict) and row.get("id"):
                     deduped[str(row["id"])] = row
             st.session_state["sn_music_recommended_tracks"] = list(deduped.values())[:24]
+            frequency_result = st.session_state.get("zeta_self_report_result") or {}
+            frequency_hz = int(frequency_result.get("hz") or 0) if isinstance(frequency_result, dict) and frequency_result.get("status") == "ok" else 0
+            if frequency_hz > 0:
+                frequency_tracks, frequency_missing = _frequency_tracks(client_id, client_secret, [frequency_hz])
+                st.session_state["sn_music_frequency_tracks"] = frequency_tracks
+                st.session_state["sn_music_frequency_missing"] = frequency_missing
+                st.session_state["sn_music_frequency_error"] = ""
             st.session_state["sn_music_recommendation_error"] = ""
         except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
             st.session_state["sn_music_recommendation_error"] = str(exc)
