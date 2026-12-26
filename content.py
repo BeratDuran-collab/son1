@@ -177,6 +177,20 @@ REFERENCES_MD = """### 7. Kaynakça
 """
 SCIENCE_MD += "\n\n" + REFERENCES_MD
 
+
+SCIENCE_MD += """
+
+
+### 9. Güncel kullanıcı deneyimi ve doğrulama kapsamı
+Analiz ekranında Zeta, kullanıcının kendi kelimeleriyle yazdığı duygu bildirimini ve EKG'den elde edilen fizyolojik ölçüm özetini aynı akışta sunar. Duygu bildirimi öznel veridir; EKG sinyalinden kişinin duygusu doğrudan belirlenmez. Kullanıcı, sevdiği Spotify sanatçılarını seçerek tek bir kişisel çalma listesi oluşturabilir. Duygu metni, müzik arama sorgularının ruh hâline uygun yönünü belirlemeye yardımcı olur; sanatçı tercihleriyle bulunan parçalar aynı listede dengeli biçimde birleştirilir. Sistem yaklaşık 30 dakikalık listeyi hedefler; süre, katalogda bulunan uygun parçaların gerçek uzunluğuna bağlıdır.
+
+Kullanıcı arayüzünde duygu bildirimi, Zeta değerlendirmesi ve müzik kişiselleştirmesi tek bir ana kartta tutulur. Ayrıntılı tür, dil, hariç tutma ve profil içe/dışa aktarma ayarları isteğe bağlı alanda yer alır. Frekans uyaranları müzik listesine veya Spotify parçalarının içine eklenmez; bilimsel notlarda deneysel uyaran olarak ayrı açıklanır.
+
+Mevcut prototipin bağlantı ve veri akışı, tek bir gönüllü/arkadaş üzerinde yapılan ön denemeyle kontrol edilmiştir. Bu ön deneme geniş katılımlı bir deney, klinik doğrulama veya genellenebilir sonuç çalışması değildir. Daha kapsamlı değerlendirmeler için farklı katılımcılar, tekrarlı ölçümler, standartlaştırılmış koşullar ve etik/onam süreçleri gerekir.
+
+Spotify OAuth erişim bilgileri bu sürümde uygulama oturumunda tutulur. Oturum tamamen sona erdiğinde veya farklı cihazdan giriş yapıldığında yeniden Spotify yetkilendirmesi gerekebilir. Kalıcı çoklu cihaz hesap eşitlemesi bu sürümün doğrulanmış bir özelliği değildir. Spotify parolası uygulama tarafından alınmaz.
+"""
+
 FREQ_INTRO_MD = (
     "Aşağıdaki frekanslar, popüler literatürde “Solfej frekansları” olarak geçen değerlerdir. Bu proje onları **tedavi aracı olarak değil, "
     "EKG ile sınanacak deneysel uyaranlar olarak** kullanır. Her frekans için üç şey ayrı tutulur: popüler iddia, bilimsel durum ve projedeki rol."

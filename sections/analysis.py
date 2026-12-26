@@ -555,99 +555,6 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
     tek bir Streamlit metalik kutusu içinde gösterir.
     """
 
-    st.markdown(
-        """
-        <style>
-        /* Tek metalik kutunun dış görünümü */
-        div[data-testid="stVerticalBlockBorderWrapper"] {
-            background:
-                linear-gradient(
-                    145deg,
-                    rgba(248,250,252,.98) 0%,
-                    rgba(219,227,234,.99) 36%,
-                    rgba(239,243,246,.98) 70%,
-                    rgba(205,216,225,.99) 100%
-                ) !important;
-
-            border: 1px solid rgba(115,139,158,.48) !important;
-            border-radius: 17px !important;
-
-            box-shadow:
-                inset 0 1px 0 rgba(255,255,255,.15),
-                inset 0 -1px 0 rgba(0,0,0,.30),
-                0 12px 32px rgba(0,0,0,.22) !important;
-        }
-
-        /* Kutunun içindeki yazı alanı */
-        div[data-testid="stTextArea"] textarea {
-            background:
-                linear-gradient(
-                    145deg,
-                    #e5e8ec 0%,
-                    #bdc4cc 38%,
-                    #f0f2f4 62%,
-                    #aeb7c1 100%
-                ) !important;
-
-            color: #171b20 !important;
-            -webkit-text-fill-color: #171b20 !important;
-
-            border: 1px solid #8d98a5 !important;
-            border-radius: 10px !important;
-
-            font-family: Manrope, Arial, sans-serif !important;
-            font-size: 14px !important;
-            font-weight: 500 !important;
-
-            box-shadow:
-                inset 0 1px 2px rgba(255,255,255,.85),
-                inset 0 -2px 5px rgba(50,60,72,.12),
-                0 4px 12px rgba(0,0,0,.13) !important;
-        }
-
-        div[data-testid="stTextArea"] textarea::placeholder {
-            color: #505b67 !important;
-            -webkit-text-fill-color: #505b67 !important;
-            opacity: .9 !important;
-        }
-
-        div[data-testid="stTextArea"] textarea:focus {
-            border-color: #e0e7ef !important;
-            box-shadow:
-                0 0 0 2px rgba(215,225,237,.20),
-                inset 0 1px 2px rgba(255,255,255,.85),
-                0 4px 14px rgba(0,0,0,.16) !important;
-        }
-
-        /* Kutudaki metin renkleri */
-        div[data-testid="stVerticalBlockBorderWrapper"] h3,
-        div[data-testid="stVerticalBlockBorderWrapper"] h4 {
-            color: #26333e !important;
-            font-family: Manrope, Arial, sans-serif !important;
-        }
-
-        div[data-testid="stVerticalBlockBorderWrapper"] p,
-        div[data-testid="stVerticalBlockBorderWrapper"] li {
-            color: #435563;
-            font-family: Manrope, Arial, sans-serif !important;
-        }
-
-        /* Kutunun içindeki butonlar */
-        div[data-testid="stVerticalBlockBorderWrapper"] button {
-            border-radius: 9px !important;
-            font-family: Manrope, Arial, sans-serif !important;
-            font-weight: 600 !important;
-        }
-
-        /* Sonuçların arasındaki varsayılan çizgileri gizle */
-        div[data-testid="stVerticalBlockBorderWrapper"] hr {
-            display: none !important;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True
-    )
-
     # Bütün Zeta ve duygu içeriği aynı container içinde.
     with st.container(border=True):
 
@@ -753,7 +660,7 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
         st.text_area(
             "Duygu bildiriminiz",
             key="zeta_self_report_text",
-            height=105,
+            height=82,
             placeholder=(
                 "Örneğin: Şu anda biraz gerginim ve endişeli hissediyorum..."
             ),
@@ -761,7 +668,7 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
         )
 
         if st.button(
-            "Duygu durumumu değerlendir",
+            "Değerlendir",
             key="evaluate_self_report",
             type="primary",
             width="stretch"
@@ -785,7 +692,6 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
             if emotion_result.get("status") == "ok":
 
                 selected_label = emotion_result["label"]
-                selected_hz = int(emotion_result["hz"])
 
                 st.markdown("#### Zeta'nın duygu değerlendirmesi")
 
@@ -809,16 +715,10 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
                 for item in emotion_data["immediate"]:
                     st.markdown(f"- {item}")
 
-                st.caption(
-                    f"Deneysel ses eşleştirmesi: {selected_hz} Hz. "
-                    "Bu değer Spotify parçasının içine eklenmez ve kanıtlanmış bir tedavi değildir."
-                )
-
-                # Günlük yaşam önerileri
-                st.markdown("#### Günlük yaşam önerileri")
-
-                for item in emotion_data["daily"]:
-                    st.markdown(f"- {item}")
+                # Günlük öneriler ana akışı uzatmaz; ihtiyaç halinde açılır.
+                with st.expander("Günlük öneriler", expanded=False):
+                    for item in emotion_data["daily"]:
+                        st.markdown(f"- {item}")
 
             else:
 
@@ -838,8 +738,8 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None) -> None:
             )
 
         st.caption(
-            "Bilimsel not: Duygu bildirimi öznel beyana dayanır. EKG tek başına duygu belirlemez; "
-            "frekans eşleştirmeleri deneysel öneridir, tanı veya tedavi değildir."
+            "Duygu bildirimi öznel beyana dayanır; EKG tek başına duygu tanısı koymaz. "
+            "Bu alan destekleyici bir deneysel öneri sunar, tanı veya tedavi değildir."
         )
 
         # Duygu bildirimi ve kişisel müzik aynı ana kartta sunulur.

@@ -290,8 +290,9 @@ def build_query_plan(
     listening_goal: str,
     language: str = "Karışık",
     custom_terms: str = "",
+    emotion_text: str = "",
 ) -> tuple[list[str], list[str]]:
-    """Build bounded Spotify search queries using explicit preferences."""
+    """Build bounded Spotify queries from artist preferences and self-reported mood."""
     excluded = set(excluded_genres)
     negative = " ".join(f"NOT genre:{term.replace(' ', '-')}" for name in excluded for term in GENRES.get(name, []))
     artist_queries = []
@@ -317,7 +318,23 @@ def build_query_plan(
     preference = list(dict.fromkeys(artist_queries + genre_queries))
     if suffix:
         preference = [f"{query} {suffix}" for query in preference]
-    mood_terms = MOOD_TERMS.get(listening_goal, [])
+    # Use the participant's own mood text as the primary listening context.
+    # The optional listening goal remains available as an override in advanced settings.
+    folded_emotion = str(emotion_text or "").casefold().translate(str.maketrans({
+        "ı": "i", "ş": "s", "ğ": "g", "ü": "u", "ö": "o", "ç": "c"
+    }))
+    emotion_map = (
+        (("gergin", "ofkeli", "sinirli", "stres", "gerildim"), ["ambient", "chill", "acoustic"]),
+        (("kayg", "endise", "tedirgin", "huzursuz", "panik"), ["ambient", "chill", "classical"]),
+        (("odak", "konsantre", "calis", "dikkat"), ["lo-fi", "ambient", "instrumental"]),
+        (("mutlu", "neseli", "keyif", "enerjik", "coskulu"), ["pop", "dance", "indie"]),
+        (("uzgun", "yorgun", "bitkin", "mutsuz", "keyifsiz"), ["acoustic", "indie", "chill"]),
+        (("sakin", "rahat", "huzurlu", "dingin"), ["ambient", "chill", "classical"]),
+    )
+    mood_terms = next(
+        (terms for keywords, terms in emotion_map if any(word in folded_emotion for word in keywords)),
+        MOOD_TERMS.get(listening_goal, []),
+    )
     mood_queries = []
     for term in mood_terms:
         query = f"genre:{term.replace(' ', '-')}"
@@ -544,12 +561,8 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
     if notice:
         (st.success if "başarıyla" in notice.lower() else st.warning)(notice)
 
-    # Kalp geçmişi ana akışta yer kaplamaz; gelişmiş tercihler aşağıda ayrı ve kapalıdır.
-    with st.expander("Kalp geçmişim", expanded=False):
-        _heart_profile(metrics)
-
     st.markdown("#### Müzik")
-    st.caption("Nasıl hissettiğini yaz, sevdiğin sanatçıyı seç; tek bir kişisel liste hazırlayalım.")
+    st.caption("Duygu bildirimin ve sevdiğin sanatçılarla tek bir kişisel liste oluştur.")
 
     if not client_id or not client_secret or not redirect_uri:
         st.info("Spotify bağlantısı henüz yapılandırılmamış. Client ID, Client Secret ve Redirect URI değerlerini Streamlit Secrets bölümüne ekleyin.")
@@ -594,16 +607,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             for artist in result:
                 catalog[artist["id"]] = artist
             if result:
-                selected_from_results = st.multiselect(
-                    "Arama sonuçlarından seç",
-                    options=[item["id"] for item in result],
-                    format_func=lambda artist_id: catalog.get(artist_id, {}).get("name", artist_id),
-                    key="sn_music_search_selection",
-                )
-                existing = list(st.session_state.get("sn_music_liked_artist_ids", []))
-                st.session_state["sn_music_liked_artist_ids"] = list(
-                    dict.fromkeys(existing + selected_from_results)
-                )
+                st.caption(f"{len(result)} sanatçı bulundu. Aşağıdaki tek seçim alanından ekleyebilirsin.")
                 if len(result) >= 10 or offset > 0:
                     left, right = st.columns(2)
                     with left:
@@ -628,13 +632,13 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
         key="sn_music_liked_artist_ids",
         placeholder="Henüz sanatçı seçilmedi",
     )
-    st.selectbox(
-        "Şu an hangi müzik sana iyi gelir?",
-        ["Sakinlik", "Odak", "Enerji", "Dengeli", "Kendi tercihlerim"],
-        key="sn_music_goal",
-    )
-
-    with st.expander("İsteğe bağlı tercihler", expanded=False):
+    with st.expander("Diğer tercihler", expanded=False):
+        _heart_profile(metrics)
+        st.selectbox(
+            "Müzik hedefi (duygu bildirimin yerine geçmez)",
+            ["Sakinlik", "Odak", "Enerji", "Dengeli", "Kendi tercihlerim"],
+            key="sn_music_goal",
+        )
         st.multiselect("Müzik türleri", options=list(GENRES), key="sn_music_liked_genres")
         st.selectbox("Dil", ["Karışık", "Türkçe", "İngilizce"], key="sn_music_language")
         st.text_input("Ek arama kelimeleri", key="sn_music_custom_terms", placeholder="Akustik, melankolik…")
@@ -678,6 +682,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             str(st.session_state.get("sn_music_goal") or "Dengeli"),
             str(st.session_state.get("sn_music_language") or "Karışık"),
             str(st.session_state.get("sn_music_custom_terms") or ""),
+            str(st.session_state.get("zeta_self_report_text") or ""),
         )
         if not preferred and not mood:
             st.warning("En az bir sanatçı veya müzik türü seç.")
@@ -687,12 +692,19 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                     artist_tracks = _collect_tracks(preferred, client_id, client_secret, blocked, 1800000)
                     mood_tracks = _collect_tracks(mood, client_id, client_secret, blocked, 1800000)
                     mixed = []
-                    # Sanatçı tercihleri ve duyguya uygun parçalar tek listede dengeli dağıtılır.
-                    for index in range(max(len(artist_tracks), len(mood_tracks))):
-                        if index < len(artist_tracks):
-                            mixed.append(artist_tracks[index])
-                        if index < len(mood_tracks):
-                            mixed.append(mood_tracks[index])
+                    # Tek listede yaklaşık %40 sanatçı tercihi, %60 duyguya uygun parça hedeflenir.
+                    artist_index = mood_index = 0
+                    while artist_index < len(artist_tracks) or mood_index < len(mood_tracks):
+                        for slot in range(5):
+                            if slot < 2 and artist_index < len(artist_tracks):
+                                mixed.append(artist_tracks[artist_index])
+                                artist_index += 1
+                            elif mood_index < len(mood_tracks):
+                                mixed.append(mood_tracks[mood_index])
+                                mood_index += 1
+                            elif artist_index < len(artist_tracks):
+                                mixed.append(artist_tracks[artist_index])
+                                artist_index += 1
                     tracks = select_tracks(mixed, blocked, 50, 1800000)
                     duration = sum(int(track.get("duration_ms") or 0) for track in tracks)
                     if not tracks:
@@ -712,9 +724,6 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
             except (requests.RequestException, SpotifyIntegrationError, TypeError, ValueError) as exc:
                 st.error(f"Liste oluşturulamadı: {exc}")
 
-    # Spotify API, ticari parçaların içine özel saf ton eklemeye izin vermez.
-    frequency_note = ""
-    if isinstance(recommendation, dict):
-        frequency_note = str(recommendation.get("frequency_note") or "")
-    st.caption("Frekans eşleştirmesi ayrı bir deneysel ses uyaranı değildir ve Spotify şarkısına eklenmez; liste yalnızca Spotify kataloğundaki parçalardan oluşur. EKG tek başına duygu belirlemez.")
+    # The experimental frequency material is documented in the science notes,
+    # not exposed as another listening control in this compact music flow.
 
