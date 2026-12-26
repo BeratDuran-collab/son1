@@ -8,7 +8,7 @@ import streamlit as st
 
 CSS = r"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Manrope:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&family=DM+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Manrope:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700;800&display=swap');
 :root{
  --sn-obsidian:#05080d;
  --sn-graphite:#111923;
@@ -18,22 +18,27 @@ CSS = r"""
  --sn-blue-metal:linear-gradient(132deg,#d8e8f8 0%,#4e81aa 14%,#122f4e 32%,#79add7 48%,#183b5c 66%,#bfdcf4 82%,#355a7d 100%);
  --sn-obsidian-metal:linear-gradient(145deg,#4a5664 0%,#111923 18%,#05080d 44%,#273442 62%,#080c12 82%,#34404d 100%);
 }
-/* Site genelinde hafif, ince italik tipografi. Başlıklar aşağıda orta ağırlıkta tanımlanır. */
-.stApp,.stApp *{font-style:italic!important;font-weight:400!important}
+/* Site genelinde Zeta karakterindeki yazı ailesi: dik, sade ve düzenli. */
 html,body,[data-testid="stApp"],.stApp{
  background-color:var(--sn-obsidian)!important;
  color:#e8edf4!important;
- font-family:'Manrope',Arial,sans-serif!important;
- font-style:italic!important;
+ font-family:'Cormorant Garamond',Georgia,serif!important;
+ font-style:normal!important;
+ font-weight:400!important;
+}
+.stApp *:not(svg):not(path):not([data-testid="stIconMaterial"]):not(.material-symbols-rounded):not(.material-icons){
+ font-family:'Cormorant Garamond',Georgia,serif!important;
+ font-style:normal!important;
+ font-weight:400!important;
 }
 .stApp h1,.stApp h2,.stApp h3,.sn-title,.sn-footer-title,.sn-member-name{
  font-family:'Cormorant Garamond',Georgia,serif!important;
- font-style:italic!important;font-weight:500!important;
+ font-style:normal!important;font-weight:400!important;
 }
-.stApp p,.stApp label,.stApp button,.stApp input,.stApp textarea,
+.stApp input,.stApp textarea,.stApp button,.stApp label,
 .stApp [data-testid="stMarkdownContainer"],.stApp [data-testid="stCaptionContainer"]{
- font-family:'Manrope',Arial,sans-serif!important;
- font-style:italic!important;
+ font-family:'Cormorant Garamond',Georgia,serif!important;
+ font-style:normal!important;font-weight:400!important;
 }
 .stApp{
  background:
@@ -97,6 +102,7 @@ html,body,[data-testid="stApp"],.stApp{
   inset 0 -16px 26px rgba(0,0,0,.30),0 13px 30px rgba(0,0,0,.36)!important;
 }
 .sn-banner{
+ color:#08090b!important;
  border-radius:17px!important;
  background:
   linear-gradient(145deg,rgba(255,255,255,.42),transparent 25%),
@@ -187,10 +193,10 @@ a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
  animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
-/* Restore the dark, centered sign-in presentation. */
+/* Giriş ekranı da ana siteyle aynı dik Cormorant tipografisini kullanır. */
 .auth-shell{max-width:560px;margin:4vh auto 1.1rem;text-align:center}
-.auth-heading{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:2.15rem;font-weight:500!important;font-style:italic!important;color:#edf4fb!important;letter-spacing:.005em}
-.auth-sub,.auth-kicker{font-family:'Manrope',Arial,sans-serif!important;color:#a8bfd4!important;font-weight:400!important;font-style:italic!important}
+.auth-heading{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:2.35rem;font-weight:400!important;font-style:normal!important;color:#edf4fb!important;letter-spacing:.025em}
+.auth-sub,.auth-kicker{font-family:'Cormorant Garamond',Georgia,serif!important;color:#a8bfd4!important;font-weight:400!important;font-style:normal!important}
 /* Spotify is intentionally the only green-accented area. Keep its parent Zeta card dark. */
 .st-key-sn-spotify-panel{
  margin-top:1rem;padding:.15rem 0!important;border:0!important;border-radius:0!important;
@@ -233,6 +239,12 @@ a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
  background:transparent!important;mix-blend-mode:screen;
  filter:drop-shadow(0 0 9px rgba(82,105,235,.24));object-fit:contain;
 }
+.sn-avatar{border-radius:50%!important;object-fit:cover!important;border:2px solid rgba(232,239,247,.92)!important;
+ box-shadow:0 0 0 3px rgba(205,218,232,.10),0 5px 16px rgba(0,0,0,.62),0 0 16px rgba(177,202,226,.16)!important;
+ display:inline-block!important;vertical-align:middle!important}
+.sn-profile-avatar{display:flex;justify-content:center;align-items:center;margin:8px 0 12px}
+.sn-title,.sn-desc,.sn-tag{color:#08090b!important;text-shadow:none!important;font-style:normal!important}
+.sn-title{font-weight:300!important;letter-spacing:.14em!important}
 
 </style>
 """
