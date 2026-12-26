@@ -273,7 +273,7 @@ def _user_api(method: str, endpoint: str, client_id: str, client_secret: str, bo
     try:
         return _api(method, endpoint, token, body=body)
     except SpotifyIntegrationError as exc:
-        if "yetkilendirmesi reddedildi" not in str(exc).lower():
+        if "erişimi reddedildi" not in str(exc).lower():
             raise
         token = _refresh_token(client_id, client_secret)
         return _api(method, endpoint, token, body=body)
