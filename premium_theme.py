@@ -8,7 +8,7 @@ import streamlit as st
 
 CSS = r"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&family=DM+Sans:wght@400;500;600;700;800&display=swap');
 :root{
  --sn-obsidian:#05080d;
  --sn-graphite:#111923;
@@ -21,6 +21,17 @@ CSS = r"""
 html,body,[data-testid="stApp"],.stApp{
  background-color:var(--sn-obsidian)!important;
  color:#e8edf4!important;
+ font-family:'Manrope',Arial,sans-serif!important;
+ font-style:italic!important;
+}
+.stApp h1,.stApp h2,.stApp h3,.sn-title,.sn-footer-title,.sn-member-name{
+ font-family:'Cormorant Garamond',Georgia,serif!important;
+ font-style:italic!important;
+}
+.stApp p,.stApp label,.stApp button,.stApp input,.stApp textarea,
+.stApp [data-testid="stMarkdownContainer"],.stApp [data-testid="stCaptionContainer"]{
+ font-family:'Manrope',Arial,sans-serif!important;
+ font-style:italic!important;
 }
 .stApp{
  background:
@@ -65,6 +76,13 @@ html,body,[data-testid="stApp"],.stApp{
   inset 0 -13px 20px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.36)!important;
 }
 /* Shared deep-material treatment for the existing custom components. */
+.sn-footer{text-align:center!important;padding:26px 24px!important}
+.sn-footer-title{text-align:center!important;letter-spacing:.18em!important;margin-bottom:18px!important}
+.sn-members{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important;gap:16px!important;align-items:stretch!important}
+.sn-member{text-align:center!important;padding:18px!important}
+.sn-member-name,.sn-member-role,.sn-member p,.sn-advisor,.sn-quote{text-align:center!important}
+.sn-advisor,.sn-quote{margin:18px auto!important;max-width:900px!important}
+.sn-quote{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:1.35rem!important;font-style:italic!important}
 .sn-card,.sn-footer,.sn-member,.sn-emotion-panel,.zeta-chat-heading{
  border:1px solid transparent!important;
  border-radius:16px!important;
@@ -177,7 +195,7 @@ a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
  background:transparent!important;box-shadow:none!important;
 }
 .st-key-sn-spotify-panel h4,.st-key-sn-spotify-panel h3{
- color:#f2faf4!important;font-family:'Circular Std','SpotifyMix','DM Sans',sans-serif!important;
+ color:#f2faf4!important;font-family:'SpotifyMix','Circular Std','DM Sans',sans-serif!important;font-style:normal!important;
  font-weight:800!important;letter-spacing:-.025em!important;
 }
 .st-key-sn-spotify-panel p,.st-key-sn-spotify-panel label,
@@ -187,9 +205,9 @@ a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
 .st-key-sn-spotify-panel [data-testid="stBaseButton-primary"],
 .st-key-sn-spotify-panel [data-testid="stLinkButton"] a{
  background:linear-gradient(145deg,#25e36f 0%,#1ed760 58%,#16b954 100%)!important;
- color:#071b0e!important;border:1px solid rgba(29,185,84,.65)!important;
+ color:#000000!important;border:1px solid rgba(29,185,84,.65)!important;
  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 4px 13px rgba(29,185,84,.18)!important;
- font-family:'Circular Std','SpotifyMix','DM Sans',sans-serif!important;font-weight:800!important;
+ font-family:'SpotifyMix','Circular Std','DM Sans',sans-serif!important;font-style:normal!important;font-weight:800!important;
 }
 .st-key-sn-spotify-panel input,.st-key-sn-spotify-panel textarea,
 .st-key-sn-spotify-panel [data-baseweb="select"]>div{
@@ -206,7 +224,8 @@ a,[data-testid="stMarkdownContainer"] a{color:#9bc9ed}
 }
 .st-key-sn-spotify-panel [data-testid="stMarkdownContainer"] *,
 .st-key-sn-spotify-panel button{
- font-family:'Circular Std','SpotifyMix','DM Sans',sans-serif!important;
+ font-family:'SpotifyMix','Circular Std','DM Sans',sans-serif!important;
+ font-style:normal!important;
 }
 [data-testid="stSidebar"] [data-testid="stImage"] img{
  background:transparent!important;mix-blend-mode:screen;
