@@ -111,6 +111,7 @@ def test_create_playlist_uses_authenticated_user_and_adds_only_track_uris(monkey
     assert calls[0][0:2] == ("POST", "/me/playlists")
     assert calls[0][2]["public"] is False
     assert calls[1] == ("POST", "/playlists/playlist-123/items", {"uris": ["spotify:track:one", "spotify:track:two"]})
+    assert not any(endpoint.startswith("/users/") for _, endpoint, _ in calls)
     assert result["count"] == 2
     assert result["url"].endswith("playlist-123")
 
