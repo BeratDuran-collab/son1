@@ -136,8 +136,10 @@ function applyComponentArgs(args) {
         raise ValueError("Zeta ana arayüzünde belge-global DOM seçicisi kaldı.")
     if not re.search(r"function\s+enterAwake\s*\(", script):
         raise ValueError("Zeta ana arayüzünde enterAwake işleyicisi eksik.")
-    if "enterAwake," not in script or "closeMic," not in script:
-        raise ValueError("Zeta ana arayüzünün dışa aktarılan mikrofon işleyicileri eksik.")
+    if not re.search(r"function\\s+closeMic\\s*\\(", script):
+        raise ValueError("Zeta ana arayüzünde closeMic işleyicisi eksik.")
+    if "window.__zeta" in script:
+        raise ValueError("Zeta ana arayüzünde eski global mikrofon dışa aktarımı kaldı.")
     return body, style, script
 
 
@@ -217,7 +219,7 @@ def _register_main_component():
     if not callable(factory):
         raise RuntimeError("Streamlit Components v2 bulunamadı. Streamlit 1.69 veya üzeri gerekir.")
     return factory(
-        name="spektral_zeta_v2",
+        name="spektral_zeta_v3",
         html=html,
         css=css,
         js=js,
@@ -242,7 +244,7 @@ def render_main(data: dict, *, compact: bool):
     component = _register_main_component()
     return component(
         data=data,
-        key="zeta_component_v2",
+        key="zeta_component_v3",
         on_event_change=lambda: None,
         width="stretch",
         height=278 if compact else 870,
