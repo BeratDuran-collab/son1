@@ -5,17 +5,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class FrontendAssetTests(unittest.TestCase):
-    def test_zeta_v2_assets_and_registration_exist(self):
+    def test_zeta_assets_and_legacy_component_bridge_exist(self):
         for directory in ("zeta_component", "zeta_player"):
             self.assertTrue((ROOT / directory / "index.html").is_file(), directory)
         self.assertTrue((ROOT / "zeta_component" / "logo.png").is_file())
         helper = (ROOT / "zeta_component_v2.py").read_text(encoding="utf-8")
         assistant = (ROOT / "zeta_assistant.py").read_text(encoding="utf-8")
-        self.assertIn("st.components", helper)
-        self.assertIn("v2", helper)
+        self.assertIn("declare_component", helper)
+        self.assertIn("spektral_zeta_main_v4", helper)
+        self.assertIn("spektral_zeta_player_v3", helper)
         self.assertIn("render_main", assistant)
         self.assertIn("render_player", assistant)
-        self.assertNotIn("declare_component", assistant)
 
     def test_visual_stimulus_experiment_is_removed(self):
         self.assertFalse((ROOT / "sections" / "experiment.py").exists())
@@ -33,19 +33,17 @@ class FrontendAssetTests(unittest.TestCase):
         self.assertIn("new MediaRecorder(stream", source)
         self.assertIn("function enterAwake(", source)
         self.assertIn("function closeMic()", source)
-        self.assertNotIn("window.__zeta", source)
-        self.assertNotIn("handleResult,", source)
-        self.assertNotIn("submit,", source)
         self.assertIn("updateSpeechCapture(rms)", source)
         self.assertIn("type:'voice_audio'", source)
-        self.assertIn("enterAwake işleyicisi eksik", helper)
+        self.assertIn("window.parent.postMessage", source)
+        self.assertIn("streamlit:componentReady", source)
+        self.assertIn("declare_component", helper)
         self.assertNotIn("window.SpeechRecognition", source)
         self.assertNotIn("webkitSpeechRecognition", source)
         self.assertNotIn("r.start(boostTrack)", source)
         voice_service = (ROOT / "voice_service.py").read_text(encoding="utf-8")
         self.assertIn("/v1/speech-to-text", voice_service)
         self.assertIn('"language_code":"tur"', voice_service)
-        self.assertIn("setTriggerValue('event', data)", helper)
         self.assertIn("speechSynthesis.speak(utterance)", player)
         self.assertIn("audio.play()", player)
 
