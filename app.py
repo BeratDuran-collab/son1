@@ -332,7 +332,7 @@ if st.session_state.pop("zeta_persist_reset", False):
 # SOL GEZİNME MENÜSÜ
 # ---------------------------------------------------------
 
-layout.render_sidebar(user, cfg)
+layout.render_top_navigation(user, cfg)
 
 
 # ---------------------------------------------------------
