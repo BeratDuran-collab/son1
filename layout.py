@@ -83,6 +83,21 @@ def render_top_navigation(user: dict, cfg: dict) -> None:
                         cfg["page"] = page
                         st.rerun()
 
+
+def render_footer() -> None:
+    cards = "".join(f'<div class="sn-member"><div class="sn-member-name">{escape(m["name"])}</div>'
+                    f'<div class="sn-member-role">{escape(m["role"])}</div><p>{escape(m["detail"])}</p></div>' for m in team.TEAM)
+    st.markdown(f"""
+<div class="sn-footer">
+ <div class="sn-footer-title">PROJE EKİBİ</div>
+ <div class="sn-members">{cards}</div>
+ <div class="sn-advisor-card"><span>{escape(team.ADVISOR['role'])}</span><b>{escape(team.ADVISOR['name'])}</b></div>
+ <div class="sn-quote-card"><div class="sn-quote">“{escape(team.QUOTE)}”<small>— {escape(team.QUOTE_AUTHOR)}</small></div></div>
+ <div class="sn-disclaimer">Spektral Nabız — araştırma ve eğitim prototipi. Tıbbi tanı, teşhis veya tedavi amacı taşımaz.</div>
+</div>""", unsafe_allow_html=True)
+
+def render_live_settings() -> None:
+    """Widget durumları ui_state.sync_widgets ile eşitlendikten sonra çağrılır."""
     with st.expander("Görünüm ve canlı bağlantı ayarları", expanded=False):
         c1, c2 = st.columns([1.3, 1])
         with c1:
@@ -99,14 +114,3 @@ def render_top_navigation(user: dict, cfg: dict) -> None:
                 on_change=ui_state.writeback("poll_interval"),
             )
 
-def render_footer() -> None:
-    cards = "".join(f'<div class="sn-member"><div class="sn-member-name">{escape(m["name"])}</div>'
-                    f'<div class="sn-member-role">{escape(m["role"])}</div><p>{escape(m["detail"])}</p></div>' for m in team.TEAM)
-    st.markdown(f"""
-<div class="sn-footer">
- <div class="sn-footer-title">PROJE EKİBİ</div>
- <div class="sn-members">{cards}</div>
- <div class="sn-advisor-card"><span>{escape(team.ADVISOR['role'])}</span><b>{escape(team.ADVISOR['name'])}</b></div>
- <div class="sn-quote-card"><div class="sn-quote">“{escape(team.QUOTE)}”<small>— {escape(team.QUOTE_AUTHOR)}</small></div></div>
- <div class="sn-disclaimer">Spektral Nabız — araştırma ve eğitim prototipi. Tıbbi tanı, teşhis veya tedavi amacı taşımaz.</div>
-</div>""", unsafe_allow_html=True)
