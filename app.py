@@ -292,7 +292,28 @@ if handled and current_page != page_before:
 
 
 # Ayar widget'larını Zeta komutları işlendikten sonra çiz.
-layout.render_live_settings()
+# Eski/önbellekte kalmış layout.py sürümlerinde bu yardımcı bulunmayabilir.
+# Ayarlar panelini burada güvenli biçimde oluştur; böylece modül sürümü uyuşmazlığı
+# uygulamanın tamamını durdurmaz.
+_render_live_settings = getattr(layout, "render_live_settings", None)
+if callable(_render_live_settings):
+    _render_live_settings()
+else:
+    with st.expander("Görünüm ve canlı bağlantı ayarları", expanded=False):
+        c1, c2 = st.columns([1.3, 1])
+        with c1:
+            st.toggle(
+                "Canlı akışı otomatik yenile",
+                key="w_auto_sync",
+                on_change=ui_state.writeback("auto_sync"),
+            )
+        with c2:
+            st.slider(
+                "Yenileme aralığı (sn)",
+                1, 10,
+                key="w_poll_interval",
+                on_change=ui_state.writeback("poll_interval"),
+            )
 
 
 # ---------------------------------------------------------
