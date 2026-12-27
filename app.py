@@ -246,6 +246,10 @@ if st.session_state.get("records_sync_pending") and records:
 layout.render_banner(user)
 
 
+# Üst navigasyon: sayfa içeriğinden ve Zeta panelinden önce görünür.
+layout.render_top_navigation(user, cfg)
+
+
 # ---------------------------------------------------------
 # ZETA ASİSTAN
 # ---------------------------------------------------------
@@ -326,13 +330,6 @@ if st.session_state.pop("zeta_persist_reset", False):
         st.success(
             "Tüm ölçüm kayıtları buluttan ve bu oturumdan silindi."
         )
-
-
-# ---------------------------------------------------------
-# SOL GEZİNME MENÜSÜ
-# ---------------------------------------------------------
-
-layout.render_top_navigation(user, cfg)
 
 
 # ---------------------------------------------------------
