@@ -319,15 +319,14 @@ def _text_command_fallback(form_key: str):
 
 
 def render_zeta(compact: bool):
-    """Metalik Zeta arayüzünü Components v2 ile oluşturur."""
+    """Metalik Zeta arayüzünü yerleşik Streamlit bileşeniyle oluşturur."""
     try:
         result = _render_main_component(
             {"compact": bool(compact)},
             compact=bool(compact),
         )
         st.session_state.pop("component_error_spektral_zeta", None)
-        event = getattr(result, "event", None)
-        return event if isinstance(event, dict) else None
+        return result if isinstance(result, dict) else None
 
     except Exception as exc:
         _component_error("spektral_zeta", exc)
