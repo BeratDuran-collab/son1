@@ -132,6 +132,53 @@ def test_collect_tracks_keeps_public_catalog_rows_without_spotify_uri(monkeypatc
 
 
 
+def test_track_search_uses_verified_spotify_track_url(monkeypatch):
+    from music_personalization import _track_search
+
+    rows = [{
+        "id": "itunes-42",
+        "name": "Örnek Şarkı",
+        "artists": [{"name": "Yung Ouzo"}],
+        "external_urls": {"spotify": "https://open.spotify.com/search/old"},
+        "catalog_source": "public_catalog",
+    }]
+    match = {
+        "id": "spotify123",
+        "uri": "spotify:track:spotify123",
+        "external_urls": {"spotify": "https://open.spotify.com/track/spotify123"},
+    }
+    monkeypatch.setattr("music_personalization._itunes_track_rows", lambda query: rows)
+    monkeypatch.setattr("music_personalization._spotify_match_track", lambda *args: match)
+    _track_search.clear()
+
+    result = _track_search("client-id", "client-secret", "artist:Yung Ouzo")
+    assert result[0]["external_urls"]["spotify"] == "https://open.spotify.com/track/spotify123"
+    assert result[0]["spotify_id"] == "spotify123"
+    assert result[0]["uri"] == "spotify:track:spotify123"
+    assert result[0]["catalog_source"] == "spotify_resolved"
+
+
+def test_spotify_match_rejects_same_title_from_different_artist(monkeypatch):
+    from music_personalization import _spotify_match_track
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"tracks": {"items": [{
+                "id": "wrong",
+                "name": "Örnek Şarkı",
+                "artists": [{"name": "Başka Sanatçı"}],
+                "external_urls": {"spotify": "https://open.spotify.com/track/wrong"},
+            }]}}
+
+    monkeypatch.setattr("music_personalization._spotify_access_token", lambda *args: "test-token")
+    monkeypatch.setattr("music_personalization.requests.get", lambda *args, **kwargs: FakeResponse())
+    _spotify_match_track.clear()
+
+    assert _spotify_match_track("client-id", "client-secret", "Örnek Şarkı", "Yung Ouzo") is None
+
 def test_spotify_app_deep_link_targets_exact_track_and_artist():
     from music_personalization import _spotify_search_uri
 
