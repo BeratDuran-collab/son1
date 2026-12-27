@@ -243,11 +243,11 @@ if st.session_state.get("records_sync_pending") and records:
 # ÜST BANNER
 # ---------------------------------------------------------
 
-layout.render_banner(user)
-
-
-# Üst navigasyon: sayfa içeriğinden ve Zeta panelinden önce görünür.
+# İnce üst gezinme kapsülü bannerın üzerinde yer alır.
 layout.render_top_navigation(user, cfg)
+
+# Proje bannerı gezinme kapsülünün hemen altında görünür.
+layout.render_banner(user)
 
 
 # ---------------------------------------------------------
