@@ -267,8 +267,11 @@ def _player_payload(say_obj: dict) -> dict:
             st.session_state.pop("zeta_voice_error", None)
             st.session_state["zeta_voice_fallback_notice"] = (
                 "Seçili ElevenLabs sesi mevcut API planında kullanılamıyor. "
-                "Zeta yanıtı bu durumda cihazın Türkçe tarayıcı sesiyle okunur."
+                "Zeta yanıtı cihazın Türkçe tarayıcı sesiyle okunacak."
             )
+            # 402 ayrıntısını oynatıcıya hata olarak gönderme; böylece
+            # player doğrudan yerel konuşma motorunu kullanır.
+            error = ""
         else:
             st.session_state["zeta_voice_error"] = error
             st.session_state.pop("zeta_voice_fallback_notice", None)
