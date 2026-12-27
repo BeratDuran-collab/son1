@@ -151,6 +151,10 @@ def say(
         "zeta_voice_error",
         None,
     )
+    st.session_state.pop(
+        "zeta_voice_fallback_notice",
+        None,
+    )
 
     if kind == "anthem":
         st.session_state["zeta_last_reply"] = (
@@ -247,7 +251,27 @@ def _player_payload(say_obj: dict) -> dict:
             error = _error_text(exc, 300)
 
     if error:
-        st.session_state["zeta_voice_error"] = error
+        lowered_error = error.lower()
+        plan_limited_library_voice = (
+            ("402" in lowered_error or "payment required" in lowered_error)
+            and (
+                "library voice" in lowered_error
+                or "library voices" in lowered_error
+                or "subscription" in lowered_error
+            )
+        )
+        if plan_limited_library_voice:
+            # ElevenLabs Free, API üzerinden bazı Library Voice kimliklerini
+            # kullanamaz. Komut/yanıt akışını durdurma; iframe içindeki
+            # speechSynthesis yedeği aynı metni seslendirmeyi denesin.
+            st.session_state.pop("zeta_voice_error", None)
+            st.session_state["zeta_voice_fallback_notice"] = (
+                "Seçili ElevenLabs sesi mevcut API planında kullanılamıyor. "
+                "Zeta yanıtı bu durumda cihazın Türkçe tarayıcı sesiyle okunur."
+            )
+        else:
+            st.session_state["zeta_voice_error"] = error
+            st.session_state.pop("zeta_voice_fallback_notice", None)
 
     return {
         "id": say_obj.get("id", uuid.uuid4().hex),
@@ -1089,14 +1113,18 @@ def render_status_ui() -> None:
             "Zeta onay bekliyor: “evet” veya “hayır” deyin."
         )
 
-    voice_error = st.session_state.get("zeta_voice_error")
+    voice_fallback_notice = st.session_state.get(
+        "zeta_voice_fallback_notice"
+    )
+    if voice_fallback_notice:
+        st.info(str(voice_fallback_notice))
 
+    voice_error = st.session_state.get("zeta_voice_error")
     if voice_error:
         st.warning(
-            "ElevenLabs ses üretimi başarısız oldu. "
-            "Sunucu ses ayarlarını kontrol edin."
+            "Ses üretimi başarısız oldu. "
+            "Ses ayarlarını kontrol edin."
         )
-
         st.caption(str(voice_error))
 
     with st.expander("Zeta · komut ve ses durumu"):
