@@ -1315,7 +1315,7 @@ section[data-testid="stMain"]{
  width:34%;
  transform:skewX(-22deg);
  background:linear-gradient(90deg,transparent,rgba(255,255,255,.92),transparent);
- animation:snNavGlide 2.7s cubic-bezier(.2,.68,.18,1) infinite;
+ animation:snNavGlide 1.35s cubic-bezier(.16,.78,.22,1) 1 both;
 }
 @keyframes snNavGlide{
  0%{left:-48%;opacity:0}
