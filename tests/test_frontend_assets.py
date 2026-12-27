@@ -56,7 +56,7 @@ class FrontendAssetTests(unittest.TestCase):
         source = (ROOT / "zeta_assistant.py").read_text(encoding="utf-8")
         self.assertIn("plan_limited_library_voice", source)
         self.assertIn("zeta_voice_fallback_notice", source)
-        self.assertIn("cihazın Türkçe tarayıcı sesiyle okunur", source)
+        self.assertIn("cihazın Türkçe tarayıcı sesiyle okunacak", source)
         self.assertIn("speechSynthesis.speak(utterance)", (ROOT / "zeta_player" / "index.html").read_text(encoding="utf-8"))
 
     def test_sensitive_widget_state_is_cleared_on_logout(self):
