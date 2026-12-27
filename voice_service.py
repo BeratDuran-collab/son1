@@ -199,20 +199,14 @@ def _local_whisper_model(model_size: str):
 def transcribe_audio_base64(
     audio_base64: str, mime_type: str = "audio/webm"
 ) -> tuple[str, str]:
-    """Tarayıcı kaydını yerelde çözer; ham ses dosyası kalıcı olarak saklanmaz."""
-    enabled = secret("ZETA_LOCAL_STT", "false").lower() in ("1", "true", "yes", "on")
-    if not enabled:
-        return "", "Yerel ses tanıma kapalı. Tarayıcı konuşma tanıma özelliğini kullanın."
+    """Aynı mikrofon akışından alınan kaydı ElevenLabs Scribe ile Türkçe çözer."""
     if not isinstance(audio_base64, str) or not audio_base64.strip():
         return "", "Ses kaydı alınamadı."
-
-    # Bazı istemciler yalnızca base64, bazıları data:...;base64,.... gönderir.
     encoded = audio_base64.strip()
     if encoded.startswith("data:") and "," in encoded:
         encoded = encoded.split(",", 1)[1]
     if len(encoded) > 2_000_000:
         return "", "Ses kaydı güvenli boyut sınırını aştı. Daha kısa konuşun."
-
     try:
         raw = base64.b64decode(encoded, validate=True)
     except (ValueError, base64.binascii.Error):
@@ -221,49 +215,47 @@ def transcribe_audio_base64(
         return "", "Konuşma kaydı çok kısa veya sessiz."
     if len(raw) > 1_400_000:
         return "", "Ses kaydı çok uzun. Daha kısa bir komut deneyin."
-
-    mime = str(mime_type or "").lower()
-    if "wav" in mime:
-        ext = ".wav"
-    elif "mp4" in mime or "m4a" in mime:
-        ext = ".m4a"
-    elif "ogg" in mime:
-        ext = ".ogg"
-    else:
-        ext = ".webm"
-
-    model_size = secret("ZETA_LOCAL_STT_MODEL", "tiny").lower()
-    if model_size not in {"tiny", "base", "small"}:
-        model_size = "tiny"
-
+    api_key = _server_secret("ELEVENLABS_API_KEY", "ELEVEN_LABS_API_KEY", "api_key")
+    if not api_key:
+        return "", "Konuşma tanıma için ELEVENLABS_API_KEY sunucu Secrets içinde bulunamadı."
+    mime = str(mime_type or "audio/webm").split(";", 1)[0].strip().lower()
+    extensions = {"audio/webm":".webm","audio/mp4":".mp4","audio/mpeg":".mp3","audio/wav":".wav","audio/ogg":".ogg"}
+    ext = extensions.get(mime, ".webm")
     try:
-        model = _local_whisper_model(model_size)
-        with tempfile.NamedTemporaryFile(suffix=ext) as tmp:
-            tmp.write(raw)
-            tmp.flush()
-            segments, _info = model.transcribe(
-                tmp.name,
-                language="tr",
-                beam_size=3,
-                vad_filter=True,
-                condition_on_previous_text=False,
-                no_speech_threshold=0.65,
-            )
-            transcript = " ".join(
-                segment.text.strip()
-                for segment in segments
-                if segment.text.strip()
-            ).strip()
-
-        transcript = " ".join(transcript.split())[:900]
-        if not transcript:
-            return "", "Konuşma seçilemedi. Biraz daha net ve kısa konuşun."
-        return transcript, "Yerel Türkçe konuşma tanıma tamamlandı."
-    except RuntimeError as exc:
-        return "", str(exc)
-    except Exception as exc:
-        return (
-            "",
-            f"Yerel ses çözümleme başarısız ({type(exc).__name__}). "
-            "Tarayıcıdan metin girişi kullanabilirsiniz.",
+        response = requests.post(
+            "https://api.elevenlabs.io/v1/speech-to-text",
+            headers={"xi-api-key": api_key},
+            data={"model_id":"scribe_v1","language_code":"tur","tag_audio_events":"false","diarize":"false"},
+            files={"file":(f"zeta-command{ext}",raw,mime)},
+            timeout=(10,60),
         )
+    except requests.RequestException as exc:
+        return "", f"ElevenLabs konuşma tanıma sunucusuna ulaşılamadı ({type(exc).__name__})."
+    if not response.ok:
+        try:
+            payload = response.json()
+            detail = payload.get("detail", payload) if isinstance(payload, dict) else payload
+            if isinstance(detail, dict):
+                status = str(detail.get("status","") or "")
+                message = str(detail.get("message","") or "")
+            else:
+                status, message = "", str(detail)
+        except (ValueError, TypeError):
+            status, message = "", response.text[:180]
+        if response.status_code in (401,403):
+            return "", "ElevenLabs konuşma tanıma izni yok. API anahtarında Sesten Metne erişimini açın."
+        if response.status_code == 402 or status in ("payment_required","paid_plan_required"):
+            return "", "ElevenLabs konuşma tanıma plan veya kredi gereksinimi karşılanmıyor."
+        if response.status_code == 422:
+            return "", f"Ses biçimi veya konuşma tanıma isteği desteklenmiyor: {message[:180]}"
+        if response.status_code == 429:
+            return "", "ElevenLabs konuşma tanıma istek sınırına ulaşıldı."
+        return "", f"ElevenLabs konuşma tanıma HTTP {response.status_code}: {message[:180]}"
+    try:
+        payload = response.json()
+    except ValueError:
+        return "", "ElevenLabs geçerli bir metin yanıtı döndürmedi."
+    transcript = " ".join(str(payload.get("text","") or "").split())[:900]
+    if not transcript:
+        return "", "Konuşma seçilemedi. Biraz daha net ve kısa konuşun."
+    return transcript, "ElevenLabs Türkçe konuşma tanıma tamamlandı."
