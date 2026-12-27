@@ -512,6 +512,79 @@ p,small{
  line-height:1.7
 }
 
+
+/* ---------- ÜST GEZİNME: SİYAH OBSİDYEN, İNCE TEK SATIR KAPSÜL ---------- */
+.st-key-sn-topnav{
+  width:100%!important;
+  margin:0 auto 14px!important;
+  padding:5px 9px!important;
+  border:1px solid rgba(112,121,132,.22)!important;
+  border-radius:9999px!important;
+  background:
+    linear-gradient(105deg,rgba(255,255,255,.035),transparent 24%,transparent 76%,rgba(255,255,255,.025)),
+    linear-gradient(180deg,rgba(18,20,23,.98),rgba(4,5,6,.99) 58%,rgba(10,11,13,.98))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.055),inset 0 -5px 12px rgba(0,0,0,.72),0 7px 20px rgba(0,0,0,.42)!important;
+  overflow:hidden!important;
+}
+.st-key-sn-topnav:before{content:none!important}
+.st-key-sn-topnav [data-testid="stHorizontalBlock"]{
+  display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+  gap:5px!important;overflow:visible!important;
+}
+.st-key-sn-topnav [data-testid="stHorizontalBlock"]>[data-testid="column"]{
+  min-width:0!important;flex:1 1 0!important;width:auto!important;
+}
+.st-key-sn-topnav .stButton{width:100%!important}
+.st-key-sn-topnav .stButton>button{
+  min-height:31px!important;height:31px!important;width:100%!important;
+  padding:4px 8px!important;margin:0!important;
+  border-radius:9999px!important;
+  border:1px solid transparent!important;
+  background:rgba(7,8,10,.72)!important;
+  color:#aeb5bf!important;
+  box-shadow:none!important;
+  font-family:'Manrope',sans-serif!important;
+  font-size:clamp(9px,.78vw,11px)!important;
+  font-weight:500!important;letter-spacing:.025em!important;
+  white-space:nowrap!important;line-height:1!important;
+  transition:background .24s ease,border-color .24s ease,color .24s ease,box-shadow .24s ease!important;
+}
+.st-key-sn-topnav .stButton>button:hover{
+  background:#14171b!important;border-color:rgba(151,163,178,.20)!important;
+  color:#edf0f4!important;filter:none!important;
+}
+.st-key-sn-topnav .stButton>button[kind="primary"],
+.st-key-sn-topnav .stButton>button[data-testid="stBaseButton-primary"]{
+  background:linear-gradient(180deg,#202429,#101215 72%,#0b0d0f)!important;
+  color:#f1f3f6!important;
+  border:1px solid rgba(157,169,184,.28)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 2px 7px rgba(0,0,0,.48)!important;
+}
+.st-key-sn-topnav .stButton>button[kind="primary"]:after,
+.st-key-sn-topnav .stButton>button[data-testid="stBaseButton-primary"]:after{
+  content:""!important;position:absolute!important;top:0!important;bottom:0!important;
+  left:-55%!important;width:27%!important;pointer-events:none!important;
+  background:linear-gradient(90deg,transparent,rgba(220,229,240,.38),transparent)!important;
+  transform:skewX(-20deg)!important;
+  animation:snObsidianNavGlide 1.05s cubic-bezier(.16,.72,.22,1) both!important;
+}
+@keyframes snObsidianNavGlide{
+  0%{left:-55%;opacity:0}
+  15%{opacity:.72}
+  100%{left:135%;opacity:0}
+}
+@media(max-width:600px){
+  .st-key-sn-topnav{padding:4px 5px!important;margin-bottom:12px!important}
+  .st-key-sn-topnav [data-testid="stHorizontalBlock"]{gap:2px!important}
+  .st-key-sn-topnav .stButton>button{
+    min-height:29px!important;height:29px!important;padding:3px 2px!important;
+    font-size:8px!important;letter-spacing:0!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .st-key-sn-topnav .stButton>button:after{animation:none!important}
+}
+
 </style>
 """
 
