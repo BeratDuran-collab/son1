@@ -137,7 +137,7 @@ def _frequency_tracks(client_id: str, client_secret: str, frequencies: list[int]
                     artist = str(artists[0].get("name") or "") if artists and isinstance(artists[0], dict) else ""
                     try:
                         match = _spotify_match_track(client_id, client_secret, str(item.get("name") or ""), artist)
-                    except requests.RequestException:
+                    except (requests.RequestException, TypeError, ValueError):
                         match = None
                     if isinstance(match, dict):
                         spotify_url = (match.get("external_urls") or {}).get("spotify")
@@ -252,7 +252,7 @@ def _track_search(client_id: str, client_secret: str, query: str) -> list[dict]:
         artist = str(artists[0].get("name") or "") if artists and isinstance(artists[0], dict) else ""
         try:
             match = _spotify_match_track(client_id, client_secret, str(row.get("name") or ""), artist)
-        except requests.RequestException:
+        except (requests.RequestException, TypeError, ValueError):
             # Keep the public catalog result available if Spotify is temporarily unavailable.
             match = None
         if isinstance(match, dict):
