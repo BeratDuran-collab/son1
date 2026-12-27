@@ -1169,9 +1169,6 @@ CSS = CSS.replace("</style>", r"""
 
 
 
-/* =========================================================
-   SPEKTRAL NABIZ — OBSIDYEN CAM / PILL NAVIGATION
-   ========================================================= */
 CSS = CSS.replace("</style>", r"""
 :root{
  --sn-void:#050607;
