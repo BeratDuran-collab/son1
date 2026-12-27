@@ -150,10 +150,106 @@ def _artist_search(client_id: str, client_secret: str, query: str, offset: int) 
     return rows[start:start + 10]
 
 
+@st.cache_data(ttl=3500, show_spinner=False)
+def _spotify_access_token(client_id: str, client_secret: str) -> str:
+    """Get an app-only Spotify token for public catalog search; never expose secrets client-side."""
+    response = requests.post(
+        "https://accounts.spotify.com/api/token",
+        auth=(str(client_id), str(client_secret)),
+        data={"grant_type": "client_credentials"},
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        timeout=(4, 12),
+    )
+    response.raise_for_status()
+    payload = response.json()
+    token = str(payload.get("access_token") or "") if isinstance(payload, dict) else ""
+    if not token:
+        raise ValueError("Spotify access token yanıtı boş.")
+    return token
+
+
+def _normalized_match_text(value: str) -> str:
+    import unicodedata
+    value = unicodedata.normalize("NFKD", str(value or "").casefold())
+    value = "".join(char for char in value if not unicodedata.combining(char))
+    return re.sub(r"[^a-z0-9]+", " ", value).strip()
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _spotify_match_track(client_id: str, client_secret: str, title: str, artist: str) -> dict | None:
+    """Resolve an iTunes display candidate to a verified Spotify track URL/URI."""
+    from difflib import SequenceMatcher
+
+    token = _spotify_access_token(client_id, client_secret)
+    response = requests.get(
+        "https://api.spotify.com/v1/search",
+        params={
+            "q": f'track:"{str(title or "").strip()}" artist:"{str(artist or "").strip()}"',
+            "type": "track",
+            "market": "TR",
+            "limit": 10,
+        },
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=(4, 12),
+    )
+    response.raise_for_status()
+    payload = response.json()
+    tracks = payload.get("tracks", {}).get("items", []) if isinstance(payload, dict) else []
+    wanted_title = _normalized_match_text(title)
+    wanted_artist = _normalized_match_text(artist)
+    ranked = []
+    for candidate in tracks if isinstance(tracks, list) else []:
+        if not isinstance(candidate, dict):
+            continue
+        candidate_title = _normalized_match_text(candidate.get("name") or "")
+        candidate_artists = [
+            _normalized_match_text(item.get("name") or "")
+            for item in candidate.get("artists", [])
+            if isinstance(item, dict)
+        ]
+        if not candidate_title or not candidate_artists:
+            continue
+        title_score = SequenceMatcher(None, wanted_title, candidate_title).ratio()
+        artist_match = any(
+            wanted_artist == name or wanted_artist in name or name in wanted_artist
+            for name in candidate_artists
+        )
+        # Require both a very close title and the requested artist to avoid linking
+        # a similarly named song by a different performer.
+        if artist_match and title_score >= 0.92:
+            ranked.append((title_score, candidate))
+    if not ranked:
+        return None
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    return ranked[0][1]
+
+
 @st.cache_data(ttl=300, show_spinner=False)
 def _track_search(client_id: str, client_secret: str, query: str) -> list[dict]:
-    """Search the public song catalog and attach Spotify search destinations."""
-    return _itunes_track_rows(query)
+    """Search public display metadata and resolve each result to a real Spotify track."""
+    rows = _itunes_track_rows(query)
+    if not client_id or not client_secret:
+        return rows
+    resolved = []
+    # Bound API traffic; per-track resolution is separately cached.
+    for row in rows[:10]:
+        artists = row.get("artists") if isinstance(row.get("artists"), list) else []
+        artist = str(artists[0].get("name") or "") if artists and isinstance(artists[0], dict) else ""
+        try:
+            match = _spotify_match_track(client_id, client_secret, str(row.get("name") or ""), artist)
+        except requests.RequestException:
+            # Keep the public catalog result available if Spotify is temporarily unavailable.
+            match = None
+        if isinstance(match, dict):
+            spotify_url = (match.get("external_urls") or {}).get("spotify")
+            if spotify_url:
+                row = dict(row)
+                row["external_urls"] = {"spotify": str(spotify_url)}
+                row["spotify_id"] = str(match.get("id") or "")
+                row["uri"] = str(match.get("uri") or "")
+                row["catalog_source"] = "spotify_resolved"
+        resolved.append(row)
+    return resolved
 
 def _query_text(text: str) -> str:
     return " ".join(str(text or "").replace('"', " ").replace("\\", " ").split())[:80]
@@ -343,9 +439,9 @@ def _spotify_track_card(track: dict, key: str) -> None:
     title = str(track.get("name") or "Bilinmeyen parça")
     external_urls = track.get("external_urls") if isinstance(track.get("external_urls"), dict) else {}
     url = str(external_urls.get("spotify") or "")
-    # Public iTunes rows do not contain a Spotify track ID. Use Spotify's app
-    # search deep-link with both exact title and artist instead of a generic URL.
-    if str(track.get("catalog_source") or "") == "public_catalog" or not url:
+    # Use the verified Spotify track page when the API resolved a real match.
+    # Keep a search deep-link only as a transparent fallback when no match exists.
+    if not url or str(track.get("catalog_source") or "") == "public_catalog":
         url = _spotify_search_uri(title, artist_label)
     image_col, detail_col, action_col = st.columns([0.82, 3.5, 1.55], vertical_alignment="center")
     with image_col:
@@ -394,7 +490,11 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
     """Kişisel tercihleri ve Spotify katalog önerilerini mevcut Analiz alanında gösterir."""
     import html
 
-    client_id, client_secret = "", ""
+    try:
+        client_id = str(st.secrets.get("SPOTIFY_CLIENT_ID", "") or "").strip()
+        client_secret = str(st.secrets.get("SPOTIFY_CLIENT_SECRET", "") or "").strip()
+    except Exception:
+        client_id, client_secret = "", ""
     user = user if isinstance(user, dict) else {}
 
     st.markdown("""
@@ -418,7 +518,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
     """, unsafe_allow_html=True)
 
     st.markdown("#### Kişiselleştirilmiş müzik")
-    st.caption("Sanatçılarını ve müzik tercihlerini seç. Şarkılar albüm kapaklarıyla listelenir; Spotify düğmesi ilgili parçayı Spotify'da arar. Hesap bağlama veya çalma listesi oluşturma yoktur.")
+    st.caption("Sanatçılarını ve müzik tercihlerini seç. Spotify API eşleşmesi bulunduğunda düğme doğrudan gerçek şarkı sayfasını açar; eşleşme bulunamazsa ilgili aramaya yönlendirir. Spotify hesabı bağlama veya çalma listesi oluşturma yoktur.")
 
     catalog = st.session_state.setdefault("sn_music_artist_catalog", {})
     if not isinstance(catalog, dict):
