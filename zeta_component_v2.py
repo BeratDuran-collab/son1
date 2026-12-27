@@ -1,61 +1,52 @@
-"""Zeta için kararlı Streamlit v1 bileşen köprüsü.
+"""Zeta'nın eski dönen halkalı arayüzü için yerleşik Streamlit v1 köprüsü.
 
-Ön yüz HTML dosyaları Streamlit'in v1 iframe protokolünü içerir.
-Bu nedenle HTML/JS protokolünü dönüştürmeden yerleşik v1 köprüsü kullanılır.
+Ön yüz dosyaları Streamlit Components v1 iframe protokolünü kullandığından
+bileşenler modül yüklenirken bir kez kaydedilir. Böylece her oturumda yeniden
+declare edilmesi veya cache üzerinden taşınması engellenir.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
-import streamlit as st
 import streamlit.components.v1 as components
 
 ROOT = Path(__file__).resolve().parent
 _COMPONENT_ROOT = ROOT / "zeta_component"
 _PLAYER_ROOT = ROOT / "zeta_player"
 
+if not (_COMPONENT_ROOT / "index.html").is_file():
+    raise FileNotFoundError("Zeta ana arayüzü bulunamadı.")
+if not (_COMPONENT_ROOT / "logo.png").is_file():
+    raise FileNotFoundError("Zeta logosu bulunamadı.")
+if not (_PLAYER_ROOT / "index.html").is_file():
+    raise FileNotFoundError("Zeta ses oynatıcısı bulunamadı.")
 
-@st.cache_resource(show_spinner=False)
-def _register_main_component():
-    if not (_COMPONENT_ROOT / "index.html").is_file():
-        raise FileNotFoundError("Zeta ana arayüzü bulunamadı.")
-    if not (_COMPONENT_ROOT / "logo.png").is_file():
-        raise FileNotFoundError("Zeta logosu bulunamadı.")
-    return components.declare_component(
-        "spektral_zeta_main_v5",
-        path=str(_COMPONENT_ROOT),
-    )
-
-
-@st.cache_resource(show_spinner=False)
-def _register_player_component():
-    if not (_PLAYER_ROOT / "index.html").is_file():
-        raise FileNotFoundError("Zeta ses oynatıcısı bulunamadı.")
-    return components.declare_component(
-        "spektral_zeta_player_v4",
-        path=str(_PLAYER_ROOT),
-    )
+# Streamlit'in resmi v1 component kaydı: uygulama modülü başına tek kayıt.
+_MAIN_COMPONENT = components.declare_component(
+    "spektral_zeta_main_v6",
+    path=str(_COMPONENT_ROOT),
+)
+_PLAYER_COMPONENT = components.declare_component(
+    "spektral_zeta_player_v5",
+    path=str(_PLAYER_ROOT),
+)
 
 
 def render_main(data: dict | None = None, *, compact: bool = False):
     """Eski dönen halkalı Zeta arayüzünü gösterir ve tarayıcı olayını döndürür."""
-    component = _register_main_component()
     payload = data if isinstance(data, dict) else {}
-    return component(
+    return _MAIN_COMPONENT(
         default=None,
-        key="zeta_component_v5",
+        key="zeta_component_v6",
         compact=bool(compact),
         payload=payload,
-        width="stretch",
     )
 
 
 def render_player(data: dict | None):
-    """Zeta'nın sesli yanıt oynatıcısını gösterir."""
-    component = _register_player_component()
-    return component(
+    """Zeta'nın ElevenLabs veya tarayıcı konuşma yanıtını oynatır."""
+    return _PLAYER_COMPONENT(
         default=None,
-        key="zeta_player_v4",
+        key="zeta_player_v5",
         payload=data,
-        width="stretch",
     )
