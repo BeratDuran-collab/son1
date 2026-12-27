@@ -1429,4 +1429,84 @@ section[data-testid="stMain"]{
  .st-key-sn-topnav .stButton>button:before{animation:none!important;transition:none!important}
  .main .block-container{animation:none!important}
 }
+
+/* ---------- SON CİLA: CAM KAPSÜL, IŞIK GEÇİŞİ VE MOBİL AKIŞ ---------- */
+.st-key-sn-topnav{
+  border-radius:9999px!important;
+  background:
+    linear-gradient(112deg,rgba(255,255,255,.15),rgba(255,255,255,.018) 25%,transparent 48%,rgba(255,255,255,.035) 72%,rgba(255,255,255,.105)),
+    linear-gradient(150deg,rgba(47,51,58,.78),rgba(7,9,11,.88) 52%,rgba(28,32,37,.78))!important;
+  border-color:rgba(225,233,243,.30)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -15px 26px rgba(0,0,0,.48),0 16px 38px rgba(0,0,0,.48),0 0 0 1px rgba(255,255,255,.025)!important;
+}
+.st-key-sn-topnav:before{
+  background:linear-gradient(108deg,transparent 4%,rgba(255,255,255,.15) 16%,transparent 27%,transparent 69%,rgba(255,255,255,.09) 84%,transparent 96%)!important;
+  opacity:.9!important;
+}
+.st-key-sn-topnav .stButton>button[kind="primary"],
+.st-key-sn-topnav .stButton>button[data-testid="stBaseButton-primary"]{
+  position:relative!important;isolation:isolate!important;overflow:hidden!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.98),inset 0 -7px 12px rgba(18,23,29,.18),0 4px 17px rgba(0,0,0,.34),0 0 18px rgba(218,228,240,.10)!important;
+}
+.st-key-sn-topnav .stButton>button[kind="primary"]:before,
+.st-key-sn-topnav .stButton>button[data-testid="stBaseButton-primary"]:before{content:none!important}
+.st-key-sn-topnav .stButton>button[kind="primary"]:after,
+.st-key-sn-topnav .stButton>button[data-testid="stBaseButton-primary"]:after{
+  content:""!important;position:absolute!important;z-index:3!important;top:-42%!important;bottom:-42%!important;
+  left:-58%!important;width:32%!important;pointer-events:none!important;transform:skewX(-23deg)!important;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.98) 48%,rgba(255,255,255,.18) 72%,transparent)!important;
+  filter:blur(.25px)!important;
+  animation:snNavGlideRefined 1.18s cubic-bezier(.12,.74,.18,1) both!important;
+}
+@keyframes snNavGlideRefined{
+  0%{left:-58%;opacity:0}
+  9%{opacity:.98}
+  34%{opacity:.9}
+  68%{opacity:.52}
+  100%{left:138%;opacity:0}
+}
+.st-key-sn-topnav .stButton>button:focus-visible{
+  outline:2px solid rgba(232,239,248,.82)!important;outline-offset:3px!important;
+}
+.st-key-sn-topnav [data-testid="stExpander"]{
+  border-color:rgba(210,220,232,.19)!important;
+  background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(0,0,0,.24)),rgba(8,10,12,.62)!important;
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+}
+.main .block-container{animation:snPageIn .46s cubic-bezier(.18,.72,.2,1) both!important}
+.sn-footer{
+  border-color:rgba(218,228,240,.34)!important;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(220,230,242,.105),transparent 43%),
+    linear-gradient(115deg,rgba(255,255,255,.075),transparent 23%,transparent 72%,rgba(255,255,255,.04)),
+    linear-gradient(150deg,#24282e 0%,#0b0d10 48%,#191d22 100%) padding-box!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.20),inset 0 -24px 40px rgba(0,0,0,.48),0 24px 58px rgba(0,0,0,.55)!important;
+}
+.sn-member{border-color:rgba(204,215,229,.24)!important}
+.sn-quote-card{
+  background:
+    linear-gradient(112deg,transparent 10%,rgba(255,255,255,.105) 23%,transparent 37%,transparent 72%,rgba(255,255,255,.055) 86%,transparent),
+    radial-gradient(ellipse at 50% 0%,rgba(219,229,241,.10),transparent 58%),
+    linear-gradient(150deg,#292e35,#0b0d10 65%,#1b2026)!important;
+}
+@media(max-width:900px){
+  .st-key-sn-topnav{border-radius:9999px!important}
+  .st-key-sn-topnav [data-testid="stHorizontalBlock"]{
+    overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none!important;
+    flex-wrap:nowrap!important;max-width:100%!important;
+  }
+  .st-key-sn-topnav [data-testid="stHorizontalBlock"]::-webkit-scrollbar{display:none!important}
+  .st-key-sn-topnav [data-testid="stHorizontalBlock"]>[data-testid="column"]{
+    flex:0 0 auto!important;width:auto!important;min-width:82px!important;
+  }
+}
+@media(max-width:600px){
+  .st-key-sn-topnav{border-radius:9999px!important;padding:9px 10px!important}
+  .st-key-sn-topnav .stButton>button{font-size:10px!important;white-space:nowrap!important;padding:7px 9px!important}
+  .sn-footer{border-radius:22px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .st-key-sn-topnav .stButton>button:after{animation:none!important}
+  .main .block-container{animation:none!important}
+}
 </style>""")
