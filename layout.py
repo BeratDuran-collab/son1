@@ -40,7 +40,7 @@ def _go(page: str):
 
 
 def render_top_navigation(user: dict, cfg: dict) -> None:
-    """Oval üst gezinme: mevcut sayfa rotalarını beş anlaşılır başlık altında toplar."""
+    """Küçük, tek satırlı obsidyen kapsül üst gezinme."""
     groups = {
         "Genel Bakış": ["Analiz"],
         "Analiz": ["Duygu–EKG İlişki Haritası", "Frekans Laboratuvarı", "Dosyadan EKG Analizi"],
@@ -55,26 +55,8 @@ def render_top_navigation(user: dict, cfg: dict) -> None:
     active_group = next((name for name, pages in groups.items() if selected in pages), "Genel Bakış")
 
     with st.container(key="sn-topnav"):
-        left, brand, right = st.columns([1.05, 2.7, 1.05], vertical_alignment="center")
-        with left:
-            st.markdown(
-                f'<div class="sn-nav-profile">{avatar_html(user, 38)}'
-                f'<span>{escape(user.get("name") or "Hesabım")}</span></div>',
-                unsafe_allow_html=True,
-            )
-        with brand:
-            st.markdown(
-                '<div class="sn-nav-brand"><span class="sn-nav-brand-mark">SN</span>'
-                '<span>SPEKTRAL <b>NABIZ</b></span></div>',
-                unsafe_allow_html=True,
-            )
-        with right:
-            if st.button("Çıkış", key="sn_nav_logout", help="Oturumu kapat", width="stretch"):
-                logout()
-
-        nav_cols = st.columns([1.05, 1.05, 0.9, 1.15, 0.9], gap="small")
+        nav_cols = st.columns([1, 1, 0.82, 1.12, 0.78], gap="small")
         for (group_name, pages), col in zip(groups.items(), nav_cols):
-            target = pages[0]
             with col:
                 if st.button(
                     group_name,
@@ -82,12 +64,13 @@ def render_top_navigation(user: dict, cfg: dict) -> None:
                     width="stretch",
                     type="primary" if group_name == active_group else "secondary",
                 ):
-                    cfg["page"] = target
+                    cfg["page"] = pages[0]
                     st.rerun()
 
-        subpages = groups[active_group]
-        if len(subpages) > 1:
-            st.markdown('<div class="sn-subnav-label">BÖLÜM İÇERİĞİ</div>', unsafe_allow_html=True)
+    # Alt sayfalara erişim korunur; ayrıntılı bağlantılar yalnızca gerektiğinde açılır.
+    subpages = groups[active_group]
+    if len(subpages) > 1:
+        with st.expander(f"{active_group} bölümündeki diğer sayfalar", expanded=False):
             sub_cols = st.columns(len(subpages), gap="small")
             for page, col in zip(subpages, sub_cols):
                 with col:
@@ -100,21 +83,21 @@ def render_top_navigation(user: dict, cfg: dict) -> None:
                         cfg["page"] = page
                         st.rerun()
 
-        with st.expander("Görünüm ve canlı bağlantı ayarları", expanded=False):
-            c1, c2 = st.columns([1.3, 1])
-            with c1:
-                st.toggle(
-                    "Canlı akışı otomatik yenile",
-                    key="w_auto_sync",
-                    on_change=ui_state.writeback("auto_sync"),
-                )
-            with c2:
-                st.slider(
-                    "Yenileme aralığı (sn)",
-                    1, 10,
-                    key="w_poll_interval",
-                    on_change=ui_state.writeback("poll_interval"),
-                )
+    with st.expander("Görünüm ve canlı bağlantı ayarları", expanded=False):
+        c1, c2 = st.columns([1.3, 1])
+        with c1:
+            st.toggle(
+                "Canlı akışı otomatik yenile",
+                key="w_auto_sync",
+                on_change=ui_state.writeback("auto_sync"),
+            )
+        with c2:
+            st.slider(
+                "Yenileme aralığı (sn)",
+                1, 10,
+                key="w_poll_interval",
+                on_change=ui_state.writeback("poll_interval"),
+            )
 
 def render_footer() -> None:
     cards = "".join(f'<div class="sn-member"><div class="sn-member-name">{escape(m["name"])}</div>'
