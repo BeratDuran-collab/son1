@@ -562,6 +562,30 @@ function setState(s) {
       : 'İKİ ALKIŞ · SONRA DOĞAL CÜMLELERLE KONUŞ · KAPATANA KADAR DİNLER';
 }
 
+/* Alkış veya doğrudan başlatma sonrasında komut dinleme moduna geç. */
+function enterAwake(source = 'direct') {
+  if (!stream || !analyser) {
+    setStatus('Önce mikrofonu etkinleştirin.', 'MIC OFF');
+    return;
+  }
+
+  clapCount = 0;
+  firstClap = 0;
+  voiceStartCandidateAt = 0;
+
+  if (ctx && ctx.state === 'suspended') {
+    ctx.resume().catch(() => {});
+  }
+
+  setState('awake');
+  setStatus(
+    source === 'clap'
+      ? 'İki alkış algılandı — komutunu söyle'
+      : 'Mikrofon hazır — komutunu söyle',
+    'LISTENING'
+  );
+}
+
 /* ---------- SES SEVİYESİ GÖSTERGELERİ ---------- */
 
 let speaking = false;
