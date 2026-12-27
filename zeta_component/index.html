@@ -1043,16 +1043,7 @@ function updateSpeechCapture(rms) {
   if (now - voiceStartedAt > 12000) stopVoiceRecording(true);
 }
 
-/* ---------- DIŞARIDAN ERİŞİM ---------- */
-
-window.__zeta = {
-  enterAwake,
-  closeMic,
-
-  get state() {
-    return state;
-  }
-};
+/* Bileşen içi işleyiciler modül kapsamında kalır; global export gerekmez. */
 
 /* ---------- BAŞLAT ---------- */
 
