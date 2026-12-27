@@ -17,6 +17,9 @@ import streamlit as st
 from config import secret
 
 DEFAULT_MODEL = "eleven_multilingual_v2"
+# Hesapta doğrulanan, ElevenLabs Voice Library'deki hazır Türkçe erkek sesi.
+# Kullanıcı kendi ELEVENLABS_VOICE_ID değerini tanımladıysa o değer önceliklidir.
+DEFAULT_VOICE_ID = "WxzalgG0j2cVO7dNY5bf"
 MAX_TEXT_CHARS = 2400
 
 
@@ -47,9 +50,14 @@ def _server_secret(primary: str, alias: str = "", nested: str = "", default: str
 
 
 def voice_config() -> dict:
-    """Zeta'nın sunucuda tanımlı tek ElevenLabs ses ayarını döndürür."""
+    """Zeta'nın sunucuda tanımlı ElevenLabs ses ayarını döndürür."""
     api_key = _server_secret("ELEVENLABS_API_KEY", "ELEVEN_LABS_API_KEY", "api_key")
-    voice_id = _server_secret("ELEVENLABS_VOICE_ID", "ELEVEN_LABS_VOICE_ID", "voice_id")
+    voice_id = _server_secret(
+        "ELEVENLABS_VOICE_ID",
+        "ELEVEN_LABS_VOICE_ID",
+        "voice_id",
+        DEFAULT_VOICE_ID,
+    )
     model = _server_secret(
         "ELEVENLABS_MODEL", "ELEVEN_LABS_MODEL", "model", DEFAULT_MODEL
     )
