@@ -136,7 +136,7 @@ function applyComponentArgs(args) {
         raise ValueError("Zeta ana arayüzünde belge-global DOM seçicisi kaldı.")
     if not re.search(r"function\s+enterAwake\s*\(", script):
         raise ValueError("Zeta ana arayüzünde enterAwake işleyicisi eksik.")
-    if not re.search(r"function\\s+closeMic\\s*\\(", script):
+    if not re.search(r"function\s+closeMic\s*\(", script):
         raise ValueError("Zeta ana arayüzünde closeMic işleyicisi eksik.")
     if "window.__zeta" in script:
         raise ValueError("Zeta ana arayüzünde eski global mikrofon dışa aktarımı kaldı.")
