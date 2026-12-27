@@ -35,7 +35,7 @@ class FrontendAssetTests(unittest.TestCase):
         self.assertIn("enterAwake,", source)
         self.assertIn("updateSpeechCapture(rms)", source)
         self.assertIn("type:'voice_audio'", source)
-        self.assertIn("function\\\\s+enterAwake", helper)
+        self.assertIn("enterAwake işleyicisi eksik", helper)
         self.assertNotIn("window.SpeechRecognition", source)
         self.assertNotIn("webkitSpeechRecognition", source)
         self.assertNotIn("r.start(boostTrack)", source)
