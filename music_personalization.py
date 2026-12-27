@@ -132,6 +132,21 @@ def _frequency_tracks(client_id: str, client_secret: str, frequencies: list[int]
             track_id = str(item.get("id") or "")
             if track_id and track_id not in seen:
                 seen.add(track_id)
+                if client_id and client_secret:
+                    artists = item.get("artists") if isinstance(item.get("artists"), list) else []
+                    artist = str(artists[0].get("name") or "") if artists and isinstance(artists[0], dict) else ""
+                    try:
+                        match = _spotify_match_track(client_id, client_secret, str(item.get("name") or ""), artist)
+                    except requests.RequestException:
+                        match = None
+                    if isinstance(match, dict):
+                        spotify_url = (match.get("external_urls") or {}).get("spotify")
+                        if spotify_url:
+                            item = dict(item)
+                            item["external_urls"] = {"spotify": str(spotify_url)}
+                            item["spotify_id"] = str(match.get("id") or "")
+                            item["uri"] = str(match.get("uri") or "")
+                            item["catalog_source"] = "spotify_resolved"
                 exact.append(item)
             if len(exact) >= 2:
                 break
