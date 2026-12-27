@@ -722,6 +722,7 @@ function loop() {
     const hr = total ? high / total : 0;
 
     renderMeter(rms);
+    updateSpeechCapture(rms);
 
     $('hLevel').textContent =
       (rms > 1e-5 ? (20 * Math.log10(rms)).toFixed(0) : '−∞') + ' dB';
@@ -850,7 +851,7 @@ async function openMic() {
 }
 
 function closeMic() {
-  stopRecognition();
+  stopVoiceRecording(false);
 
   try {
     if (stream) {
@@ -906,9 +907,6 @@ gainSel.onchange = () => {
     gainNode.gain.value = Number(gainSel.value);
   }
 
-  if (state === 'awake' && !speaking) {
-    restartRecognition();
-  }
 };
 
 async function startMic(direct) {
@@ -950,407 +948,74 @@ btnDirect.onclick = () => {
   }
 };
 
-/* ---------- KONUŞMA TANIMA ---------- */
-
-let rec = null;
-let recRunning = false;
-let fatal = false;
-let useBoost = true;
-let ignoreUntil = 0;
-let pendTimer = 0;
-let pendText = '';
-let pendAlts = [];
-let lastSent = { n: '', at: 0 };
-let evCount = 0;
-let restartTimer = 0;
-
-const fold = s =>
-  s.toLocaleLowerCase('tr-TR')
-    .replace(/ı/g, 'i')
-    .replace(/ş/g, 's')
-    .replace(/ğ/g, 'g')
-    .replace(/ü/g, 'u')
-    .replace(/ö/g, 'o')
-    .replace(/ç/g, 'c')
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-const ECHO =
-  /(komut algilandi|algilayamadim|lutfen tekrar soyleyin|yapiyorum|baslatiyorum|durduruyorum|aciyorum|kapatiyorum|zeta ses sistemim|dinliyorum\b.*komut)/;
-
-function enterAwake(how) {
-  if (state === 'off') return;
-
-  setState('awake');
-  fatal = false;
-
-  setStatus(
-    how === 'clap'
-      ? 'İki alkış algılandı — artık seni sürekli dinliyorum'
-      : 'Seni dinliyorum — komutunu söyle',
-    'LISTENING'
-  );
-
-  if (!speaking) {
-    startRecognition();
-  }
+/* ---------- TEK MİKROFON AKIŞIYLA KONUŞMA KAYDI ---------- */
+let voiceRecorder = null, voiceChunks = [], voiceStartedAt = 0, voiceLastLoudAt = 0;
+let voiceStartCandidateAt = 0, voiceEventCount = 0, voiceBusy = false;
+function recorderMimeType() {
+  if (!window.MediaRecorder) throw new Error('Tarayıcı ses kaydını desteklemiyor. Chrome uygulamasını güncelleyin.');
+  const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+  return types.find(type => MediaRecorder.isTypeSupported(type)) || '';
 }
-
-function clearPending() {
-  clearTimeout(pendTimer);
-  pendTimer = 0;
-  pendText = '';
-  pendAlts = [];
+function stopVoiceRecording(sendResult = true) {
+  const recorder = voiceRecorder;
+  if (!recorder) return;
+  voiceRecorder = null;
+  if (!sendResult) { recorder.ondataavailable = null; recorder.onstop = null; }
+  try { if (recorder.state !== 'inactive') recorder.stop(); } catch (error) {}
 }
-
-function stopRecognition() {
-  clearTimeout(restartTimer);
-  restartTimer = 0;
-
-  clearPending();
-
-  const old = rec;
-
-  rec = null;
-  recRunning = false;
-
-  if (old) {
-    old.onend = null;
-    old.onerror = null;
-    old.onresult = null;
-
-    try {
-      old.abort();
-    } catch (e) {}
-  }
-}
-
-function scheduleRecognition(delay = 300) {
-  clearTimeout(restartTimer);
-
-  if (state !== 'awake' || fatal || speaking) {
-    return;
-  }
-
-  restartTimer = setTimeout(() => {
-    restartTimer = 0;
-    startRecognition();
-  }, delay);
-}
-
-function restartRecognition() {
-  clearTimeout(restartTimer);
-  restartTimer = 0;
-
-  if (state !== 'awake' || fatal || speaking) {
-    return;
-  }
-
-  if (rec) {
-    const old = rec;
-
-    try {
-      old.abort();
-    } catch (e) {
-      if (rec === old) {
-        rec = null;
-        recRunning = false;
-        scheduleRecognition(150);
-      }
-    }
-  } else {
-    scheduleRecognition(100);
-  }
-}
-
-function startRecognition() {
-  const SR =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
-
-  if (!SR) {
-    setStatus(
-      'Konuşma tanıma desteklenmiyor. Güncel Chrome veya Edge kullan.',
-      'UNSUPPORTED'
-    );
-    return;
-  }
-
-  if (
-    rec ||
-    state !== 'awake' ||
-    fatal ||
-    speaking
-  ) {
-    return;
-  }
-
-  clearTimeout(restartTimer);
-  restartTimer = 0;
-
-  const r = new SR();
-
-  rec = r;
-
-  r.lang = 'tr-TR';
-  r.continuous = true;
-  r.interimResults = true;
-  r.maxAlternatives = 5;
-
-  r.onstart = () => {
-    if (rec !== r) return;
-
-    recRunning = true;
-
-    if (!speaking && state === 'awake') {
-      setStatus('Seni dinliyorum — komutunu söyle', 'LISTENING');
-    }
-  };
-
-  r.onresult = handleResult;
-
-  r.onerror = e => {
-    if (rec !== r) return;
-
-    if (
-      e.error === 'no-speech' ||
-      e.error === 'aborted'
-    ) {
-      return;
-    }
-
-    if (e.error === 'audio-capture') {
-      fatal = true;
-      setStatus(
-        'Mikrofon kaynağı açılamadı. Başka uygulamaların mikrofonu kullanmadığını ve site mikrofon iznini kontrol et.',
-        'VOICE ERROR'
-      );
-      return;
-    }
-
-    if (
-      e.error === 'not-allowed' ||
-      e.error === 'service-not-allowed'
-    ) {
-      fatal = true;
-
-      setStatus(
-        'Mikrofon veya konuşma tanıma izni verilmedi. Tarayıcı site ayarlarından izin ver.',
-        'VOICE ERROR'
-      );
-
-      return;
-    }
-
-    if (e.error === 'network') {
-      setStatus(
-        'Konuşma tanıma bağlantısı başarısız. Yeniden deneniyor.',
-        'VOICE ERROR'
-      );
-      return;
-    }
-
-    setStatus(
-      'Konuşma tanıma hatası: ' + e.error,
-      'VOICE ERROR'
-    );
-  };
-
-  r.onend = () => {
-    if (rec === r) {
-      rec = null;
-      recRunning = false;
-    }
-
-    clearPending();
-
-    if (
-      state === 'awake' &&
-      !fatal &&
-      !speaking
-    ) {
-      scheduleRecognition(350);
-    }
-  };
-
+function startVoiceRecording() {
+  if (voiceRecorder || voiceBusy || state !== 'awake' || speaking || !stream) return;
   try {
-    // Web Speech API, güvenilir biçimde standart mikrofon kaynağıyla başlatılır.
-    // SpeechRecognition.start(MediaStreamTrack) tüm tarayıcılarda desteklenmez.
-    r.start();
-  } catch (e) {
-    if (rec === r) {
-      rec = null;
-      recRunning = false;
-    }
-
-    r.onend = null;
-    r.onerror = null;
-    r.onresult = null;
-
-    try {
-      r.abort();
-    } catch (err) {}
-
-    setStatus(
-      'Ses tanıma başlatılamadı: ' +
-      (e && e.message ? e.message : e),
-      'ERROR'
-    );
-
-    scheduleRecognition(1200);
-  }
-}
-
-function handleResult(e) {
-  if (
-    speaking ||
-    Date.now() < ignoreUntil ||
-    state !== 'awake'
-  ) {
-    clearPending();
-    return;
-  }
-
-  const res = e.results[e.results.length - 1];
-
-  if (!res) return;
-
-  const alts = [];
-
-  for (let k = 0; k < res.length; k++) {
-    const tx = (res[k].transcript || '').trim();
-
-    if (tx) {
-      alts.push(tx);
-    }
-  }
-
-  if (!alts.length) return;
-
-  if (ECHO.test(fold(alts[0]))) {
-    return;
-  }
-
-  setStatus('Duyulan: ' + alts[0], 'HEARING');
-
-  if (res.isFinal) {
-    clearPending();
-    submit(alts);
-  } else {
-    pendText = alts[0];
-    pendAlts = alts;
-
-    clearTimeout(pendTimer);
-
-    pendTimer = setTimeout(() => {
-      if (
-        pendText &&
-        !speaking &&
-        state === 'awake'
-      ) {
-        const a = pendAlts;
-
-        clearPending();
-        submit(a);
-        restartRecognition();
-      }
-    }, 1300);
-  }
-}
-
-function submit(alts) {
-  if (!Array.isArray(alts) || !alts.length) {
-    return;
-  }
-
-  const f = fold(alts[0]);
-
-  if (f.length < 2) {
-    return;
-  }
-
-  if (
-    (/mikrofon/.test(f) &&
-      /(kapat|durdur|sustur|birak)/.test(f)) ||
-    /dinlemeyi (birak|kes|durdur)/.test(f)
-  ) {
-    closeMic();
-    return;
-  }
-
-  const now = Date.now();
-
-  if (
-    f === lastSent.n &&
-    now - lastSent.at < 2500
-  ) {
-    return;
-  }
-
-  lastSent = {
-    n: f,
-    at: now
-  };
-
-  send({
-    type: 'command',
-    command: alts[0],
-    alternatives: alts,
-    heard: alts[0],
-    event_id: now + '-' + (++evCount)
-  });
-
-  setStatus(
-    'Komut gönderildi: ' + alts[0],
-    'PROCESSING'
-  );
-}
-
-/* ---------- ZETA KONUŞMA KONTROLÜ ---------- */
-
-let speechChannel = null;
-
-try {
-  if ('BroadcastChannel' in window) {
-    speechChannel = new BroadcastChannel('spektral-zeta');
-
-    speechChannel.onmessage = m => {
-      const d = m.data || {};
-
-      if (d.type !== 'speaking') {
-        return;
-      }
-
-      speaking = !!d.on;
-
-      if (speaking) {
-        clearTimeout(restartTimer);
-        restartTimer = 0;
-
-        clearPending();
-
-        if (rec) {
-          try {
-            rec.abort();
-          } catch (e) {}
-        }
-
-        panel.classList.add('talking');
-
-      } else {
-        ignoreUntil = Date.now() + 900;
-
-        panel.classList.remove('talking');
-
-        if (state === 'awake' && !fatal) {
-          scheduleRecognition(1000);
-        }
-      }
+    const mimeType = recorderMimeType();
+    const recorder = new MediaRecorder(stream, mimeType ? {mimeType} : undefined);
+    voiceChunks = []; voiceStartedAt = Date.now(); voiceLastLoudAt = voiceStartedAt; voiceRecorder = recorder;
+    recorder.ondataavailable = event => { if (event.data && event.data.size) voiceChunks.push(event.data); };
+    recorder.onerror = () => {
+      if (voiceRecorder === recorder) voiceRecorder = null;
+      voiceChunks = [];
+      setStatus('Ses kaydı alınamadı. Mikrofon iznini kontrol edip tekrar deneyin.', 'VOICE ERROR');
     };
+    recorder.onstop = async () => {
+      if (voiceRecorder === recorder) voiceRecorder = null;
+      const chunks = voiceChunks; voiceChunks = [];
+      const duration = Date.now() - voiceStartedAt;
+      if (state !== 'awake' || speaking || duration < 350 || !chunks.length) return;
+      const blob = new Blob(chunks, {type: recorder.mimeType || 'audio/webm'});
+      if (blob.size < 1200) return;
+      if (blob.size > 1400000) { setStatus('Kayıt çok uzun. Daha kısa bir komut söyleyin.', 'VOICE ERROR'); return; }
+      voiceBusy = true; setStatus('Konuşma metne çevriliyor…', 'PROCESSING');
+      try {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        send({type:'voice_audio', audio:btoa(binary), mime:blob.type || recorder.mimeType || 'audio/webm', event_id:Date.now() + '-' + (++voiceEventCount)});
+        setStatus('Komut gönderildi; Zeta işliyor.', 'PROCESSING');
+      } catch (error) { setStatus('Ses verisi hazırlanamadı. Tekrar deneyin.', 'VOICE ERROR'); }
+      finally { voiceBusy = false; }
+    };
+    recorder.start(150);
+    setStatus('Seni dinliyorum — komutunu söyle', 'LISTENING');
+  } catch (error) {
+    voiceRecorder = null; voiceChunks = [];
+    setStatus('Ses kaydı başlatılamadı: ' + (error && error.message ? error.message : error), 'VOICE ERROR');
   }
-} catch (e) {
-  speechChannel = null;
+}
+function updateSpeechCapture(rms) {
+  if (state !== 'awake' || speaking || voiceBusy || !stream) {
+    if (voiceRecorder && (speaking || state !== 'awake')) stopVoiceRecording(false);
+    voiceStartCandidateAt = 0; return;
+  }
+  const now = Date.now(), startThreshold = Math.max(0.012, noiseFloor * 3.2), stopThreshold = Math.max(0.007, noiseFloor * 1.8);
+  if (!voiceRecorder) {
+    if (rms >= startThreshold) {
+      if (!voiceStartCandidateAt) voiceStartCandidateAt = now;
+      if (now - voiceStartCandidateAt >= 120) { voiceStartCandidateAt = 0; startVoiceRecording(); }
+    } else { voiceStartCandidateAt = 0; noiseFloor = noiseFloor * 0.995 + rms * 0.005; }
+    return;
+  }
+  if (rms >= stopThreshold) voiceLastLoudAt = now;
+  else if (now - voiceLastLoudAt > 950) stopVoiceRecording(true);
+  if (now - voiceStartedAt > 12000) stopVoiceRecording(true);
 }
 
 /* ---------- DIŞARIDAN ERİŞİM ---------- */
