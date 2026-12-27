@@ -585,6 +585,48 @@ p,small{
   .st-key-sn-topnav .stButton>button:after{animation:none!important}
 }
 
+
+/* ---------- SEÇİLİ SEKME: GÜMÜŞ KENARDA DIŞA TAŞAN BEYAZ IŞIK ---------- */
+.st-key-sn-topnav .stButton>button[kind="primary"],
+.st-key-sn-topnav .stButton>button[data-testid="stBaseButton-primary"]{
+  border:1px solid rgba(255,255,255,.96)!important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.98),
+    inset 0 -1px 0 rgba(255,255,255,.34),
+    0 0 0 1px rgba(255,255,255,.38),
+    0 0 10px rgba(255,255,255,.62),
+    0 0 22px rgba(255,255,255,.34),
+    0 0 38px rgba(255,255,255,.18)!important;
+  filter:drop-shadow(0 0 7px rgba(255,255,255,.24))!important;
+  animation:snSelectedWhiteAura 2.8s ease-in-out infinite!important;
+}
+@keyframes snSelectedWhiteAura{
+  0%,100%{
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.98),
+      inset 0 -1px 0 rgba(255,255,255,.34),
+      0 0 0 1px rgba(255,255,255,.32),
+      0 0 8px rgba(255,255,255,.48),
+      0 0 18px rgba(255,255,255,.25),
+      0 0 30px rgba(255,255,255,.12);
+  }
+  50%{
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,1),
+      inset 0 -1px 0 rgba(255,255,255,.42),
+      0 0 0 1px rgba(255,255,255,.62),
+      0 0 13px rgba(255,255,255,.78),
+      0 0 28px rgba(255,255,255,.42),
+      0 0 46px rgba(255,255,255,.22);
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .st-key-sn-topnav .stButton>button[kind="primary"],
+  .st-key-sn-topnav .stButton>button[data-testid="stBaseButton-primary"]{
+    animation:none!important;
+  }
+}
+
 </style>
 """
 
