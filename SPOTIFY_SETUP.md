@@ -1,19 +1,26 @@
 # Spektral Nabız — müzik önerileri
 
-Spektral Nabız müzik alanı Spotify hesabı bağlamaz, Spotify OAuth kullanmaz ve çalma listesi oluşturmaz.
+Spektral Nabız müzik alanı kullanıcının Spotify hesabını bağlamaz ve çalma listesi oluşturmaz. Yalnızca herkese açık katalog verilerini aramak için Spotify Web API'nin Client Credentials akışını kullanır.
 
 ## Nasıl çalışır?
 
-- Sanatçı arama ve şarkı bilgileri herkese açık iTunes müzik kataloğundan alınır.
-- Şarkı kartında albüm kapağı, sanatçı adı ve parça adı gösterilir.
-- Yeşil Spotify düğmesi, ilgili sanatçı ve şarkı adını Spotify aramasında açar.
-- Duygu ile eşleştirilen frekans için katalogda adı açıkça eşleşen bir kayıt bulunursa ayrı bir kapaklı kart gösterilir. Eşleşme bulunmazsa sahte şarkı üretilmez.
-- Kullanıcının Spotify hesabını bağlaması, Spotify Client ID/Client Secret veya Premium hesabı gerekmez.
+- Sanatçı ve şarkı gösterim bilgileri, albüm kapağı dâhil, herkese açık iTunes kataloğundan alınır.
+- Spotify Client ID ve Client Secret mevcutsa uygulama her önerilen parça için Spotify kataloğunda sanatçı + şarkı adı eşleşmesi arar.
+- Güvenilir eşleşme bulunduğunda yeşil Spotify düğmesi gerçek Spotify parça sayfasına gider: `https://open.spotify.com/track/...`.
+- Eşleşme bulunamazsa veya Spotify API geçici olarak erişilemezse uygulama ilgili şarkı/sanatçı aramasına geri döner; yanlış bir parçayı kesin eşleşme gibi göstermez.
+- Spotify kullanıcı girişi, kullanıcı izni, Premium üyelik veya çalma listesi oluşturma akışı bu özellikte kullanılmaz.
 
-## Yapılandırma
+## Streamlit Secrets
 
-Bu müzik kartı akışı için Streamlit Secrets alanına Spotify OAuth bilgisi eklemek gerekmez. Eski `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI`, `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` değerleri bu özellik tarafından kullanılmaz. İstersen eski Supabase tablosunu daha sonra ayrıca silebilirsin; uygulama artık ona erişmez.
+Aşağıdaki anahtarlar Streamlit Cloud → Manage app → Settings → Secrets alanında tanımlı olmalıdır:
 
-## Katalog ve bağlantı notu
+```toml
+SPOTIFY_CLIENT_ID = "..."
+SPOTIFY_CLIENT_SECRET = "..."
+```
 
-Şarkı bilgileri herkese açık katalogdan gelir; Spotify düğmesi Spotify'da ilgili arama sorgusunu açar. Bu yöntem, Spotify Web API erişim katmanı kaynaklı 403 hatasını müzik kartı akışından çıkarır. Spotify aramasında sonuçların görünmesi ve parçanın çalınabilmesi Spotify'ın kendi hizmetine ve kullanıcının cihaz/hesap durumuna bağlıdır.
+Client Secret yalnızca Streamlit sunucu tarafında kullanılır; tarayıcıya gönderilmez. Uygulama Client Credentials akışıyla herkese açık arama/katalog verisine erişir. Access token önbelleğe alınır ve süresi dolmadan yeniden istenmez.
+
+## Sınırlar
+
+Spotify API arama sonuçları her zaman birebir doğru eşleşme sağlamayabilir. Uygulama bu nedenle hem parça adını hem sanatçıyı kontrol eder; yeterince yakın eşleşme yoksa arama bağlantısını kullanır. Spotify bağlantısının açılması, parçanın otomatik çalacağı anlamına gelmez; çalma işlemi Spotify uygulamasında kullanıcı tarafından başlatılır.
