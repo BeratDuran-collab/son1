@@ -294,6 +294,9 @@ if handled and current_page != page_before:
 
 ui_state.sync_widgets(cfg)
 
+# Ayar widget'larını anahtarları eşitlendikten sonra oluştur.
+layout.render_live_settings()
+
 
 # ---------------------------------------------------------
 # ZETA SES OYNATICISI VE DURUM PANELİ
