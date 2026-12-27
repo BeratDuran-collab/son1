@@ -139,6 +139,9 @@ if not isinstance(cfg, dict):
     )
     st.stop()
 
+# Widget anahtarlarını, uygulamadaki herhangi bir widget çizilmeden önce eşitle.
+ui_state.sync_widgets(cfg)
+
 
 # Gerekli oturum değişkenleri
 SESSION_DEFAULTS = {
@@ -288,13 +291,7 @@ if handled and current_page != page_before:
     st.rerun()
 
 
-# ---------------------------------------------------------
-# WIDGET DURUMUNU EŞİTLE
-# ---------------------------------------------------------
-
-ui_state.sync_widgets(cfg)
-
-# Ayar widget'larını anahtarları eşitlendikten sonra oluştur.
+# Ayar widget'larını Zeta komutları işlendikten sonra çiz.
 layout.render_live_settings()
 
 
