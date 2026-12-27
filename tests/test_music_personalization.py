@@ -129,3 +129,14 @@ def test_collect_tracks_keeps_public_catalog_rows_without_spotify_uri(monkeypatc
     monkeypatch.setattr("music_personalization._track_search", lambda *args: rows)
     result = _collect_tracks(["artist:Artist"], "", "", [], 0)
     assert [row["id"] for row in result] == ["itunes-1", "itunes-2"]
+
+
+
+def test_spotify_app_deep_link_targets_exact_track_and_artist():
+    from music_personalization import _spotify_search_uri
+
+    uri = _spotify_search_uri("Örnek Şarkı", "Yung Ouzo")
+    assert uri.startswith("spotify:search:")
+    assert "track%3A" in uri
+    assert "artist%3A" in uri
+    assert "Yung%20Ouzo" in uri
