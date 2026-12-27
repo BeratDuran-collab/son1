@@ -78,9 +78,11 @@ def _explain(response: requests.Response) -> str:
     if response.status_code == 401:
         return "ElevenLabs API anahtarı geçersiz veya yetkisiz. Sunucu Secrets ayarını kontrol edin."
     if response.status_code == 403:
-        return "ElevenLabs bu işlem veya ses için erişim izni vermedi. Hesap ve ses erişimini kontrol edin."
+        reason = message or status or "API anahtarı, özellik veya ses erişim izni"
+        return f"ElevenLabs erişimi reddetti (403): {reason[:180]}"
     if response.status_code == 402 or status in ("payment_required", "paid_plan_required"):
-        return "ElevenLabs hesap kredisi, abonelik veya seçilen sesin erişim yetkisi yetersiz."
+        reason = message or status or "plan veya kredi gereksinimi"
+        return f"ElevenLabs hesap/abonelik yetkisi yetersiz (402): {reason[:180]}"
     if response.status_code == 404 or status == "voice_not_found":
         return "Sunucuda tanımlı ELEVENLABS_VOICE_ID bulunamadı. ElevenLabs'teki sesin Voice ID değerini kontrol edin."
     if response.status_code == 422:
