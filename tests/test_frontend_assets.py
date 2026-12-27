@@ -20,7 +20,7 @@ class FrontendAssetTests(unittest.TestCase):
     def test_visual_stimulus_experiment_is_removed(self):
         self.assertFalse((ROOT / "sections" / "experiment.py").exists())
         self.assertFalse((ROOT / "tests" / "test_experiment_demo.py").exists())
-        self.assertFalse((ROOT / "assets" / "situmli").exists())
+        self.assertNotIn("sections.experiment", (ROOT / "app.py").read_text(encoding="utf-8"))
         for filename in ("app.py", "ui_state.py", "layout.py", "zeta_nlu.py", "zeta_assistant.py"):
             source = (ROOT / filename).read_text(encoding="utf-8")
             self.assertNotIn("Görsel Uyaran Deneyi", source, filename)
@@ -51,8 +51,9 @@ class FrontendAssetTests(unittest.TestCase):
         layout_source = (ROOT / "layout.py").read_text(encoding="utf-8")
         auth_source = (ROOT / "auth.py").read_text(encoding="utf-8")
         zeta_source = (ROOT / "zeta_assistant.py").read_text(encoding="utf-8")
-        self.assertIn('key="sn_nav_logout"', layout_source)
-        self.assertIn('def render_top_navigation', layout_source)
+        self.assertIn("def render_top_navigation", layout_source)
+        self.assertIn("def logout()", auth_source)
+        self.assertIn('"refresh_token", "subject_records", "record_seq", "stream_buffer"', auth_source)
         self.assertIn('"user_elevenlabs_api_key", "user_elevenlabs_voice_id"', auth_source)
         self.assertIn('Streamlit Secrets veya ortam değişkenlerinden okunur', zeta_source)
         self.assertNotIn('st.text_input("ElevenLabs API Key"', zeta_source)
