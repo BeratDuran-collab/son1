@@ -52,6 +52,13 @@ class FrontendAssetTests(unittest.TestCase):
         self.assertIn("speechSynthesis.speak(utterance)", player)
         self.assertIn("audio.play()", player)
 
+    def test_zeta_uses_browser_speech_fallback_for_plan_limited_library_voices(self):
+        source = (ROOT / "zeta_assistant.py").read_text(encoding="utf-8")
+        self.assertIn("plan_limited_library_voice", source)
+        self.assertIn("zeta_voice_fallback_notice", source)
+        self.assertIn("cihazın Türkçe tarayıcı sesiyle okunur", source)
+        self.assertIn("speechSynthesis.speak(utterance)", (ROOT / "zeta_player" / "index.html").read_text(encoding="utf-8"))
+
     def test_sensitive_widget_state_is_cleared_on_logout(self):
         layout_source = (ROOT / "layout.py").read_text(encoding="utf-8")
         auth_source = (ROOT / "auth.py").read_text(encoding="utf-8")
