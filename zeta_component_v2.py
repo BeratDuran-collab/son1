@@ -134,6 +134,10 @@ function applyComponentArgs(args) {
         raise ValueError("Zeta ana arayüzünde eski iframe iletişim kodu kaldı.")
     if "document.getElementById" in script or "document.body" in script:
         raise ValueError("Zeta ana arayüzünde belge-global DOM seçicisi kaldı.")
+    if not re.search(r"function\\s+enterAwake\\s*\\(", script):
+        raise ValueError("Zeta ana arayüzünde enterAwake işleyicisi eksik.")
+    if "enterAwake," not in script or "closeMic," not in script:
+        raise ValueError("Zeta ana arayüzünün dışa aktarılan mikrofon işleyicileri eksik.")
     return body, style, script
 
 
