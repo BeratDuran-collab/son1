@@ -39,8 +39,16 @@ MOOD_TERMS = {
 
 
 def _spotify_search_url(query: str) -> str:
+    """Build a Spotify web search URL for the exact artist/title query."""
     from urllib.parse import quote
     return "https://open.spotify.com/search/" + quote(str(query or "").strip(), safe="")
+
+
+def _spotify_search_uri(title: str, artist: str) -> str:
+    """Deep-link the Spotify app to a track-and-artist search, not its home screen."""
+    from urllib.parse import quote
+    query = f"track:{str(title or '').strip()} artist:{str(artist or '').strip()}".strip()
+    return "spotify:search:" + quote(query, safe="")
 
 
 def _itunes_artist_rows(query: str) -> list[dict]:
@@ -333,9 +341,12 @@ def _spotify_track_card(track: dict, key: str) -> None:
     artist_names = [str(row.get("name") or "") for row in artists if isinstance(row, dict) and row.get("name")]
     artist_label = ", ".join(artist_names) or "Bilinmeyen sanatçı"
     title = str(track.get("name") or "Bilinmeyen parça")
-    url = str(track.get("external_urls", {}).get("spotify") or "")
-    if not url:
-        url = _spotify_search_url(f"{artist_label} {title}")
+    external_urls = track.get("external_urls") if isinstance(track.get("external_urls"), dict) else {}
+    url = str(external_urls.get("spotify") or "")
+    # Public iTunes rows do not contain a Spotify track ID. Use Spotify's app
+    # search deep-link with both exact title and artist instead of a generic URL.
+    if str(track.get("catalog_source") or "") == "public_catalog" or not url:
+        url = _spotify_search_uri(title, artist_label)
     image_col, detail_col, action_col = st.columns([0.82, 3.5, 1.55], vertical_alignment="center")
     with image_col:
         if image_url:
@@ -354,7 +365,7 @@ def _spotify_track_card(track: dict, key: str) -> None:
         if url:
             safe_url = html.escape(url, quote=True)
             st.markdown(
-                "<a class='sn-spotify-open' href='" + safe_url + "' target='_blank' rel='noopener noreferrer'>"
+                "<a class='sn-spotify-open' href='" + safe_url + "'>"
                 "<svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='11' fill='#071008'/>"
                 "<path d='M6.2 9.1c4.2-1.3 8.8-.8 12.1 1.2M7.1 12.2c3.5-1 7.1-.5 10 1.1M8 15.1c2.8-.7 5.5-.3 7.8.9' "
                 "fill='none' stroke='#1ed760' stroke-width='1.7' stroke-linecap='round'/></svg>"
