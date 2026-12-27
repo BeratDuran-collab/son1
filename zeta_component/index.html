@@ -950,7 +950,7 @@ btnDirect.onclick = () => {
 
 /* ---------- TEK MİKROFON AKIŞIYLA KONUŞMA KAYDI ---------- */
 let voiceRecorder = null, voiceChunks = [], voiceStartedAt = 0, voiceLastLoudAt = 0;
-let voiceStartCandidateAt = 0, voiceEventCount = 0, voiceBusy = false;
+let voiceStartCandidateAt = 0, voiceEventCount = 0, voiceBusy = false, voiceCooldownUntil = 0;
 function recorderMimeType() {
   if (!window.MediaRecorder) throw new Error('Tarayıcı ses kaydını desteklemiyor. Chrome uygulamasını güncelleyin.');
   const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
@@ -979,6 +979,7 @@ function startVoiceRecording() {
       if (voiceRecorder === recorder) voiceRecorder = null;
       const chunks = voiceChunks; voiceChunks = [];
       const duration = Date.now() - voiceStartedAt;
+      voiceCooldownUntil = Date.now() + 1300;
       if (state !== 'awake' || speaking || duration < 350 || !chunks.length) return;
       const blob = new Blob(chunks, {type: recorder.mimeType || 'audio/webm'});
       if (blob.size < 1200) return;
@@ -1001,7 +1002,7 @@ function startVoiceRecording() {
   }
 }
 function updateSpeechCapture(rms) {
-  if (state !== 'awake' || speaking || voiceBusy || !stream) {
+  if (state !== 'awake' || speaking || voiceBusy || !stream || Date.now() < voiceCooldownUntil) {
     if (voiceRecorder && (speaking || state !== 'awake')) stopVoiceRecording(false);
     voiceStartCandidateAt = 0; return;
   }
