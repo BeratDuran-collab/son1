@@ -34,7 +34,7 @@ class FrontendAssetTests(unittest.TestCase):
         self.assertIn("function enterAwake(", source)
         self.assertIn("enterAwake,", source)
         self.assertNotIn("handleResult,", source)
-        self.assertNotIn("submit\\n};", source)
+        self.assertNotIn("submit,", source)
         self.assertIn("updateSpeechCapture(rms)", source)
         self.assertIn("type:'voice_audio'", source)
         self.assertIn("enterAwake işleyicisi eksik", helper)
