@@ -1,0 +1,45 @@
+import numpy as np
+
+from sections.measurement_compare import (
+    _record_emotion,
+    _record_frequency,
+    _signal,
+)
+
+
+def test_record_frequency_prefers_self_report_frequency():
+    row = {
+        "Duyguya Göre Deneysel Frekans (Hz)": 528,
+        "Önerilen Frekans (Hz)": 432,
+    }
+    assert _record_frequency(row) == 528
+
+
+def test_record_frequency_falls_back_to_recommendation_and_rejects_invalid_values():
+    assert _record_frequency({"Önerilen Frekans (Hz)": "396"}) == 396
+    assert _record_frequency({"Duyguya Göre Deneysel Frekans (Hz)": -1}) is None
+    assert _record_frequency({"Önerilen Frekans (Hz)": "not-a-number"}) is None
+
+
+def test_record_emotion_keeps_category_and_participant_words():
+    value = _record_emotion({
+        "Duygu Kategorisi": "üzgün / yorgun",
+        "Katılımcı Duygu Bildirimi": "Bugün biraz üzgün ve yorgunum",
+    })
+    assert value.startswith("üzgün / yorgun")
+    assert "Bugün biraz üzgün ve yorgunum" in value
+
+
+def test_signal_reads_saved_samples_and_sampling_rate():
+    signal, fs = _signal({
+        "EKG Örnekleri": [1, 2, float("nan"), 4],
+        "EKG Örnekleme Hz": 50,
+    })
+    assert np.array_equal(signal, np.array([1.0, 2.0, 4.0]))
+    assert fs == 50
+
+
+def test_signal_handles_missing_or_malformed_samples():
+    signal, fs = _signal({"EKG Örnekleri": ["bad", None], "EKG Örnekleme Hz": 0})
+    assert signal.size == 0
+    assert fs == 0
