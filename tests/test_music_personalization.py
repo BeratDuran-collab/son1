@@ -81,7 +81,8 @@ def test_itunes_track_fallback_keeps_cover_without_fake_spotify_track_link(monke
     assert rows[0]["name"] == "Örnek Şarkı"
     assert rows[0]["artists"][0]["name"] == "Yung Ouzo"
     assert rows[0]["album"]["images"][0]["url"].endswith("600x600bb.jpg")
-    from music_personalization import _spotify_track_page_url\n    assert _spotify_track_page_url(rows[0]) == ""
+    from music_personalization import _spotify_track_page_url
+    assert _spotify_track_page_url(rows[0]) == ""
 
 
 def test_frequency_tracks_accept_public_catalog_rows_without_spotify_uri(monkeypatch):
