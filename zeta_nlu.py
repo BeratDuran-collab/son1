@@ -167,6 +167,10 @@ def parse(original: str, awaiting_confirm: bool = False) -> Intent:
         if m_rmssd:
             return Intent("metric", {"which": "rmssd"}, heard=heard)
         return Intent("metric", {"which": "bpm"}, heard=heard)
+    frequency_spotify_ref = has_any(t, ("spotify", "frekans", "hz"))
+    if frequency_spotify_ref and has_any(t, ("nasil", "ac", "acikla", "ara", "frekans", "hz", "spotify")):
+        return Intent("explain_site", heard=heard)
+
     reco_ctx = has_any(t, ("oner", "oneri", "tavsiye", "degerlendirme", "sonuc", "sonucum", "durumum", "halim", "hissediyorum", "gerekce", "nefes"))
     part = None
     if _phrase(t, ("gunluk yasam", "gunluk oneri", "gunluk tavsiye", "yasam onerisi", "yasam tavsiye", "gundelik")):
@@ -187,9 +191,6 @@ def parse(original: str, awaiting_confirm: bool = False) -> Intent:
     # ---------- bilgi / sunum (jüri) ----------
     self_ref = has_any(t, ("kendin", "kimsin", "zeta nedir", "sen kimsin", "kendini")) or "sen kimsin" in t
     site_ref = has_any(t, ("site", "proje", "sistem", "uygulama", "platform", "spektral", "nabiz"))
-    frequency_spotify_ref = has_any(t, ("spotify", "frekans", "hz"))
-    if frequency_spotify_ref and has_any(t, ("nasil", "ac", "acikla", "ara", "frekans", "hz", "spotify")):
-        return Intent("explain_site", heard=heard)
     info = has_any(t, INFO_STEMS) or t.endswith("mi") or t.endswith("mu")
     freq_ref = has_any(t, ("frekans", "hertz", "hz", "solfej", "solfeggio", "ses dalga", "ses uyaran"))
     pipeline_ref = (_phrase(t, ("veri tabani", "veritabani", "firebase", "aktarilan", "veri akisi", "veri hatti",
