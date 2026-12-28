@@ -141,11 +141,12 @@ def _frequency_tracks(client_id: str, client_secret: str, frequencies: list[int]
                         match = None
                     if isinstance(match, dict):
                         spotify_url = (match.get("external_urls") or {}).get("spotify")
-                        if spotify_url:
+                        if spotify_url or match.get("id"):
                             item = dict(item)
-                            item["external_urls"] = {"spotify": str(spotify_url)}
-                            item["spotify_id"] = str(match.get("id") or "")
-                            item["uri"] = str(match.get("uri") or "")
+                            spotify_id = str(match.get("id") or "")
+                            item["external_urls"] = {"spotify": str(spotify_url or f"https://open.spotify.com/track/{spotify_id}")}
+                            item["spotify_id"] = spotify_id
+                            item["uri"] = str(match.get("uri") or (f"spotify:track:{spotify_id}" if spotify_id else ""))
                             item["catalog_source"] = "spotify_resolved"
                 exact.append(item)
             if len(exact) >= 2:
@@ -192,30 +193,45 @@ def _normalized_match_text(value: str) -> str:
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def _spotify_match_track(client_id: str, client_secret: str, title: str, artist: str) -> dict | None:
-    """Resolve an iTunes display candidate to a verified Spotify track URL/URI."""
+    """Resolve a display candidate to a verified Spotify track using resilient queries."""
     from difflib import SequenceMatcher
 
+    clean_title = str(title or "").strip()
+    clean_artist = str(artist or "").strip()
+    if not clean_title or not clean_artist:
+        return None
+
     token = _spotify_access_token(client_id, client_secret)
-    response = requests.get(
-        "https://api.spotify.com/v1/search",
-        params={
-            "q": f'track:"{str(title or "").strip()}" artist:"{str(artist or "").strip()}"',
-            "type": "track",
-            "market": "TR",
-            "limit": 10,
-        },
-        headers={"Authorization": f"Bearer {token}"},
-        timeout=(4, 12),
-    )
-    response.raise_for_status()
-    payload = response.json()
-    tracks = payload.get("tracks", {}).get("items", []) if isinstance(payload, dict) else []
-    wanted_title = _normalized_match_text(title)
-    wanted_artist = _normalized_match_text(artist)
-    ranked = []
-    for candidate in tracks if isinstance(tracks, list) else []:
-        if not isinstance(candidate, dict):
+    headers = {"Authorization": f"Bearer {token}"}
+    # Spotify search can return empty results for quoted field filters. Try a
+    # field-filtered query and a plain phrase query, then deduplicate by track ID.
+    queries = [
+        f'track:{clean_title} artist:{clean_artist}',
+        f'"{clean_title}" "{clean_artist}"',
+        f'{clean_title} {clean_artist}',
+    ]
+    candidates_by_id = {}
+    for search_query in queries:
+        response = requests.get(
+            "https://api.spotify.com/v1/search",
+            params={"q": search_query, "type": "track", "market": "TR", "limit": 20},
+            headers=headers,
+            timeout=(4, 12),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        tracks = payload.get("tracks", {}).get("items", []) if isinstance(payload, dict) else []
+        for candidate in tracks if isinstance(tracks, list) else []:
+            if isinstance(candidate, dict) and candidate.get("id"):
+                candidates_by_id[str(candidate["id"])] = candidate
+        if candidates_by_id:
+            # More queries are still useful when the first response has weak matches.
             continue
+
+    wanted_title = _normalized_match_text(clean_title)
+    wanted_artist = _normalized_match_text(clean_artist)
+    ranked = []
+    for candidate in candidates_by_id.values():
         candidate_title = _normalized_match_text(candidate.get("name") or "")
         candidate_artists = [
             _normalized_match_text(item.get("name") or "")
@@ -225,18 +241,39 @@ def _spotify_match_track(client_id: str, client_secret: str, title: str, artist:
         if not candidate_title or not candidate_artists:
             continue
         title_score = SequenceMatcher(None, wanted_title, candidate_title).ratio()
+        artist_scores = [
+            SequenceMatcher(None, wanted_artist, name).ratio()
+            for name in candidate_artists if name
+        ]
         artist_match = any(
-            wanted_artist == name or wanted_artist in name or name in wanted_artist
-            for name in candidate_artists
+            wanted_artist == name
+            or wanted_artist in name
+            or name in wanted_artist
+            or score >= 0.78
+            for name, score in zip(candidate_artists, artist_scores)
         )
-        # Require both a very close title and the requested artist to avoid linking
-        # a similarly named song by a different performer.
-        if artist_match and title_score >= 0.92:
-            ranked.append((title_score, candidate))
+        # Keep a high title threshold while tolerating punctuation, accents,
+        # featuring text and minor catalog spelling differences.
+        if artist_match and title_score >= 0.84:
+            ranked.append((title_score * 0.75 + max(artist_scores, default=0) * 0.25, candidate))
     if not ranked:
         return None
     ranked.sort(key=lambda item: item[0], reverse=True)
     return ranked[0][1]
+
+
+def _spotify_track_page_url(track: dict) -> str:
+    """Return only a direct Spotify track URL; never return a search destination."""
+    if not isinstance(track, dict):
+        return ""
+    external = track.get("external_urls") if isinstance(track.get("external_urls"), dict) else {}
+    url = str(external.get("spotify") or "").strip()
+    track_id = str(track.get("spotify_id") or track.get("id") or "").strip()
+    if url.startswith("https://open.spotify.com/track/"):
+        return url.split("?", 1)[0]
+    if track_id and not track_id.startswith("itunes-") and re.fullmatch(r"[A-Za-z0-9]{10,}", track_id):
+        return f"https://open.spotify.com/track/{track_id}"
+    return ""
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -257,11 +294,12 @@ def _track_search(client_id: str, client_secret: str, query: str) -> list[dict]:
             match = None
         if isinstance(match, dict):
             spotify_url = (match.get("external_urls") or {}).get("spotify")
-            if spotify_url:
+            if spotify_url or match.get("id"):
                 row = dict(row)
-                row["external_urls"] = {"spotify": str(spotify_url)}
-                row["spotify_id"] = str(match.get("id") or "")
-                row["uri"] = str(match.get("uri") or "")
+                spotify_id = str(match.get("id") or "")
+                row["external_urls"] = {"spotify": str(spotify_url or f"https://open.spotify.com/track/{spotify_id}")}
+                row["spotify_id"] = spotify_id
+                row["uri"] = str(match.get("uri") or (f"spotify:track:{spotify_id}" if spotify_id else ""))
                 row["catalog_source"] = "spotify_resolved"
         resolved.append(row)
     return resolved
@@ -452,12 +490,7 @@ def _spotify_track_card(track: dict, key: str) -> None:
     artist_names = [str(row.get("name") or "") for row in artists if isinstance(row, dict) and row.get("name")]
     artist_label = ", ".join(artist_names) or "Bilinmeyen sanatçı"
     title = str(track.get("name") or "Bilinmeyen parça")
-    external_urls = track.get("external_urls") if isinstance(track.get("external_urls"), dict) else {}
-    url = str(external_urls.get("spotify") or "")
-    # Use the verified Spotify track page when the API resolved a real match.
-    # Keep a search deep-link only as a transparent fallback when no match exists.
-    if not url or str(track.get("catalog_source") or "") == "public_catalog":
-        url = _spotify_search_uri(title, artist_label)
+    url = _spotify_track_page_url(track)
     image_col, detail_col, action_col = st.columns([0.82, 3.5, 1.55], vertical_alignment="center")
     with image_col:
         if image_url:
@@ -533,7 +566,7 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
     """, unsafe_allow_html=True)
 
     st.markdown("#### Kişiselleştirilmiş müzik")
-    st.caption("Sanatçılarını ve müzik tercihlerini seç. Spotify API eşleşmesi bulunduğunda düğme doğrudan gerçek şarkı sayfasını açar; eşleşme bulunamazsa ilgili aramaya yönlendirir. Spotify hesabı bağlama veya çalma listesi oluşturma yoktur.")
+    st.caption("Sanatçılarını ve müzik tercihlerini seç. Spotify eşleşmesi bulunan şarkılar doğrudan kendi parça sayfasını açar; arama ekranına yönlendiren bağlantı gösterilmez.")
 
     catalog = st.session_state.setdefault("sn_music_artist_catalog", {})
     if not isinstance(catalog, dict):
