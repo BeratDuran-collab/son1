@@ -25,6 +25,6 @@ def render_frequencies() -> None:
 
 def render_science() -> None:
     st.subheader("Proje bilgileri ve bilimsel notlar")
-    st.caption("Güncel sürüm: Tek Zeta akışı, öznel duygu bildirimi, sanatçı tercihleriyle oluşturulan tek Spotify listesi, yaklaşık 30 dakika hedefi ve deneysel frekansların bilimsel sınırları.")
+    st.caption("Güncel sürüm: Tek Zeta akışı, öznel duygu bildirimi ve frekans eşleştirmelerinin bilimsel sınırları. Eşleşen katalog kaydı varsa Spotify'da açılabilir.")
     with st.container(border=True):
         st.markdown(content.SCIENCE_MD)
