@@ -240,6 +240,22 @@ a,[data-testid="stMarkdownContainer"] a{color:#c5cbd2}
 .sn-title,.sn-desc,.sn-tag{color:#08090b!important;text-shadow:none!important;font-style:normal!important}
 .sn-title{font-weight:300!important;letter-spacing:.14em!important}
 
+
+/* Üst navigasyon: işlevleri koruyarak yaklaşık %40 daha kompakt ölçüler. */
+.st-key-sn-topnav{margin:5px 0 14px!important;padding:8px 16px!important}
+.st-key-sn-topnav [data-testid="stHorizontalBlock"]{gap:7px!important}
+.st-key-sn-topnav .stButton>button{min-height:25px!important;padding:4px 9px!important;font-size:10px!important;line-height:1.05!important}
+.st-key-sn-topnav .sn-nav-profile,.st-key-sn-topnav .sn-nav-brand{min-height:25px!important}
+.st-key-sn-topnav .sn-nav-profile .sn-avatar{width:25px!important;height:25px!important}
+@media(max-width:900px){
+ .st-key-sn-topnav{padding:7px 11px!important}
+ .st-key-sn-topnav [data-testid="stHorizontalBlock"]>[data-testid="column"]{min-width:76px!important}
+ .st-key-sn-topnav .stButton>button{min-height:25px!important;padding:4px 7px!important;font-size:9px!important}
+}
+@media(max-width:600px){
+ .st-key-sn-topnav{padding:6px 8px!important;margin:4px 0 12px!important}
+ .st-key-sn-topnav .stButton>button{min-height:24px!important;padding:4px 6px!important;font-size:9px!important}
+}
 </style>
 """
 
