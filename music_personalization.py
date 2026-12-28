@@ -283,31 +283,60 @@ def _spotify_track_page_url(track: dict) -> str:
 
 @st.cache_data(ttl=300, show_spinner=False)
 def _track_search(client_id: str, client_secret: str, query: str) -> list[dict]:
-    """Search public display metadata and resolve each result to a real Spotify track."""
-    rows = _itunes_track_rows(query)
-    if not client_id or not client_secret:
-        return rows
-    resolved = []
-    # Bound API traffic; per-track resolution is separately cached.
-    for row in rows[:10]:
-        artists = row.get("artists") if isinstance(row.get("artists"), list) else []
-        artist = str(artists[0].get("name") or "") if artists and isinstance(artists[0], dict) else ""
+    """Search Spotify itself first, so every displayed recommendation has a real track ID."""
+    if client_id and client_secret:
         try:
-            match = _spotify_match_track(client_id, client_secret, str(row.get("name") or ""), artist)
+            token = _spotify_access_token(client_id, client_secret)
+            headers = {"Authorization": f"Bearer {token}"}
+            # Spotify's own catalogue is the source of truth: no cross-catalogue
+            # title matching is needed, and every returned row has a Spotify ID.
+            search_queries = [str(query or "").strip()]
+            plain_query = re.sub(r'\\b(?:NOT\\s+)?genre\\s*:', " ", search_queries[0], flags=re.IGNORECASE)
+            plain_query = re.sub(r'\\bartist\\s*:', " ", plain_query, flags=re.IGNORECASE)
+            plain_query = re.sub(r'\\bNOT\\b', " ", plain_query, flags=re.IGNORECASE)
+            plain_query = " ".join(plain_query.replace('"', " ").split())
+            if plain_query and plain_query not in search_queries:
+                search_queries.append(plain_query)
+            found, seen = [], set()
+            for search_query in search_queries:
+                if not search_query:
+                    continue
+                response = requests.get(
+                    "https://api.spotify.com/v1/search",
+                    params={"q": search_query, "type": "track", "market": "TR", "limit": 50},
+                    headers=headers,
+                    timeout=(4, 12),
+                )
+                response.raise_for_status()
+                payload = response.json()
+                tracks = payload.get("tracks", {}).get("items", []) if isinstance(payload, dict) else []
+                for track in tracks if isinstance(tracks, list) else []:
+                    if not isinstance(track, dict):
+                        continue
+                    track_id = str(track.get("id") or "").strip()
+                    if not track_id or track_id in seen:
+                        continue
+                    # Only keep entries with a verifiable direct Spotify track URL.
+                    direct_url = _spotify_track_page_url(track)
+                    if not direct_url:
+                        continue
+                    row = dict(track)
+                    row["external_urls"] = dict(row.get("external_urls") or {})
+                    row["external_urls"]["spotify"] = direct_url
+                    row["spotify_id"] = track_id
+                    row["catalog_source"] = "spotify"
+                    found.append(row)
+                    seen.add(track_id)
+                if len(found) >= 24:
+                    break
+            if found:
+                return found[:24]
         except (requests.RequestException, TypeError, ValueError):
-            # Keep the public catalog result available if Spotify is temporarily unavailable.
-            match = None
-        if isinstance(match, dict):
-            spotify_url = (match.get("external_urls") or {}).get("spotify")
-            if spotify_url or match.get("id"):
-                row = dict(row)
-                spotify_id = str(match.get("id") or "")
-                row["external_urls"] = {"spotify": str(spotify_url or f"https://open.spotify.com/track/{spotify_id}")}
-                row["spotify_id"] = spotify_id
-                row["uri"] = str(match.get("uri") or (f"spotify:track:{spotify_id}" if spotify_id else ""))
-                row["catalog_source"] = "spotify_resolved"
-        resolved.append(row)
-    return resolved
+            # If Spotify is temporarily unavailable, continue with public metadata.
+            pass
+
+    # Public metadata remains a display-only fallback. Do not invent Spotify links.
+    return _itunes_track_rows(query)
 
 def _query_text(text: str) -> str:
     return " ".join(str(text or "").replace('"', " ").replace("\\", " ").split())[:80]
