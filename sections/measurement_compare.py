@@ -124,8 +124,8 @@ def _render_record_summary(index: int, record: dict) -> None:
 
     with st.container(border=True):
         st.caption(_label(index, record))
-        ecg_col, emotion_col, recommendation_col = st.columns(
-            [1.55, 1.15, 2.7],
+        ecg_col, emotion_col, frequency_col, cover_col = st.columns(
+            [1.65, 1.15, 1.2, 0.9],
             vertical_alignment="center",
         )
         with ecg_col:
@@ -136,11 +136,11 @@ def _render_record_summary(index: int, record: dict) -> None:
                     x=sample_idx.astype(float) / fs,
                     y=signal[sample_idx],
                     mode="lines",
-                    line={"color": "#dce3ec", "width": 1.45},
+                    line={"color": "#dce3ec", "width": 1.55},
                     hovertemplate="%{x:.2f} sn · %{y:.1f} ADC<extra></extra>",
                 ))
                 figure.update_layout(
-                    height=118,
+                    height=132,
                     margin={"l": 2, "r": 2, "t": 3, "b": 3},
                     paper_bgcolor="rgba(0,0,0,0)",
                     plot_bgcolor="#0d1014",
@@ -157,62 +157,60 @@ def _render_record_summary(index: int, record: dict) -> None:
                 st.caption(f"{signal.size:,} örnek · {fs:g} Hz")
             else:
                 st.caption("Bu kayıtta görüntülenebilir EKG örneği bulunmuyor.")
+
         with emotion_col:
             st.markdown("**Duygu**")
-            st.write(emotion)
+            st.markdown(f"### {emotion}")
             bpm = _number(record.get("BPM"))
             if bpm is not None:
-                st.caption(f"{bpm:.0f} BPM")
+                st.caption(f"Nabız · {bpm:.0f} BPM")
 
-        with recommendation_col:
-            st.markdown("**Frekans önerisi ve Spotify kaydı**")
+        tracks = _frequency_catalog(frequency_hz) if frequency_hz else []
+        track = tracks[0] if tracks else {}
+        album = track.get("album") if isinstance(track.get("album"), dict) else {}
+        images = album.get("images") if isinstance(album.get("images"), list) else []
+        image_url = str(images[0].get("url") or "").strip() if images and isinstance(images[0], dict) else ""
+        artists = track.get("artists") if isinstance(track.get("artists"), list) else []
+        artist = ", ".join(
+            str(item.get("name") or "").strip()
+            for item in artists
+            if isinstance(item, dict) and str(item.get("name") or "").strip()
+        ) or "Sanatçı belirtilmedi"
+        title = str(track.get("name") or "Parça adı bulunamadı").strip()
+        album_name = str(album.get("name") or "").strip()
+        external = track.get("external_urls") if isinstance(track.get("external_urls"), dict) else {}
+        spotify_url = str(external.get("spotify") or "").strip()
+        spotify_id = str(track.get("spotify_id") or "").strip()
+        direct_url = spotify_url if spotify_url.startswith("https://open.spotify.com/track/") else ""
+        if not direct_url and spotify_id:
+            direct_url = f"https://open.spotify.com/track/{spotify_id}"
+
+        with frequency_col:
+            st.markdown("**Frekans**")
             if frequency_hz:
-                st.markdown(f"**{recommendation_name} · {frequency_hz} Hz**")
+                st.markdown(f"### {frequency_hz} Hz")
+                st.caption(recommendation_name)
             else:
                 st.markdown(f"**{recommendation_name}**")
-                st.caption("Bu ölçümde kaydedilmiş frekans eşleşmesi yok.")
-
-            tracks = _frequency_catalog(frequency_hz) if frequency_hz else []
-            if not tracks:
-                st.caption(
-                    "Bu frekans için kapak görseli bulunan katalog eşleşmesi alınamadı."
-                    if frequency_hz else
-                    "Spotify parça bilgisi gösterilemiyor."
-                )
+                st.caption("Kayıtlı frekans yok.")
+            if tracks:
+                st.write(f"**{title}**")
+                st.caption(artist)
+                if album_name:
+                    st.caption(f"Albüm: {album_name}")
+                if direct_url:
+                    st.link_button("Spotify'da aç", direct_url, use_container_width=True)
+                elif spotify_url.startswith("https://open.spotify.com/search/"):
+                    st.link_button("Spotify'da ara", spotify_url, use_container_width=True)
             else:
-                track = tracks[0]
-                album = track.get("album") if isinstance(track.get("album"), dict) else {}
-                images = album.get("images") if isinstance(album.get("images"), list) else []
-                image_url = str(images[0].get("url") or "").strip() if images and isinstance(images[0], dict) else ""
-                artists = track.get("artists") if isinstance(track.get("artists"), list) else []
-                artist = ", ".join(
-                    str(item.get("name") or "").strip()
-                    for item in artists
-                    if isinstance(item, dict) and str(item.get("name") or "").strip()
-                ) or "Sanatçı belirtilmedi"
-                title = str(track.get("name") or "Parça adı bulunamadı").strip()
-                album_name = str(album.get("name") or "").strip()
-                info_col, cover_col = st.columns([2.5, 1], vertical_alignment="center")
-                with info_col:
-                    st.write(f"**{title}**")
-                    st.caption(artist)
-                    if album_name:
-                        st.caption(f"Albüm: {album_name}")
-                    external = track.get("external_urls") if isinstance(track.get("external_urls"), dict) else {}
-                    spotify_url = str(external.get("spotify") or "").strip()
-                    spotify_id = str(track.get("spotify_id") or "").strip()
-                    direct_url = spotify_url if spotify_url.startswith("https://open.spotify.com/track/") else ""
-                    if not direct_url and spotify_id:
-                        direct_url = f"https://open.spotify.com/track/{spotify_id}"
-                    if direct_url:
-                        st.link_button("Spotify'da aç", direct_url, use_container_width=True)
-                    elif spotify_url.startswith("https://open.spotify.com/search/"):
-                        st.link_button("Spotify'da ara", spotify_url, use_container_width=True)
-                with cover_col:
-                    if image_url.startswith("https://"):
-                        st.image(image_url, width=92)
-                    else:
-                        st.caption("Kapak görseli yok")
+                st.caption("Spotify eşleşmesi bulunamadı.")
+
+        with cover_col:
+            st.markdown("**Kapak**")
+            if image_url.startswith("https://"):
+                st.image(image_url, width="stretch")
+            else:
+                st.caption("Kapak görseli yok")
 
 
 def _metric_delta(label: str, a: dict, b: dict, key: str, unit: str = "") -> None:
