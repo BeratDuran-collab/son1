@@ -59,7 +59,7 @@ def test_frequency_tracks_only_include_explicit_hz_catalog_matches(monkeypatch):
 
 
 
-def test_itunes_track_fallback_keeps_cover_and_spotify_search_link(monkeypatch):
+def test_itunes_track_fallback_keeps_cover_without_fake_spotify_track_link(monkeypatch):
     from music_personalization import _itunes_track_rows
 
     class FakeResponse:
@@ -81,7 +81,7 @@ def test_itunes_track_fallback_keeps_cover_and_spotify_search_link(monkeypatch):
     assert rows[0]["name"] == "Örnek Şarkı"
     assert rows[0]["artists"][0]["name"] == "Yung Ouzo"
     assert rows[0]["album"]["images"][0]["url"].endswith("600x600bb.jpg")
-    assert rows[0]["external_urls"]["spotify"].startswith("https://open.spotify.com/search/")
+    from music_personalization import _spotify_track_page_url\n    assert _spotify_track_page_url(rows[0]) == ""
 
 
 def test_frequency_tracks_accept_public_catalog_rows_without_spotify_uri(monkeypatch):
@@ -187,3 +187,50 @@ def test_spotify_app_deep_link_targets_exact_track_and_artist():
     assert "track%3A" in uri
     assert "artist%3A" in uri
     assert "Yung%20Ouzo" in uri
+
+
+
+def test_spotify_track_page_url_never_returns_search_link():
+    from music_personalization import _spotify_track_page_url
+
+    assert _spotify_track_page_url({"id": "itunes-42", "external_urls": {
+        "spotify": "https://open.spotify.com/search/Yung%20Ouzo"
+    }}) == ""
+    assert _spotify_track_page_url({"id": "spotify123"}) == "https://open.spotify.com/track/spotify123"
+    assert _spotify_track_page_url({"spotify_id": "spotify456"}) == "https://open.spotify.com/track/spotify456"
+
+
+def test_spotify_match_retries_plain_query_and_accepts_minor_title_variation(monkeypatch):
+    from music_personalization import _spotify_match_track
+
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, query):
+            self.query = query
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            if len(calls) < 2:
+                return {"tracks": {"items": []}}
+            return {"tracks": {"items": [{
+                "id": "spotify123456789",
+                "name": "Ornek Sarki (Remastered)",
+                "artists": [{"name": "Yung Ouzo"}],
+                "external_urls": {"spotify": "https://open.spotify.com/track/spotify123456789"},
+            }]}}
+
+    monkeypatch.setattr("music_personalization._spotify_access_token", lambda *args: "test-token")
+
+    def fake_get(url, params=None, **kwargs):
+        calls.append(params["q"])
+        return FakeResponse(params["q"])
+
+    monkeypatch.setattr("music_personalization.requests.get", fake_get)
+    _spotify_match_track.clear()
+    match = _spotify_match_track("client-id", "client-secret", "Örnek Şarkı", "Yung Ouzo")
+    assert match is not None
+    assert match["id"] == "spotify123456789"
+    assert len(calls) == 3
