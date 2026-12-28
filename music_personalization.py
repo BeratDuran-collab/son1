@@ -252,9 +252,14 @@ def _spotify_match_track(client_id: str, client_secret: str, title: str, artist:
             or score >= 0.78
             for name, score in zip(candidate_artists, artist_scores)
         )
-        # Keep a high title threshold while tolerating punctuation, accents,
-        # featuring text and minor catalog spelling differences.
-        if artist_match and title_score >= 0.84:
+        # Spotify often appends edition labels (Remastered, Radio Edit) to
+        # the same title. Accept normalized containment as well as close scores.
+        title_match = (
+            title_score >= 0.84
+            or wanted_title in candidate_title
+            or candidate_title in wanted_title
+        )
+        if artist_match and title_match:
             ranked.append((title_score * 0.75 + max(artist_scores, default=0) * 0.25, candidate))
     if not ranked:
         return None
