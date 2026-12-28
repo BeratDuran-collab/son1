@@ -5,6 +5,14 @@ import re
 import requests
 import streamlit as st
 
+def _spotify_search_url(query: str) -> str:
+    """Build a populated Spotify web-search URL for an unresolved catalog candidate."""
+    from urllib.parse import quote
+    clean_query = str(query or "").strip()
+    if not clean_query:
+        return ""
+    return "https://open.spotify.com/search/" + quote(clean_query, safe="")
+
 def _itunes_track_rows(query: str) -> list[dict]:
     """Return artwork-backed catalog matches with a Spotify search destination."""
     import re as _re
