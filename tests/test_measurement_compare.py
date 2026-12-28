@@ -43,3 +43,31 @@ def test_signal_handles_missing_or_malformed_samples():
     signal, fs = _signal({"EKG Örnekleri": ["bad", None], "EKG Örnekleme Hz": 0})
     assert signal.size == 0
     assert fs == 0
+
+
+def test_signal_reads_firebase_numeric_dictionary_in_index_order():
+    signal, fs = _signal({
+        "EKG Örnekleri": {"2": 30, "0": 10, "1": 20},
+        "Orijinal Örnekleme Hz": 100,
+        "EKG Kayıt Stride": 2,
+    })
+    assert np.array_equal(signal, np.array([10.0, 20.0, 30.0]))
+    assert fs == 50.0
+
+
+def test_signal_reads_json_encoded_samples():
+    signal, fs = _signal({
+        "EKG Örnekleri": "[1, 2, 3, 4]",
+        "EKG Örnekleme Hz": 100,
+    })
+    assert np.array_equal(signal, np.array([1.0, 2.0, 3.0, 4.0]))
+    assert fs == 100.0
+
+
+def test_signal_supports_alternate_sample_field_and_rate_names():
+    signal, fs = _signal({
+        "ecg_samples": [5, 6, 7],
+        "sample_rate": 250,
+    })
+    assert np.array_equal(signal, np.array([5.0, 6.0, 7.0]))
+    assert fs == 250.0
