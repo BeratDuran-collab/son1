@@ -7,6 +7,8 @@ import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
+from frequency_spotify import _frequency_tracks
+
 
 def _number(value) -> float | None:
     try:
@@ -33,6 +35,133 @@ def _signal(record: dict) -> tuple[np.ndarray, float]:
     fs = _number(record.get("EKG Örnekleme Hz")) or 0.0
     return values, fs
 
+
+
+def _record_frequency(record: dict) -> int | None:
+    """Return the self-report frequency stored with a measurement."""
+    for key in ("Duyguya Göre Deneysel Frekans (Hz)", "Önerilen Frekans (Hz)"):
+        value = _number(record.get(key))
+        if value is not None and 0 < value <= 20000:
+            return int(value)
+    return None
+
+
+def _record_emotion(record: dict) -> str:
+    """Prefer the classifier category; retain the participant's original text."""
+    category = str(record.get("Duygu Kategorisi") or "").strip()
+    report = str(record.get("Katılımcı Duygu Bildirimi") or "").strip()
+    if category and report and category.casefold() not in report.casefold():
+        return f"{category} · “{report[:110]}”"
+    return category or report or "Duygu bildirimi bulunmuyor"
+
+
+def _frequency_catalog(frequency_hz: int) -> list[dict]:
+    """Load a frequency's artwork-backed catalog once per Streamlit session."""
+    cache = st.session_state.setdefault("compare_frequency_catalog", {})
+    if frequency_hz in cache:
+        return cache[frequency_hz]
+    try:
+        client_id = str(st.secrets.get("SPOTIFY_CLIENT_ID", "") or "").strip()
+        client_secret = str(st.secrets.get("SPOTIFY_CLIENT_SECRET", "") or "").strip()
+    except Exception:
+        client_id, client_secret = "", ""
+    try:
+        found, _missing = _frequency_tracks(client_id, client_secret, [frequency_hz])
+        tracks = [item for item in found if isinstance(item, dict)]
+    except Exception:
+        tracks = []
+    cache[frequency_hz] = tracks
+    return tracks
+
+
+def _render_record_summary(index: int, record: dict) -> None:
+    """Show a compact ECG, self-reported emotion, frequency and linked catalog item."""
+    signal, fs = _signal(record)
+    emotion = _record_emotion(record)
+    frequency_hz = _record_frequency(record)
+    record_id = str(record.get("Kayıt ID") or f"{record.get('Sıra', index)}_{index}")
+
+    with st.container(border=True):
+        st.caption(_label(index, record))
+        ecg_col, emotion_col, frequency_col, track_col = st.columns(
+            [2.2, 1.35, 1.15, 2.7],
+            vertical_alignment="center",
+        )
+        with ecg_col:
+            st.markdown("**EKG kaydı**")
+            if signal.size >= 2 and fs > 0:
+                sample_idx = np.linspace(0, signal.size - 1, min(180, signal.size)).astype(int)
+                figure = go.Figure(go.Scatter(
+                    x=sample_idx / fs,
+                    y=signal[sample_idx],
+                    mode="lines",
+                    line={"color": "#dce3ec", "width": 1.35},
+                    hovertemplate="%{x:.2f} sn · %{y:.1f} ADC<extra></extra>",
+                ))
+                figure.update_layout(
+                    height=112,
+                    margin={"l": 2, "r": 2, "t": 2, "b": 2},
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="#0d1014",
+                    showlegend=False,
+                    xaxis={"visible": False, "fixedrange": True},
+                    yaxis={"visible": False, "fixedrange": True},
+                )
+                st.plotly_chart(
+                    figure,
+                    width="stretch",
+                    config={"displayModeBar": False, "responsive": True},
+                    key=f"compare_record_ecg_{record_id}",
+                )
+            else:
+                st.caption("Bu kayıtta EKG örneği yok.")
+        with emotion_col:
+            st.markdown("**Bildirilen duygu**")
+            st.write(emotion)
+            bpm = _number(record.get("BPM"))
+            if bpm is not None:
+                st.caption(f"{bpm:.0f} BPM")
+        with frequency_col:
+            st.markdown("**Önerilen frekans**")
+            st.markdown(f"**{frequency_hz} Hz**" if frequency_hz else "—")
+            if not frequency_hz:
+                st.caption("Kayıtlı eşleşme yok")
+        with track_col:
+            st.markdown("**Spotify eşleşmesi**")
+            tracks = _frequency_catalog(frequency_hz) if frequency_hz else []
+            if not tracks:
+                st.caption("Bu frekans için albüm kapağı bulunan katalog eşleşmesi bulunamadı.")
+            else:
+                track = tracks[0]
+                album = track.get("album") if isinstance(track.get("album"), dict) else {}
+                images = album.get("images") if isinstance(album.get("images"), list) else []
+                image_url = str(images[0].get("url") or "") if images and isinstance(images[0], dict) else ""
+                artists = track.get("artists") if isinstance(track.get("artists"), list) else []
+                artist = ", ".join(
+                    str(item.get("name") or "").strip()
+                    for item in artists
+                    if isinstance(item, dict) and str(item.get("name") or "").strip()
+                ) or "Sanatçı belirtilmedi"
+                title = str(track.get("name") or "Parça adı bulunamadı")
+                info_col, cover_col = st.columns([2.2, 1], vertical_alignment="center")
+                with info_col:
+                    st.write(f"**{title}**")
+                    st.caption(artist)
+                    external = track.get("external_urls") if isinstance(track.get("external_urls"), dict) else {}
+                    spotify_url = str(external.get("spotify") or "").strip()
+                    spotify_id = str(track.get("spotify_id") or "").strip()
+                    direct_url = spotify_url if spotify_url.startswith("https://open.spotify.com/track/") else ""
+                    if not direct_url and spotify_id:
+                        direct_url = f"https://open.spotify.com/track/{spotify_id}"
+                    if direct_url:
+                        st.link_button("Spotify'da aç", direct_url, use_container_width=True)
+                    elif spotify_url.startswith("https://open.spotify.com/search/"):
+                        st.link_button("Spotify'da ara", spotify_url, use_container_width=True)
+                with cover_col:
+                    if image_url.startswith("https://"):
+                        st.image(image_url, width=88)
+                    else:
+                        st.caption("Kapak yok")
 
 def _metric_delta(label: str, a: dict, b: dict, key: str, unit: str = "") -> None:
     value_a = _number(a.get(key))
@@ -151,6 +280,14 @@ def render() -> None:
         )
     else:
         st.caption("Bilimsel karşılaştırma için ölçümlerin benzer koşullarda alınması; dinlenme, hareket, uyaran ve kayıt süresinin not edilmesi önemlidir.")
+
+    st.markdown("### EKG · Duygu · Frekans eşleşmeleri")
+    st.caption(
+        "Her satırda kayıtlı EKG dalga formu, katılımcının bildirdiği duygu, "
+        "bu bildirimle eşleştirilen frekans ve katalogdaki Spotify parça bilgisi birlikte gösterilir."
+    )
+    for summary_index, summary_record in enumerate(records):
+        _render_record_summary(summary_index, summary_record)
 
     st.markdown("### Kayıt bilgileri")
     info_a, info_b = st.columns(2)
