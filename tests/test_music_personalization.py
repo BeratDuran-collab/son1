@@ -320,3 +320,42 @@ def test_spotify_match_retries_plain_query_and_accepts_minor_title_variation(mon
     assert match is not None
     assert match["id"] == "spotify123456789"
     assert len(calls) == 3
+
+
+def test_personalized_recommendations_fall_back_to_plain_artist_name(monkeypatch):
+    from music_personalization import _collect_personalized_tracks
+
+    calls = []
+
+    def fake_collect(queries, client_id, client_secret, excluded, target_duration_ms):
+        calls.append(list(queries))
+        if queries == ["Yung Ouzo"]:
+            return [{"id": "itunes-42", "name": "Örnek Şarkı",
+                     "artists": [{"name": "Yung Ouzo"}]}]
+        return []
+
+    monkeypatch.setattr("music_personalization._collect_tracks", fake_collect)
+    rows = _collect_personalized_tracks(
+        ["Yung Ouzo"], ['artist:"Yung Ouzo"'], ["genre:indie"], "", ""
+    )
+
+    assert len(rows) == 1
+    assert rows[0]["name"] == "Örnek Şarkı"
+    assert calls[0] == ['artist:"Yung Ouzo"']
+    assert calls[1] == ["Yung Ouzo"]
+
+
+def test_personalized_recommendations_do_not_require_heart_history(monkeypatch):
+    from music_personalization import _collect_personalized_tracks
+
+    monkeypatch.setattr(
+        "music_personalization._collect_tracks",
+        lambda queries, *args: [
+            {"id": "spotify123456789", "name": "Örnek Şarkı",
+             "artists": [{"name": "Yung Ouzo"}]}
+        ],
+    )
+    rows = _collect_personalized_tracks(
+        ["Yung Ouzo"], [], ["genre:indie"], "", ""
+    )
+    assert rows
