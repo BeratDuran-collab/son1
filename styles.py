@@ -1074,6 +1074,42 @@ CSS = CSS.replace("</style>", r"""
  }
 }
 
+
+/* FINAL OVERRIDE: compacta la navegación superior también en móvil. */
+.st-key-sn-topnav{
+  margin:4px 0 10px!important;
+  padding:5px 9px!important;
+  border-radius:9999px!important;
+}
+.st-key-sn-topnav [data-testid="stHorizontalBlock"]{
+  gap:5px!important;
+  align-items:center!important;
+}
+.st-key-sn-topnav [data-testid="stHorizontalBlock"]>[data-testid="column"]{
+  min-width:0!important;
+  flex:1 1 0!important;
+}
+.st-key-sn-topnav .stButton>button{
+  min-height:24px!important;
+  height:24px!important;
+  padding:3px 5px!important;
+  font-size:9px!important;
+  line-height:1!important;
+  white-space:nowrap!important;
+  border-radius:999px!important;
+}
+@media(max-width:600px){
+  .st-key-sn-topnav{padding:4px 6px!important;margin:3px 0 9px!important}
+  .st-key-sn-topnav [data-testid="stHorizontalBlock"]{gap:3px!important}
+  .st-key-sn-topnav [data-testid="stHorizontalBlock"]>[data-testid="column"]{
+    min-width:0!important;flex:1 1 0!important;width:0!important;
+  }
+  .st-key-sn-topnav .stButton>button{
+    min-height:22px!important;height:22px!important;
+    padding:2px 3px!important;font-size:8px!important;
+    letter-spacing:-.02em!important;
+  }
+}
 </style>""")
 
 
