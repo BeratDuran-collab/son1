@@ -359,3 +359,21 @@ def test_personalized_recommendations_do_not_require_heart_history(monkeypatch):
         ["Yung Ouzo"], [], ["genre:indie"], "", ""
     )
     assert rows
+
+
+def test_track_collection_checks_more_than_twelve_selected_artist_queries(monkeypatch):
+    from music_personalization import _collect_tracks
+
+    searched = []
+
+    def fake_search(client_id, client_secret, query):
+        searched.append(query)
+        return [{"id": f"track-{len(searched)}", "name": "Song",
+                 "artists": [{"name": query}]}]
+
+    monkeypatch.setattr("music_personalization._track_search", fake_search)
+    queries = [f'artist:"Artist {index}"' for index in range(15)]
+    rows = _collect_tracks(queries, "", "", [], 0)
+
+    assert searched == queries
+    assert len(rows) == 15
