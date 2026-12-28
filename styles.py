@@ -1160,6 +1160,81 @@ section[data-testid="stMain"],
 # TEMA UYGULAMA
 # ---------------------------------------------------------
 
+
+# Son navigasyon cilasi: yalnızca oval ana kapsül ekrana sabitlenir.
+CSS = CSS.replace("</style>", r"""
+/* Kompakt, ekranda sabit kalan tek parça üst navigasyon */
+.st-key-sn-topnav{
+ position:fixed!important;
+ top:9px!important;
+ left:50%!important;
+ right:auto!important;
+ transform:translateX(-50%)!important;
+ z-index:10000!important;
+ width:min(760px,calc(100vw - 28px))!important;
+ max-width:760px!important;
+ margin:0!important;
+ padding:5px 9px!important;
+ border-radius:9999px!important;
+ background:linear-gradient(112deg,rgba(255,255,255,.13),transparent 30%,rgba(255,255,255,.045) 72%,rgba(255,255,255,.10)),linear-gradient(150deg,rgba(39,43,49,.94),rgba(8,10,12,.96) 55%,rgba(27,30,35,.94))!important;
+ border:1px solid rgba(222,231,241,.28)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.20),0 9px 28px rgba(0,0,0,.48)!important;
+ -webkit-backdrop-filter:blur(20px) saturate(130%)!important;
+ backdrop-filter:blur(20px) saturate(130%)!important;
+}
+.st-key-sn-topnav:before{pointer-events:none!important}
+.st-key-sn-topnav [data-testid="stHorizontalBlock"]{
+ gap:6px!important;
+ align-items:center!important;
+}
+.st-key-sn-topnav .stButton>button{
+ min-height:30px!important;
+ height:30px!important;
+ padding:4px 10px!important;
+ font-size:10px!important;
+ letter-spacing:.025em!important;
+ border-radius:9999px!important;
+}
+.st-key-sn-topnav .stButton>button[kind="primary"],
+.st-key-sn-topnav .stButton>button[data-testid="stBaseButton-primary"]{
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.92),inset 0 -5px 9px rgba(18,23,29,.15),0 3px 11px rgba(0,0,0,.28)!important;
+}
+[data-testid="stMainBlockContainer"],.main .block-container{
+ padding-top:4.6rem!important;
+}
+@media(max-width:900px){
+ .st-key-sn-topnav{
+  top:7px!important;
+  width:calc(100vw - 20px)!important;
+  padding:4px 6px!important;
+ }
+ .st-key-sn-topnav [data-testid="stHorizontalBlock"]{
+  gap:4px!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  flex-wrap:nowrap!important;
+  scrollbar-width:none!important;
+ }
+ .st-key-sn-topnav [data-testid="stHorizontalBlock"]::-webkit-scrollbar{display:none!important}
+ .st-key-sn-topnav [data-testid="stHorizontalBlock"]>[data-testid="column"]{
+  flex:1 0 auto!important;
+  min-width:0!important;
+ }
+ .st-key-sn-topnav .stButton>button{
+  min-height:29px!important;
+  height:29px!important;
+  padding:4px 7px!important;
+  font-size:9px!important;
+ }
+ [data-testid="stMainBlockContainer"],.main .block-container{padding-top:4.35rem!important}
+}
+@media(max-width:480px){
+ .st-key-sn-topnav{width:calc(100vw - 14px)!important;padding:4px!important}
+ .st-key-sn-topnav [data-testid="stHorizontalBlock"]{gap:3px!important}
+ .st-key-sn-topnav .stButton>button{padding:4px 5px!important;font-size:8px!important}
+}
+</style>""")
+
 def apply_theme():
     st.markdown(
         CSS,
