@@ -467,6 +467,54 @@ def _collect_tracks(queries: list[str], client_id: str, client_secret: str, excl
     return candidates
 
 
+
+def _collect_personalized_tracks(
+    artist_names: list[str],
+    preferred_queries: list[str],
+    mood_queries: list[str],
+    client_id: str,
+    client_secret: str,
+) -> list[dict]:
+    """Try structured preferences first, then plain artist names, then mood fallback.
+
+    The heart-history panel is informational; song retrieval must work without
+    any BPM/RMSSD records.
+    """
+    groups = []
+    structured = list(dict.fromkeys(
+        [f'artist:"{_query_text(name)}"' for name in artist_names if _query_text(name)]
+        + [str(query).strip() for query in preferred_queries if str(query).strip()]
+    ))
+    plain_artists = list(dict.fromkeys(
+        _query_text(name) for name in artist_names if _query_text(name)
+    ))
+    for group in (structured, plain_artists, mood_queries):
+        if group and group not in groups:
+            groups.append(group)
+
+    gathered = []
+    seen = set()
+    for queries in groups:
+        try:
+            rows = _collect_tracks(queries, client_id, client_secret, [], 0)
+        except Exception:
+            # A failed query group must not prevent the next fallback group.
+            continue
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            track_id = str(row.get("spotify_id") or row.get("id") or "").strip()
+            if not track_id or track_id in seen:
+                continue
+            seen.add(track_id)
+            gathered.append(row)
+            if len(gathered) >= 24:
+                return gathered[:24]
+        if gathered:
+            return gathered[:24]
+    return gathered[:24]
+
+
 def _num(value) -> float | None:
     try:
         result = float(value)
@@ -731,19 +779,20 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
                 str(st.session_state.get("sn_music_custom_terms") or ""),
                 str(st.session_state.get("zeta_self_report_text") or ""),
             )
-            artist_queries = [f'artist:"{_query_text(name)}"' for name in artist_names if _query_text(name)]
-            queries = list(dict.fromkeys(artist_queries + preferred))
             with st.spinner("Seçtiğin sanatçı ve müzik tercihlerine uygun şarkılar aranıyor…"):
-                gathered = _collect_tracks(queries, client_id, client_secret, [], 0)
-                if not gathered:
-                    gathered = _collect_tracks(mood, client_id, client_secret, [], 0)
+                gathered = _collect_personalized_tracks(
+                    artist_names, preferred, mood, client_id, client_secret
+                )
             st.session_state["sn_music_recommended_tracks"] = gathered[:24]
             st.session_state["sn_music_recommendation_error"] = ""
-        except (requests.RequestException, TypeError, ValueError):
+            st.session_state["sn_music_recommendation_attempted"] = True
+        except Exception:
             st.session_state["sn_music_recommendation_error"] = (
-                "Müzik kataloğuna şu anda ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin."
+                "Müzik önerisi oluşturulurken katalog bağlantısında beklenmeyen bir hata oluştu. "
+                "Biraz sonra yeniden deneyin."
             )
             st.session_state["sn_music_recommended_tracks"] = []
+            st.session_state["sn_music_recommendation_attempted"] = True
         st.rerun()
 
     recommendation_error = st.session_state.get("sn_music_recommendation_error")
