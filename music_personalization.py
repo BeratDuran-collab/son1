@@ -451,7 +451,7 @@ def _collect_tracks(queries: list[str], client_id: str, client_secret: str, excl
     """Collect displayable catalog tracks without requiring Spotify track URIs."""
     candidates, seen = [], set()
     blocked = {str(name).strip().casefold() for name in excluded if str(name).strip()}
-    for query in queries[:12]:
+    for query in queries:
         for row in _track_search(client_id, client_secret, query):
             if not isinstance(row, dict):
                 continue
