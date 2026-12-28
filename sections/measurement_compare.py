@@ -27,13 +27,48 @@ def _label(index: int, record: dict) -> str:
 
 
 def _signal(record: dict) -> tuple[np.ndarray, float]:
+    """Firebase/JSON kayıt biçimlerini destekleyerek saklanan EKG'yi çözer."""
+    values = record.get("EKG Örnekleri")
+    if values is None:
+        for key in ("ekg_samples", "ecg_samples", "samples", "values", "data"):
+            if record.get(key) is not None:
+                values = record.get(key)
+                break
+
+    if isinstance(values, str):
+        import json
+        try:
+            values = json.loads(values)
+        except (TypeError, ValueError):
+            values = [part.strip() for part in values.replace(";", ",").split(",") if part.strip()]
+
+    if isinstance(values, dict):
+        try:
+            values = [value for _, value in sorted(
+                values.items(),
+                key=lambda item: int(item[0]) if str(item[0]).isdigit() else 10**18,
+            )]
+        except (TypeError, ValueError):
+            values = list(values.values())
+
     try:
-        values = np.asarray(record.get("EKG Örnekleri", []), dtype=float).reshape(-1)
-    except (TypeError, ValueError):
-        return np.asarray([], dtype=float), 0.0
-    values = values[np.isfinite(values)]
-    fs = _number(record.get("EKG Örnekleme Hz")) or 0.0
-    return values, fs
+        signal = np.asarray(values if values is not None else [], dtype=np.float64).reshape(-1)
+    except (TypeError, ValueError, OverflowError):
+        signal = np.asarray([], dtype=np.float64)
+    if signal.size:
+        signal = signal[np.isfinite(signal)]
+
+    fs = _number(record.get("EKG Örnekleme Hz"))
+    if fs is None or fs <= 0:
+        original_fs = _number(record.get("Orijinal Örnekleme Hz"))
+        stride = _number(record.get("EKG Kayıt Stride")) or 1.0
+        fs = original_fs / max(1.0, stride) if original_fs and original_fs > 0 else 0.0
+    if fs is None or fs <= 0:
+        for key in ("ekg_sample_rate", "sample_rate", "fs"):
+            fs = _number(record.get(key))
+            if fs and fs > 0:
+                break
+    return signal, float(fs or 0.0)
 
 
 
@@ -75,32 +110,38 @@ def _frequency_catalog(frequency_hz: int) -> list[dict]:
 
 
 def _render_record_summary(index: int, record: dict) -> None:
-    """Show a compact ECG, self-reported emotion, frequency and linked catalog item."""
+    """Tek satırda küçük EKG, duygu bildirimi ve frekans/Spotify eşleşmesini gösterir."""
     signal, fs = _signal(record)
     emotion = _record_emotion(record)
     frequency_hz = _record_frequency(record)
     record_id = str(record.get("Kayıt ID") or f"{record.get('Sıra', index)}_{index}")
+    recommendation_name = str(
+        record.get("Durum Etiketi")
+        or record.get("Frekans Deney Kategorisi")
+        or record.get("Duygu Kategorisi")
+        or "Deneysel frekans önerisi"
+    ).strip()
 
     with st.container(border=True):
         st.caption(_label(index, record))
-        ecg_col, emotion_col, frequency_col, track_col = st.columns(
-            [2.2, 1.35, 1.15, 2.7],
+        ecg_col, emotion_col, recommendation_col = st.columns(
+            [1.55, 1.15, 2.7],
             vertical_alignment="center",
         )
         with ecg_col:
-            st.markdown("**EKG kaydı**")
+            st.markdown("**EKG grafiği**")
             if signal.size >= 2 and fs > 0:
-                sample_idx = np.linspace(0, signal.size - 1, min(180, signal.size)).astype(int)
-                figure = go.Figure(go.Scatter(
-                    x=sample_idx / fs,
+                sample_idx = np.linspace(0, signal.size - 1, min(240, signal.size)).astype(int)
+                figure = go.Figure(go.Scattergl(
+                    x=sample_idx.astype(float) / fs,
                     y=signal[sample_idx],
                     mode="lines",
-                    line={"color": "#dce3ec", "width": 1.35},
+                    line={"color": "#dce3ec", "width": 1.45},
                     hovertemplate="%{x:.2f} sn · %{y:.1f} ADC<extra></extra>",
                 ))
                 figure.update_layout(
-                    height=112,
-                    margin={"l": 2, "r": 2, "t": 2, "b": 2},
+                    height=118,
+                    margin={"l": 2, "r": 2, "t": 3, "b": 3},
                     paper_bgcolor="rgba(0,0,0,0)",
                     plot_bgcolor="#0d1014",
                     showlegend=False,
@@ -113,40 +154,50 @@ def _render_record_summary(index: int, record: dict) -> None:
                     config={"displayModeBar": False, "responsive": True},
                     key=f"compare_record_ecg_{record_id}",
                 )
+                st.caption(f"{signal.size:,} örnek · {fs:g} Hz")
             else:
-                st.caption("Bu kayıtta EKG örneği yok.")
+                st.caption("Bu kayıtta görüntülenebilir EKG örneği bulunmuyor.")
         with emotion_col:
-            st.markdown("**Bildirilen duygu**")
+            st.markdown("**Duygu**")
             st.write(emotion)
             bpm = _number(record.get("BPM"))
             if bpm is not None:
                 st.caption(f"{bpm:.0f} BPM")
-        with frequency_col:
-            st.markdown("**Önerilen frekans**")
-            st.markdown(f"**{frequency_hz} Hz**" if frequency_hz else "—")
-            if not frequency_hz:
-                st.caption("Kayıtlı eşleşme yok")
-        with track_col:
-            st.markdown("**Spotify eşleşmesi**")
+
+        with recommendation_col:
+            st.markdown("**Frekans önerisi ve Spotify kaydı**")
+            if frequency_hz:
+                st.markdown(f"**{recommendation_name} · {frequency_hz} Hz**")
+            else:
+                st.markdown(f"**{recommendation_name}**")
+                st.caption("Bu ölçümde kaydedilmiş frekans eşleşmesi yok.")
+
             tracks = _frequency_catalog(frequency_hz) if frequency_hz else []
             if not tracks:
-                st.caption("Bu frekans için albüm kapağı bulunan katalog eşleşmesi bulunamadı.")
+                st.caption(
+                    "Bu frekans için kapak görseli bulunan katalog eşleşmesi alınamadı."
+                    if frequency_hz else
+                    "Spotify parça bilgisi gösterilemiyor."
+                )
             else:
                 track = tracks[0]
                 album = track.get("album") if isinstance(track.get("album"), dict) else {}
                 images = album.get("images") if isinstance(album.get("images"), list) else []
-                image_url = str(images[0].get("url") or "") if images and isinstance(images[0], dict) else ""
+                image_url = str(images[0].get("url") or "").strip() if images and isinstance(images[0], dict) else ""
                 artists = track.get("artists") if isinstance(track.get("artists"), list) else []
                 artist = ", ".join(
                     str(item.get("name") or "").strip()
                     for item in artists
                     if isinstance(item, dict) and str(item.get("name") or "").strip()
                 ) or "Sanatçı belirtilmedi"
-                title = str(track.get("name") or "Parça adı bulunamadı")
-                info_col, cover_col = st.columns([2.2, 1], vertical_alignment="center")
+                title = str(track.get("name") or "Parça adı bulunamadı").strip()
+                album_name = str(album.get("name") or "").strip()
+                info_col, cover_col = st.columns([2.5, 1], vertical_alignment="center")
                 with info_col:
                     st.write(f"**{title}**")
                     st.caption(artist)
+                    if album_name:
+                        st.caption(f"Albüm: {album_name}")
                     external = track.get("external_urls") if isinstance(track.get("external_urls"), dict) else {}
                     spotify_url = str(external.get("spotify") or "").strip()
                     spotify_id = str(track.get("spotify_id") or "").strip()
@@ -159,9 +210,10 @@ def _render_record_summary(index: int, record: dict) -> None:
                         st.link_button("Spotify'da ara", spotify_url, use_container_width=True)
                 with cover_col:
                     if image_url.startswith("https://"):
-                        st.image(image_url, width=88)
+                        st.image(image_url, width=92)
                     else:
-                        st.caption("Kapak yok")
+                        st.caption("Kapak görseli yok")
+
 
 def _metric_delta(label: str, a: dict, b: dict, key: str, unit: str = "") -> None:
     value_a = _number(a.get(key))
