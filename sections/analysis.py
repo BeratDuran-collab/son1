@@ -742,7 +742,7 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None, user: dict |
             "Bu alan destekleyici bir deneysel öneri sunar, tanı veya tedavi değildir."
         )
 
-        # Duygu bildirimi ve kişisel müzik aynı ana kartta sunulur.
+        # Duygu bildirimiyle eşleşen frekans kaydı Spotify'da sunulur.
         render_frequency_spotify_panel()
 
 
