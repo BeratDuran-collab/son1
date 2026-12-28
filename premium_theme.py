@@ -221,14 +221,6 @@ a,[data-testid="stMarkdownContainer"] a{color:#c5cbd2}
 .sn-frequency-readout p{position:relative;margin:4px 0 0!important;color:#c3c9d0!important;font-size:.84rem!important;line-height:1.55!important}
 .sn-phase-status b{position:relative;display:block;margin:3px 0;font-family:'Cormorant Garamond',Georgia,serif!important;font-size:1.7rem!important;font-weight:400!important;color:#e6e9ed!important}
 .sn-phase-status small{position:relative;display:block;color:#9da5af!important;font-size:.78rem!important;line-height:1.5!important}
-/* Yeni Spotify bileşeni de arşivdeki nötr krom ve Cormorant Garamond tipografisine uyar. */
-.st-key-sn-spotify-panel{margin-top:1rem;padding:.15rem 0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
-.st-key-sn-spotify-panel h4,.st-key-sn-spotify-panel h3{color:#e9ecef!important;font-family:'Cormorant Garamond',Georgia,serif!important;font-style:normal!important;font-weight:400!important;letter-spacing:.04em!important}
-.st-key-sn-spotify-panel p,.st-key-sn-spotify-panel label,.st-key-sn-spotify-panel [data-testid="stCaptionContainer"]{color:#c3c9d0!important}
-.st-key-sn-spotify-panel [data-testid="stBaseButton-secondary"],.st-key-sn-spotify-panel [data-testid="stFormSubmitButton"] button,.st-key-sn-spotify-panel [data-testid="stBaseButton-primary"],.st-key-sn-spotify-panel [data-testid="stLinkButton"] a{background:linear-gradient(150deg,#eceff2 0%,#c3c8ce 22%,#8e949d 48%,#b9bec6 70%,#7b828b 100%)!important;color:#0c0e11!important;border:1px solid #f4f6f8!important;box-shadow:inset 0 1px 0 #fff,0 5px 16px rgba(0,0,0,.58)!important;font-family:'Cormorant Garamond',Arial,sans-serif!important;font-style:normal!important;font-weight:500!important}
-.st-key-sn-spotify-panel input,.st-key-sn-spotify-panel textarea,.st-key-sn-spotify-panel [data-baseweb="select"]>div{background:linear-gradient(160deg,#1d2024,#0f1113)!important;border-color:#565e68!important;color:#eceff2!important}
-.st-key-sn-spotify-panel [data-testid="stExpander"],.st-key-sn-spotify-panel [data-testid="stAlert"]{background:linear-gradient(160deg,#1b1e22,#0f1113)!important;border:1px solid #555e68!important;box-shadow:none!important}
-.st-key-sn-spotify-panel [data-testid="stMarkdownContainer"] *,.st-key-sn-spotify-panel button{font-family:'Cormorant Garamond',Arial,sans-serif!important;font-style:normal!important}
 [data-testid="stSidebar"] [data-testid="stImage"] img{
  background:transparent!important;mix-blend-mode:screen;
  filter:drop-shadow(0 0 9px rgba(190,198,208,.12));object-fit:contain;
