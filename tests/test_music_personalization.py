@@ -169,6 +169,44 @@ def test_track_search_uses_spotify_catalog_directly_for_every_result(monkeypatch
     assert all(row["external_urls"]["spotify"].startswith("https://open.spotify.com/track/") for row in result)
 
 
+def test_track_search_uses_public_catalog_when_spotify_returns_no_results(monkeypatch):
+    from music_personalization import _track_search
+
+    monkeypatch.setattr("music_personalization._spotify_access_token", lambda *args: "test-token")
+
+    class EmptySpotifyResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"tracks": {"items": []}}
+
+    class ItunesResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"results": [{
+                "trackId": 42,
+                "trackName": "Örnek Şarkı",
+                "artistName": "Yung Ouzo",
+                "collectionName": "Örnek Albüm",
+                "artworkUrl100": "https://example.test/100x100bb.jpg",
+            }]}
+
+    monkeypatch.setattr("music_personalization.requests.get", lambda url, **kwargs:
+                        EmptySpotifyResponse() if "api.spotify.com" in url else ItunesResponse())
+    monkeypatch.setattr("music_personalization._spotify_match_track", lambda *args: None)
+    _track_search.clear()
+    rows = _track_search("client-id", "client-secret", 'artist:"Yung Ouzo"')
+
+    assert len(rows) == 1
+    assert rows[0]["name"] == "Örnek Şarkı"
+    assert rows[0]["catalog_source"] == "public_catalog"
+    assert rows[0]["spotify_search_uri"].startswith("spotify:search:")
+    assert "Yung%20Ouzo" in rows[0]["spotify_search_uri"]
+
+
 def test_track_search_retries_clean_query_without_spotify_field_filters(monkeypatch):
     from music_personalization import _track_search
 
