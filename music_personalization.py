@@ -280,6 +280,15 @@ def _spotify_track_page_url(track: dict) -> str:
         return f"https://open.spotify.com/track/{track_id}"
     return ""
 
+def _spotify_track_open_uri(track: dict) -> str:
+    """Return Spotify's native track URI so Android opens the exact song, not Search."""
+    if not isinstance(track, dict):
+        return ""
+    track_id = str(track.get("spotify_id") or track.get("id") or "").strip()
+    if track_id.startswith("itunes-") or not re.fullmatch(r"[A-Za-z0-9]{10,}", track_id):
+        return ""
+    return f"spotify:track:{track_id}"
+
 
 @st.cache_data(ttl=300, show_spinner=False)
 def _track_search(client_id: str, client_secret: str, query: str) -> list[dict]:
@@ -525,7 +534,7 @@ def _spotify_track_card(track: dict, key: str) -> None:
     artist_label = ", ".join(artist_names) or "Bilinmeyen sanatçı"
     title = str(track.get("name") or "Bilinmeyen parça")
     track_id = str(track.get("spotify_id") or track.get("id") or "").strip()
-    url = _spotify_track_page_url(track)
+    url = _spotify_track_open_uri(track)
     image_col, detail_col, action_col = st.columns([0.82, 3.5, 1.55], vertical_alignment="center")
     with image_col:
         if image_url:
