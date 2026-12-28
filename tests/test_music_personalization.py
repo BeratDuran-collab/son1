@@ -169,6 +169,43 @@ def test_track_search_uses_spotify_catalog_directly_for_every_result(monkeypatch
     assert all(row["external_urls"]["spotify"].startswith("https://open.spotify.com/track/") for row in result)
 
 
+def test_track_search_retries_clean_query_without_spotify_field_filters(monkeypatch):
+    from music_personalization import _track_search
+
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, query):
+            self.query = query
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            if self.query == 'artist:"Yung Ouzo"':
+                return {"tracks": {"items": []}}
+            return {"tracks": {"items": [{
+                "id": "spotify12345678901234567890",
+                "name": "Örnek Şarkı",
+                "artists": [{"name": "Yung Ouzo"}],
+                "external_urls": {"spotify": "https://open.spotify.com/track/spotify12345678901234567890"},
+                "album": {"images": []},
+            }]}}
+
+    monkeypatch.setattr("music_personalization._spotify_access_token", lambda *args: "test-token")
+
+    def fake_get(url, params=None, **kwargs):
+        calls.append(params["q"])
+        return FakeResponse(params["q"])
+
+    monkeypatch.setattr("music_personalization.requests.get", fake_get)
+    _track_search.clear()
+    rows = _track_search("client-id", "client-secret", 'artist:"Yung Ouzo"')
+    assert len(rows) == 1
+    assert calls[0] == 'artist:"Yung Ouzo"'
+    assert calls[1] == "Yung Ouzo"
+
+
 def test_spotify_match_rejects_same_title_from_different_artist(monkeypatch):
     from music_personalization import _spotify_match_track
 
