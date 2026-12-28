@@ -1670,4 +1670,62 @@ section[data-testid="stMain"]{
   .st-key-sn-topnav .stButton>button:after{animation:none!important}
   .main .block-container{animation:none!important}
 }
+/* ---------- SON DÜZELTME: NAVİGASYONU GERÇEKTEN SABİTLE ---------- */
+.st-key-sn-topnav{
+ position:fixed!important;
+ top:10px!important;
+ left:50%!important;
+ right:auto!important;
+ transform:translateX(-50%)!important;
+ width:min(760px,calc(100vw - 28px))!important;
+ max-width:calc(100vw - 28px)!important;
+ margin:0!important;
+ z-index:100000!important;
+ padding:7px 10px!important;
+ border-radius:9999px!important;
+}
+.st-key-sn-topnav [data-testid="stHorizontalBlock"]{
+ flex-wrap:nowrap!important;
+ overflow:visible!important;
+}
+.st-key-sn-topnav [data-testid="stHorizontalBlock"]>[data-testid="column"]{
+ min-width:0!important;
+ flex:1 1 0!important;
+ width:auto!important;
+}
+.st-key-sn-topnav .stButton>button{
+ min-height:32px!important;
+ height:32px!important;
+ padding:5px 8px!important;
+ font-size:clamp(9px,.82vw,11px)!important;
+ white-space:nowrap!important;
+}
+[data-testid="stMainBlockContainer"],.main .block-container{
+ padding-top:5.25rem!important;
+}
+@media(max-width:600px){
+ .st-key-sn-topnav{
+  top:7px!important;
+  width:calc(100vw - 18px)!important;
+  max-width:calc(100vw - 18px)!important;
+  padding:6px 7px!important;
+ }
+ .st-key-sn-topnav [data-testid="stHorizontalBlock"]{
+  gap:3px!important;
+ }
+ .st-key-sn-topnav [data-testid="stHorizontalBlock"]>[data-testid="column"]{
+  min-width:0!important;
+  flex:1 1 0!important;
+ }
+ .st-key-sn-topnav .stButton>button{
+  min-height:29px!important;
+  height:29px!important;
+  padding:4px 3px!important;
+  font-size:clamp(8px,2.15vw,10px)!important;
+ }
+ [data-testid="stMainBlockContainer"],.main .block-container{
+  padding-top:4.6rem!important;
+ }
+}
+/* Sabit kapsülün yalnız kendisi viewport'a sabitlenir; banner ve sayfa akışta kalır. */
 </style>""")
