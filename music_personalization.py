@@ -335,8 +335,8 @@ def _track_search(client_id: str, client_secret: str, query: str) -> list[dict]:
             # If Spotify is temporarily unavailable, continue with public metadata.
             pass
 
-    # Public metadata remains a display-only fallback. Do not invent Spotify links.
-    return _itunes_track_rows(query)
+    # Never display an unmatched catalogue row as a Spotify recommendation.
+    return []
 
 def _query_text(text: str) -> str:
     return " ".join(str(text or "").replace('"', " ").replace("\\", " ").split())[:80]
