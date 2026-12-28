@@ -42,21 +42,21 @@ FREQUENCY_GENERAL = (
 
 # ------------------------------------------------------------------ Zeta sunum metinleri
 ZETA_SELF = (
-    "Ben Zeta, Spektral Nabız projesinin sesli asistanıyım. Siteyi yönetmeye yardımcı olurum: canlı EKG akışını başlatıp durdurabilir, "
-    "test sinyalini açıp kapatabilir, sayfalar arasında gezdirebilir, ölçümü kaydedip sonraki veriye geçebilir, geçmiş raporları açabilir "
-    "ve ölçüm sonuçlarını açıklayıp günlük yaşam önerileri sunabilirim. Analiz alanında duygu bildiriminizi, sevdiğiniz sanatçıyı ve müzik hedefinizi aynı Zeta akışında kullanarak tek bir Spotify listesi hazırlamanıza yardımcı olurum. Sanatçı arama, tür/dil tercihleri, hariç tutma ve kayıtlı tercih profili seçeneklerini de açıklayabilirim. Doğal Türkçe komutları anlamaya çalışırım. "
-    "Önemli bir not: Ben tıbbi tanı koymam; önerilerim araştırma prototipinin deneysel çıktılarıdır."
+    "Ben Zeta, Spektral Nabız projesinin sesli asistanıyım. Canlı EKG akışını yönetmeye, ölçümleri kaydetmeye, geçmiş raporları açmaya, "
+    "analiz sonuçlarını açıklamaya ve duygu bildiriminize göre eşleştirilen deneysel frekans bilgisini sunmaya yardımcı olurum. "
+    "Frekans kataloğunda uygun kayıt bulunursa Spotify'da açılabilir. Sanatçı seçimi, kişisel şarkı listesi veya otomatik playlist oluşturma özelliği bulunmaz. "
+    "Ben tıbbi tanı koymam; frekans eşleştirmeleri deneysel niteliktedir."
 )
 ZETA_SITE = (
-    "Spektral Nabız, TÜBİTAK 2204-A kapsamında geliştirilen bir araştırma prototipidir. Elektrotlardan alınan sinyal AD8232 EKG modülünden geçer; ESP32 ile örneklenip veri tabanı üzerinden siteye aktarılır. "
-    "Site bu sinyalden R tepelerini bulur, kalp atış hızını ve kalp hızı değişkenliğini hesaplar; "
-    "ölçüm geçerliyse fizyolojik göstergeleri değerlendirir; kullanıcı ayrıca kendi duygu durumunu serbest metinle bildirir. Analiz ekranındaki müzik alanı, Spotify kataloğunda bulunan seçili Hz kayıtlarını ve kullanıcının seçtiği sanatçılardan birkaç parçayı merkezî Spektral Nabız hesabında oluşturulan tek bir listede birleştirir. Uygulama frekans sesi üretmez; katalogda bulunmayan kayıt eklenmez. "
-    "Amaç, ses frekanslarının kalp atış hızı ve kalp hızı değişkenliği üzerindeki etkisini EKG ile nesnel biçimde incelemek ve buna dayalı öneriler sunmaktır."
+    "Spektral Nabız, TÜBİTAK 2204-A kapsamında geliştirilen bir araştırma prototipidir. AD8232 EKG modülünden alınan sinyal ESP32 ile örneklenir "
+    "ve veri tabanı üzerinden siteye aktarılır. Site kalp atış hızı ve kalp hızı değişkenliği gibi göstergeleri hesaplar; kullanıcı kendi duygu durumunu "
+    "serbest metinle bildirir. Bu bildirime göre deneysel bir frekans eşleştirmesi sunulabilir. Katalogda aynı frekansı açıkça belirten kayıt bulunursa "
+    "Spotify'da açılır. Kişiselleştirilmiş şarkı önerisi, sanatçı seçimi veya playlist oluşturma özelliği yoktur."
 )
 ZETA_PURPOSE = (
-    "Sitenin amacı, kişinin fizyolojik tepkilerini EKG üzerinden nesnel olarak ölçmek ve bu ölçümlere "
-    "dayanarak fizyolojik değerlendirme ve kişiselleştirilmiş müzik deneyimi sunmaktır. Kullanıcı kendi duygu bildirimini, sevdiği sanatçıları ve Spotify kataloğunda aratılacak Hz kayıtlarını seçer; sistem bunları aynı listede birleştirir. Liste Spektral Nabız merkezî Spotify hesabında oluşturulur; kullanıcı hesabı bağlantısı istenmez. Temel soru şudur: belirli ses uyaranları sırasında kalp hızı "
-    "ve kalp hızı değişkenliği anlamlı biçimde değişiyor mu? Proje, tedavi iddiasında bulunmaz; hipotezleri veriyle sınar."
+    "Sitenin amacı, kişinin fizyolojik tepkilerini EKG üzerinden incelemek ve kullanıcının öznel duygu bildirimiyle deneysel frekans uyaranlarını "
+    "ilişkilendirmektir. Frekans eşleştirmeleri kanıtlanmış tedavi veya duygu değiştirme yöntemi değildir; araştırma hipotezi olarak sunulur. "
+    "Spotify yalnızca katalogda eşleşen frekans kaydını açmak için kullanılır."
 )
 ZETA_RUN = (
     "Site Python ve Streamlit ile çalışır; kullanıcı girişi Firebase Authentication ile e-posta doğrulaması üzerinden yapılır. "
@@ -76,7 +76,7 @@ ZETA_BOTH = ZETA_SELF + " " + ZETA_SITE
 ZETA_HELP = (
     "Şunları yapabilirim: test sinyalini açıp kapatmak, canlı akışı ve yumuşatmayı yönetmek, veriyi çekmek, sayfalar arasında gezdirmek, "
     "grup adını ayarlamak, ölçümü kaydedip sonraki veriye geçmek, kayıtları sıfırlamak, EKG sonucuna göre öneri vermek, "
-    "kişisel müzik akışını yönetmek, duygu bildirimi ve sanatçı tercihleriyle merkezî Spektral Nabız hesabında playlist oluşturmayı, Spotify kataloğunda Hz kayıtları aramayı ve liste bağlantısını açmayı açıklamak; kendimi, siteyi, araştırma yöntemini ve deneysel frekansların sınırlarını açıklamak; ölçüm değerlerinizi, nefes ve günlük yaşam önerilerini söylemek. Farklı kelimelerle söyleyebilirsiniz; niyetinizi anlamaya çalışırım."
+    "duygu bildirimiyle eşleşen deneysel frekansı açıklamak ve katalogda aynı Hz değerini açıkça belirten bir kayıt bulunursa Spotify'da açmayı açıklamak; kendimi, siteyi, araştırma yöntemini ve deneysel frekansların sınırlarını açıklamak; ölçüm değerlerinizi, nefes ve günlük yaşam önerilerini söylemek. Sanatçı seçimi, kişisel şarkı önerileri ve playlist oluşturma özelliği bulunmaz. Farklı kelimelerle söyleyebilirsiniz; niyetinizi anlamaya çalışırım."
 )
 
 # ------------------------------------------------------------------ Sayfa metinleri
@@ -153,13 +153,13 @@ bu nedenle gerçek ad yerine **kod veya takma ad** (ör. “Grup 1”, “K-07�
 
 
 SCIENCE_MD += """
-### 7. Güncel kişiselleştirilmiş müzik akışı
-Analiz ekranında Zeta, katılımcının kendi kelimeleriyle yazdığı duygu bildirimini alır. Bu bildirim öznel veridir; EKG'den otomatik duygu tanısı çıkarıldığı anlamına gelmez. Kullanıcı Spotify kataloğunda sevdiği sanatçıları ve eklenecek Hz kayıtlarını seçebilir; isteğe bağlı tür, dil ve hariç tutma tercihleri ayrıntılı ayarlarda bulunur. Sistem Spotify'da mevcut Hz kayıtlarını arar, bulunanları seçilen sanatçılardan birkaç parçayla birleştirir ve playlist'i merkezî Spektral Nabız hesabında oluşturur.
+### 7. Duyguya göre deneysel frekans ve Spotify bağlantısı
+Analiz ekranında kullanıcı kendi kelimeleriyle duygu bildiriminde bulunur. Bu bildirim öznel veridir; EKG'den otomatik duygu tanısı çıkarıldığı anlamına gelmez. Uygulama bildirime göre deneysel frekans eşleştirmesi gösterir. Katalogda aynı Hz değerini açıkça belirten kayıt bulunursa Spotify'da açılabilir.
 
-Spotify kataloğunda 174, 396, 432, 528, 639 veya 741 Hz adını taşıyan mevcut kayıtlar aranabilir ve bulunanlar playlist'e eklenir. Spektral Nabız bu kayıtların sesini üretmez veya parçaların gerçekten yalnızca belirtilen frekanstan oluştuğunu doğruladığını iddia etmez. Bir frekans etiketi, tek başına bilimsel etkinlik veya tedavi kanıtı sayılmaz.
+Spotify yalnızca frekans adıyla eşleşen katalog kaydına erişmek için kullanılır. Sanatçı seçimi, kişiselleştirilmiş şarkı önerisi, müzik türü tercihleri veya playlist oluşturma özelliği bulunmaz. Bir frekans etiketi, tek başına bilimsel etkinlik veya tedavi kanıtı sayılmaz.
 
-### 8. Kişisel hesap bağlantısı ve veri sınırı
-Spotify OAuth yetkilendirmesi yalnızca proje ekibinin merkezî Spektral Nabız hesabı için bir kez yapılır. Son kullanıcıların Spotify hesaplarını bağlaması veya Spotify parolalarını uygulamaya girmesi istenmez. Merkezî yenileme anahtarı Streamlit Secrets içinde sunucu tarafında tutulur. Spotify Developer erişim katmanları ve hesap koşulları yine geçerlidir; genel erişim için Spotify'ın onayladığı uygun erişim katmanı gerekebilir.
+### 8. Spotify bağlantısının kapsamı
+Spotify bağlantısı yalnızca herkese açık katalogda frekans adıyla eşleşen kaydı açmaya yöneliktir. Kullanıcı hesabı bağlantısı veya playlist yazma izni kullanılmaz.
 """
 
 # Kaynakça: yalnızca kullanıcının sağladığı sekiz kaynak. Künye bilgisi URL'den doğrulanamıyorsa uydurulmaz.
@@ -182,13 +182,13 @@ SCIENCE_MD += """
 
 
 ### 9. Güncel kullanıcı deneyimi ve doğrulama kapsamı
-Analiz ekranında Zeta, kullanıcının kendi kelimeleriyle yazdığı duygu bildirimini ve EKG'den elde edilen fizyolojik ölçüm özetini aynı akışta sunar. Duygu bildirimi öznel veridir; EKG sinyalinden kişinin duygusu doğrudan belirlenmez. Kullanıcı sevdiği sanatçıları ve Spotify kataloğunda aratılacak Hz kayıtlarını seçerek playlist oluşturabilir. Bulunan frekans kayıtları ile seçilen sanatçıların birkaç parçası aynı listede birleştirilir. Playlist merkezî Spektral Nabız Spotify hesabında oluşturulur; kullanıcıya doğrudan liste bağlantısı verilir.
+Analiz ekranında kullanıcı kendi duygu bildirimini ve EKG'den elde edilen fizyolojik ölçüm özetini aynı akışta görür. Duygu bildirimi öznel veridir; EKG sinyalinden kişinin duygusu doğrudan belirlenmez. Bildirime karşılık gelen deneysel Hz değeri gösterilir. Katalogda aynı değeri açıkça belirten bir kayıt varsa Spotify'da açılabilir.
 
-Kullanıcı arayüzünde duygu bildirimi, Zeta değerlendirmesi ve müzik kişiselleştirmesi tek bir ana kartta tutulur. Ayrıntılı tür, dil, hariç tutma ve profil içe/dışa aktarma ayarları isteğe bağlı alanda yer alır. Spotify kataloğunda seçilen Hz değerleriyle adlandırılmış mevcut kayıtlar aranır ve bulunanlar playlist'e eklenir. Proje tarafından yeni frekans sesi üretilmez; katalog kaydının gerçek ses içeriği ayrıca doğrulanmış sayılmaz.
+Kullanıcı arayüzünde duygu bildirimi ve Zeta değerlendirmesi korunur. Sanatçı seçimi, müzik türü/dil tercihleri, kişiselleştirilmiş şarkı listesi ve playlist oluşturma arayüzü kaldırılmıştır. Proje tarafından yeni frekans sesi üretilmez; katalog kaydının gerçek ses içeriği ayrıca doğrulanmış sayılmaz.
 
 Mevcut prototipin bağlantı ve veri akışı, tek bir gönüllü/arkadaş üzerinde yapılan ön denemeyle kontrol edilmiştir. Bu ön deneme geniş katılımlı bir deney, klinik doğrulama veya genellenebilir sonuç çalışması değildir. Daha kapsamlı değerlendirmeler için farklı katılımcılar, tekrarlı ölçümler, standartlaştırılmış koşullar ve etik/onam süreçleri gerekir.
 
-Merkezî Spotify OAuth yenileme anahtarı Streamlit Secrets içinde sunucu tarafında tutulur. Son kullanıcıların kendi Spotify hesaplarını bağlaması gerekmez. Spotify erişim katmanı, merkezî hesap ve izin koşulları uygulamanın çalışmasını etkileyebilir.
+Frekans kaydını açmak için katalog eşleştirmesi kullanılır; Spotify kullanıcı hesabı bağlanmaz ve playlist oluşturulmaz.
 """
 
 FREQ_INTRO_MD = (
