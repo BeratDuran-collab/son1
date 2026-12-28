@@ -25,7 +25,7 @@ from emotion_classifier import classify_emotion
 from zeta_context import build_analysis_context
 from record_manager import complete_measurement, next_default_name
 from physiological_change import detect_physiological_change
-from music_personalization import render_personalization_panel
+from frequency_spotify import render_frequency_spotify_panel
 
 
 # ---------------------------------------------------------------------
@@ -743,7 +743,7 @@ def _render_zeta_emotion_box(reco, change_info: dict | None = None, user: dict |
         )
 
         # Duygu bildirimi ve kişisel müzik aynı ana kartta sunulur.
-        render_personalization_panel(None, reco, user=user)
+        render_frequency_spotify_panel()
 
 
 # ---------------------------------------------------------------------
