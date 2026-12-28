@@ -637,7 +637,25 @@ def _spotify_track_card(track: dict, key: str) -> None:
             # Exact Spotify IDs open the track; unresolved public-catalog rows
             # open a prefilled title+artist search instead of a blank page.
             label = "Spotify'da aç" if is_direct_spotify_track else "Spotify'da ara"
-            st.link_button(label, url, key=f"sn_spotify_open_{key}", use_container_width=True)
+            safe_url = html.escape(url, quote=True)
+            safe_label = html.escape(label)
+            spotify_icon = (
+                '<svg viewBox="0 0 24 24" role="img" aria-label="Spotify" '
+                'xmlns="http://www.w3.org/2000/svg">'
+                '<circle cx="12" cy="12" r="12" fill="#071008"/>'
+                '<path d="M5.2 9.1c4.5-1.35 9.7-.92 13.45 1.32" '
+                'fill="none" stroke="#1ed760" stroke-width="1.8" stroke-linecap="round"/>'
+                '<path d="M6.1 12.15c3.85-1.05 8.05-.65 11.25 1.2" '
+                'fill="none" stroke="#1ed760" stroke-width="1.65" stroke-linecap="round"/>'
+                '<path d="M7 15.05c3.05-.78 6.2-.45 8.95.98" '
+                'fill="none" stroke="#1ed760" stroke-width="1.5" stroke-linecap="round"/>'
+                '</svg>'
+            )
+            st.markdown(
+                f"<a class='sn-spotify-open' href='{safe_url}' target='_blank' "
+                f"rel='noopener noreferrer'>{spotify_icon}<span>{safe_label}</span></a>",
+                unsafe_allow_html=True,
+            )
     st.markdown("<div class='sn-track-divider'></div>", unsafe_allow_html=True)
 
 
