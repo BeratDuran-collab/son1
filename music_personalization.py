@@ -292,32 +292,30 @@ def _spotify_track_open_uri(track: dict) -> str:
 
 @st.cache_data(ttl=300, show_spinner=False)
 def _track_search(client_id: str, client_secret: str, query: str) -> list[dict]:
-    """Search Spotify itself first, so every displayed recommendation has a real track ID."""
+    """Search Spotify first, then use public catalog candidates with safe Spotify destinations."""
+    query_text = str(query or "").strip()
+    found, seen = [], set()
     if client_id and client_secret:
         try:
             token = _spotify_access_token(client_id, client_secret)
             headers = {"Authorization": f"Bearer {token}"}
-            # Spotify's own catalogue is the source of truth: no cross-catalogue
-            # title matching is needed, and every returned row has a Spotify ID.
-            search_queries = [str(query or "").strip()]
-            plain_query = re.sub(r'\b(?:NOT\s+)?genre\s*:', " ", search_queries[0], flags=re.IGNORECASE)
+            plain_query = re.sub(r'\b(?:NOT\s+)?genre\s*:', " ", query_text, flags=re.IGNORECASE)
             plain_query = re.sub(r'\bartist\s*:', " ", plain_query, flags=re.IGNORECASE)
             plain_query = re.sub(r'\bNOT\b', " ", plain_query, flags=re.IGNORECASE)
             plain_query = " ".join(plain_query.replace('"', " ").split())
-            if plain_query and plain_query not in search_queries:
-                search_queries.append(plain_query)
-            found, seen = [], set()
+            search_queries = list(dict.fromkeys(item for item in (query_text, plain_query) if item))
             for search_query in search_queries:
-                if not search_query:
+                try:
+                    response = requests.get(
+                        "https://api.spotify.com/v1/search",
+                        params={"q": search_query, "type": "track", "market": "TR", "limit": 50},
+                        headers=headers,
+                        timeout=(4, 12),
+                    )
+                    response.raise_for_status()
+                    payload = response.json()
+                except (requests.RequestException, TypeError, ValueError):
                     continue
-                response = requests.get(
-                    "https://api.spotify.com/v1/search",
-                    params={"q": search_query, "type": "track", "market": "TR", "limit": 50},
-                    headers=headers,
-                    timeout=(4, 12),
-                )
-                response.raise_for_status()
-                payload = response.json()
                 tracks = payload.get("tracks", {}).get("items", []) if isinstance(payload, dict) else []
                 for track in tracks if isinstance(tracks, list) else []:
                     if not isinstance(track, dict):
@@ -325,7 +323,6 @@ def _track_search(client_id: str, client_secret: str, query: str) -> list[dict]:
                     track_id = str(track.get("id") or "").strip()
                     if not track_id or track_id in seen:
                         continue
-                    # Only keep entries with a verifiable direct Spotify track URL.
                     direct_url = _spotify_track_page_url(track)
                     if not direct_url:
                         continue
@@ -338,14 +335,49 @@ def _track_search(client_id: str, client_secret: str, query: str) -> list[dict]:
                     seen.add(track_id)
                 if len(found) >= 24:
                     break
-            if found:
-                return found[:24]
         except (requests.RequestException, TypeError, ValueError):
-            # If Spotify is temporarily unavailable, continue with public metadata.
+            # A temporary Spotify API failure should not suppress public catalog results.
             pass
+    if found:
+        return found[:24]
 
-    # Never display an unmatched catalogue row as a Spotify recommendation.
-    return []
+    # Public catalog fallback: keep song cards visible even when Spotify search is empty.
+    try:
+        public_rows = _itunes_track_rows(query_text)
+    except (requests.RequestException, TypeError, ValueError):
+        return []
+    resolved = []
+    for candidate in public_rows[:24]:
+        if not isinstance(candidate, dict):
+            continue
+        artists = candidate.get("artists") if isinstance(candidate.get("artists"), list) else []
+        artist = str(artists[0].get("name") or "").strip() if artists and isinstance(artists[0], dict) else ""
+        title = str(candidate.get("name") or "").strip()
+        if not title or not artist:
+            continue
+        row = dict(candidate)
+        if client_id and client_secret:
+            try:
+                match = _spotify_match_track(client_id, client_secret, title, artist)
+            except (requests.RequestException, TypeError, ValueError):
+                match = None
+            if isinstance(match, dict):
+                track_id = str(match.get("id") or "").strip()
+                direct_url = _spotify_track_page_url(match)
+                if track_id and direct_url:
+                    row = dict(match)
+                    row["spotify_id"] = track_id
+                    row["external_urls"] = dict(row.get("external_urls") or {})
+                    row["external_urls"]["spotify"] = direct_url
+                    row["catalog_source"] = "spotify_resolved"
+                    resolved.append(row)
+                    continue
+        # Do not pretend an iTunes ID is a Spotify track ID. This fallback search
+        # includes both title and artist so it never opens an empty search screen.
+        row["spotify_search_uri"] = _spotify_search_uri(title, artist)
+        row["catalog_source"] = "public_catalog"
+        resolved.append(row)
+    return resolved[:24]
 
 def _query_text(text: str) -> str:
     return " ".join(str(text or "").replace('"', " ").replace("\\", " ").split())[:80]
@@ -535,6 +567,9 @@ def _spotify_track_card(track: dict, key: str) -> None:
     title = str(track.get("name") or "Bilinmeyen parça")
     track_id = str(track.get("spotify_id") or track.get("id") or "").strip()
     url = _spotify_track_open_uri(track)
+    is_direct_spotify_track = bool(url)
+    if not url:
+        url = str(track.get("spotify_search_uri") or _spotify_search_uri(title, artist_label))
     image_col, detail_col, action_col = st.columns([0.82, 3.5, 1.55], vertical_alignment="center")
     with image_col:
         if image_url:
@@ -550,10 +585,11 @@ def _spotify_track_card(track: dict, key: str) -> None:
         if album_name and album_name.casefold() != title.casefold():
             st.caption(album_name)
     with action_col:
-        if url and track_id and not track_id.startswith("itunes-"):
-            # Native Streamlit link buttons behave more consistently than raw
-            # HTML anchors inside the mobile Streamlit webview.
-            st.link_button("Spotify'da aç", url, key=f"sn_spotify_open_{key}", use_container_width=True)
+        if url:
+            # Exact Spotify IDs open the track; unresolved public-catalog rows
+            # open a prefilled title+artist search instead of a blank page.
+            label = "Spotify'da aç" if is_direct_spotify_track else "Spotify'da ara"
+            st.link_button(label, url, key=f"sn_spotify_open_{key}", use_container_width=True)
     st.markdown("<div class='sn-track-divider'></div>", unsafe_allow_html=True)
 
 
@@ -718,6 +754,8 @@ def render_personalization_panel(metrics: dict | None = None, recommendation=Non
         st.markdown("**Sana önerilen şarkılar**")
         for index, track in enumerate(tracks):
             _spotify_track_card(track, f"track_{index}_{track.get('id', 'x')}")
+    elif "sn_music_recommended_tracks" in st.session_state and not recommendation_error:
+        st.info("Bu tercihlerle eşleşen parça bulunamadı. Sanatçı adını veya müzik türünü değiştirip yeniden deneyebilirsin.")
 
     frequency_result = st.session_state.get("zeta_self_report_result") or {}
     frequency_hz = int(frequency_result.get("hz") or 0) if isinstance(frequency_result, dict) and frequency_result.get("status") == "ok" else 0
