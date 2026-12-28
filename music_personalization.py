@@ -300,9 +300,9 @@ def _track_search(client_id: str, client_secret: str, query: str) -> list[dict]:
             # Spotify's own catalogue is the source of truth: no cross-catalogue
             # title matching is needed, and every returned row has a Spotify ID.
             search_queries = [str(query or "").strip()]
-            plain_query = re.sub(r'\\b(?:NOT\\s+)?genre\\s*:', " ", search_queries[0], flags=re.IGNORECASE)
-            plain_query = re.sub(r'\\bartist\\s*:', " ", plain_query, flags=re.IGNORECASE)
-            plain_query = re.sub(r'\\bNOT\\b', " ", plain_query, flags=re.IGNORECASE)
+            plain_query = re.sub(r'\b(?:NOT\s+)?genre\s*:', " ", search_queries[0], flags=re.IGNORECASE)
+            plain_query = re.sub(r'\bartist\s*:', " ", plain_query, flags=re.IGNORECASE)
+            plain_query = re.sub(r'\bNOT\b', " ", plain_query, flags=re.IGNORECASE)
             plain_query = " ".join(plain_query.replace('"', " ").split())
             if plain_query and plain_query not in search_queries:
                 search_queries.append(plain_query)
