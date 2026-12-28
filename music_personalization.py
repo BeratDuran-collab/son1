@@ -516,7 +516,7 @@ def _heart_profile(metrics: dict | None) -> None:
 
 
 def _spotify_track_card(track: dict, key: str) -> None:
-    """Render one Spotify catalog track with its own album artwork and direct link."""
+    """Render a verified Spotify track with a native Streamlit link control."""
     album = track.get("album") if isinstance(track.get("album"), dict) else {}
     images = album.get("images") if isinstance(album.get("images"), list) else []
     image_url = str(images[0].get("url") or "") if images and isinstance(images[0], dict) else ""
@@ -524,6 +524,7 @@ def _spotify_track_card(track: dict, key: str) -> None:
     artist_names = [str(row.get("name") or "") for row in artists if isinstance(row, dict) and row.get("name")]
     artist_label = ", ".join(artist_names) or "Bilinmeyen sanatçı"
     title = str(track.get("name") or "Bilinmeyen parça")
+    track_id = str(track.get("spotify_id") or track.get("id") or "").strip()
     url = _spotify_track_page_url(track)
     image_col, detail_col, action_col = st.columns([0.82, 3.5, 1.55], vertical_alignment="center")
     with image_col:
@@ -540,16 +541,10 @@ def _spotify_track_card(track: dict, key: str) -> None:
         if album_name and album_name.casefold() != title.casefold():
             st.caption(album_name)
     with action_col:
-        if url:
-            safe_url = html.escape(url, quote=True)
-            st.markdown(
-                "<a class='sn-spotify-open' href='" + safe_url + "'>"
-                "<svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='11' fill='#071008'/>"
-                "<path d='M6.2 9.1c4.2-1.3 8.8-.8 12.1 1.2M7.1 12.2c3.5-1 7.1-.5 10 1.1M8 15.1c2.8-.7 5.5-.3 7.8.9' "
-                "fill='none' stroke='#1ed760' stroke-width='1.7' stroke-linecap='round'/></svg>"
-                "<span>Spotify'da aç</span></a>",
-                unsafe_allow_html=True,
-            )
+        if url and track_id and not track_id.startswith("itunes-"):
+            # Native Streamlit link buttons behave more consistently than raw
+            # HTML anchors inside the mobile Streamlit webview.
+            st.link_button("Spotify'da aç", url, key=f"sn_spotify_open_{key}", use_container_width=True)
     st.markdown("<div class='sn-track-divider'></div>", unsafe_allow_html=True)
 
 
