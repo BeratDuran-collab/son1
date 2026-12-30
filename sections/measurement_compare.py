@@ -1,7 +1,9 @@
 """İki kayıtlı ölçümü metrik ve EKG dalga formu açısından karşılaştırır."""
 from __future__ import annotations
 
+import json
 import math
+import re
 
 import numpy as np
 import plotly.graph_objects as go
@@ -26,49 +28,109 @@ def _label(index: int, record: dict) -> str:
     return f"#{record.get('Sıra', index + 1)} {name} · {timestamp}{bpm_text}"
 
 
+def _normal_key(value: object) -> str:
+    """Alan adlarını boşluk/alt çizgi ve büyük-küçük harften bağımsız eşleştirir."""
+    return "".join(char for char in str(value).casefold() if char.isalnum())
+
+
+def _mapping_value(mapping: dict, aliases: tuple[str, ...]):
+    wanted = {_normal_key(alias) for alias in aliases}
+    for key, value in mapping.items():
+        if _normal_key(key) in wanted:
+            return value
+    return None
+
+
+def _sample_values(value) -> list[float]:
+    """Liste, JSON, iç içe Firebase nesnesi ve örnek nesnelerini çözer."""
+    if value is None:
+        return []
+    if hasattr(value, "tolist"):
+        try:
+            value = value.tolist()
+        except (TypeError, ValueError):
+            return []
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return []
+        try:
+            value = json.loads(raw)
+        except (TypeError, ValueError):
+            value = [part for part in re.split(r"[,;\\s]+", raw) if part]
+    if isinstance(value, dict):
+        nested = _mapping_value(
+            value,
+            ("EKG Örnekleri", "ekg_ornekleri", "ekg_samples", "ecg_samples",
+             "raw_samples", "samples", "values", "data", "signal", "ecg"),
+        )
+        if nested is not None:
+            return _sample_values(nested)
+        keys = list(value)
+        if keys and all(str(key).isdigit() for key in keys):
+            value = [value[key] for key in sorted(keys, key=lambda key: int(str(key)))]
+        else:
+            return []
+    if not isinstance(value, (list, tuple)):
+        number = _number(value)
+        return [number] if number is not None else []
+
+    samples: list[float] = []
+    for item in value:
+        if isinstance(item, dict):
+            item = _mapping_value(item, ("value", "sample", "y", "adc"))
+        if isinstance(item, (list, tuple)):
+            samples.extend(_sample_values(item))
+            continue
+        number = _number(item)
+        if number is not None:
+            samples.append(number)
+    return samples
+
+
 def _signal(record: dict) -> tuple[np.ndarray, float]:
-    """Firebase/JSON kayıt biçimlerini destekleyerek saklanan EKG'yi çözer."""
-    values = record.get("EKG Örnekleri")
-    if values is None:
-        for key in ("ekg_samples", "ecg_samples", "samples", "values", "data"):
-            if record.get(key) is not None:
-                values = record.get(key)
-                break
+    """Firebase/JSON ve eski alan adlarındaki saklanmış EKG'yi çözer."""
+    if not isinstance(record, dict):
+        return np.asarray([], dtype=np.float64), 0.0
 
-    if isinstance(values, str):
-        import json
-        try:
-            values = json.loads(values)
-        except (TypeError, ValueError):
-            values = [part.strip() for part in values.replace(";", ",").split(",") if part.strip()]
-
-    if isinstance(values, dict):
-        try:
-            values = [value for _, value in sorted(
-                values.items(),
-                key=lambda item: int(item[0]) if str(item[0]).isdigit() else 10**18,
-            )]
-        except (TypeError, ValueError):
-            values = list(values.values())
-
-    try:
-        signal = np.asarray(values if values is not None else [], dtype=np.float64).reshape(-1)
-    except (TypeError, ValueError, OverflowError):
-        signal = np.asarray([], dtype=np.float64)
+    values = _mapping_value(
+        record,
+        ("EKG Örnekleri", "ekg_ornekleri", "ekg_samples", "ecg_samples",
+         "raw_samples", "samples", "values", "data", "signal", "ecg"),
+    )
+    signal = np.asarray(_sample_values(values), dtype=np.float64)
     if signal.size:
         signal = signal[np.isfinite(signal)]
 
-    fs = _number(record.get("EKG Örnekleme Hz"))
+    fs = _number(_mapping_value(
+        record,
+        ("EKG Örnekleme Hz", "ekg_sample_rate", "ecg_sample_rate",
+         "sample_rate", "sampling_rate", "sample_rate_hz", "sampling_rate_hz",
+         "sampling_frequency", "fs", "fs_hz"),
+    ))
     if fs is None or fs <= 0:
-        original_fs = _number(record.get("Orijinal Örnekleme Hz"))
-        stride = _number(record.get("EKG Kayıt Stride")) or 1.0
+        original_fs = _number(_mapping_value(record, ("Orijinal Örnekleme Hz", "original_sample_rate")))
+        stride = _number(_mapping_value(record, ("EKG Kayıt Stride", "ekg_record_stride", "stride"))) or 1.0
         fs = original_fs / max(1.0, stride) if original_fs and original_fs > 0 else 0.0
-    if fs is None or fs <= 0:
-        for key in ("ekg_sample_rate", "sample_rate", "fs"):
-            fs = _number(record.get(key))
-            if fs and fs > 0:
-                break
-    return signal, float(fs or 0.0)
+
+    # Eski kayıtlarda frekans alanı bulunmayabilir. Kayıt süresi varsa
+    # saklanan örneklerin uçtan uca zaman aralığından örnekleme hızı çıkarılır.
+    if (fs is None or fs <= 0) and signal.size > 1:
+        duration = _number(_mapping_value(record, ("Kayıt Süresi (sn)", "duration_s", "duration")))
+        if duration is not None and duration > 0:
+            fs = (signal.size - 1) / duration
+
+    if fs is None or not math.isfinite(fs) or fs <= 0:
+        fs = 0.0
+    return signal, float(fs)
+
+
+def _signal_axis(signal: np.ndarray, fs: float) -> tuple[np.ndarray, str]:
+    """Örnekleme hızı varsa saniye, yoksa dürüstçe örnek indeksi döndürür."""
+    indices = np.arange(signal.size, dtype=np.float64)
+    if math.isfinite(fs) and fs > 0:
+        return indices / fs, "Zaman (s)"
+    return indices, "Örnek indeksi (örnekleme hızı kayıtlı değil)"
 
 
 
@@ -130,14 +192,18 @@ def _render_record_summary(index: int, record: dict) -> None:
         )
         with ecg_col:
             st.markdown("**EKG grafiği**")
-            if signal.size >= 2 and fs > 0:
-                sample_idx = np.linspace(0, signal.size - 1, min(240, signal.size)).astype(int)
+            if signal.size >= 2:
+                sample_idx = np.unique(
+                    np.linspace(0, signal.size - 1, min(600, signal.size)).astype(int)
+                )
+                x_values, x_title = _signal_axis(signal[sample_idx], fs)
+                hover_label = "sn" if fs > 0 else "örnek"
                 figure = go.Figure(go.Scattergl(
-                    x=sample_idx.astype(float) / fs,
+                    x=x_values,
                     y=signal[sample_idx],
                     mode="lines",
                     line={"color": "#dce3ec", "width": 1.55},
-                    hovertemplate="%{x:.2f} sn · %{y:.1f} ADC<extra></extra>",
+                    hovertemplate=f"%{{x:.2f}} {hover_label} · %{{y:.1f}} ADC<extra></extra>",
                 ))
                 figure.update_layout(
                     height=132,
@@ -145,7 +211,7 @@ def _render_record_summary(index: int, record: dict) -> None:
                     paper_bgcolor="rgba(0,0,0,0)",
                     plot_bgcolor="#0d1014",
                     showlegend=False,
-                    xaxis={"visible": False, "fixedrange": True},
+                    xaxis={"visible": False, "fixedrange": True, "title": x_title},
                     yaxis={"visible": False, "fixedrange": True},
                 )
                 st.plotly_chart(
@@ -154,7 +220,10 @@ def _render_record_summary(index: int, record: dict) -> None:
                     config={"displayModeBar": False, "responsive": True},
                     key=f"compare_record_ecg_{record_id}",
                 )
-                st.caption(f"{signal.size:,} örnek · {fs:g} Hz")
+                if fs > 0:
+                    st.caption(f"{signal.size:,} örnek · {fs:g} Hz")
+                else:
+                    st.caption(f"{signal.size:,} örnek · Örnekleme hızı kayıtta yok; yatay eksen örnek indeksidir.")
             else:
                 st.caption("Bu kayıtta görüntülenebilir EKG örneği bulunmuyor.")
 
@@ -282,29 +351,43 @@ def render() -> None:
     signal_a, fs_a = _signal(record_a)
     signal_b, fs_b = _signal(record_b)
     st.markdown("### EKG dalga formları")
-    if signal_a.size and signal_b.size and fs_a > 0 and fs_b > 0:
+    has_a = signal_a.size >= 2
+    has_b = signal_b.size >= 2
+    if has_a or has_b:
         fig = go.Figure()
-        fig.add_trace(go.Scatter(
-            x=np.arange(signal_a.size, dtype=float) / fs_a,
-            y=signal_a,
-            mode="lines",
-            name="A · Referans",
-            line={"color": "#9ba7b6", "width": 1.45},
-        ))
-        fig.add_trace(go.Scatter(
-            x=np.arange(signal_b.size, dtype=float) / fs_b,
-            y=signal_b,
-            mode="lines",
-            name="B · Karşılaştırılan",
-            line={"color": "#e4e9ef", "width": 1.65},
-        ))
+        axis_titles = []
+        if has_a:
+            x_a, title_a = _signal_axis(signal_a, fs_a)
+            axis_titles.append(title_a)
+            fig.add_trace(go.Scattergl(
+                x=x_a,
+                y=signal_a,
+                mode="lines",
+                name="A · Referans",
+                line={"color": "#9ba7b6", "width": 1.45},
+            ))
+        if has_b:
+            x_b, title_b = _signal_axis(signal_b, fs_b)
+            axis_titles.append(title_b)
+            fig.add_trace(go.Scattergl(
+                x=x_b,
+                y=signal_b,
+                mode="lines",
+                name="B · Karşılaştırılan",
+                line={"color": "#e4e9ef", "width": 1.65},
+            ))
+        axis_title = (
+            "Kayıt içindeki zaman (s)"
+            if all(fs > 0 for fs in (fs_a, fs_b))
+            else "Zaman (s); hızı bilinmeyen kayıt için örnek indeksi"
+        )
         fig.update_layout(
             height=410,
             margin={"l": 12, "r": 12, "t": 20, "b": 16},
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="#0d1014",
             font={"color": "#dce2e9", "family": "Manrope, Arial, sans-serif"},
-            xaxis_title="Kayıt içindeki zaman (s)",
+            xaxis_title=axis_title,
             yaxis_title="EKG genliği / ADC",
             hovermode="x unified",
             legend={"orientation": "h", "y": 1.08, "x": 0},
@@ -312,10 +395,13 @@ def render() -> None:
             yaxis={"gridcolor": "#29313b", "zerolinecolor": "#46515f"},
         )
         st.plotly_chart(fig, width="stretch", config={"displayModeBar": True, "responsive": True})
-    elif not signal_a.size or not signal_b.size:
-        st.info("Seçilen kayıtlardan en az birinde EKG dalga örneği saklanmamış. Metrik karşılaştırması kullanılabilir; dalga karşılaştırması için yeni kayıt alın.")
+        if not has_a or not has_b:
+            missing = "A · Referans" if not has_a else "B · Karşılaştırılan"
+            st.warning(f"{missing} kaydında çizilebilir EKG örneği bulunmuyor; mevcut kayıt grafiği yine de gösteriliyor.")
+        if (has_a and fs_a <= 0) or (has_b and fs_b <= 0):
+            st.caption("Örnekleme hızı kaydedilmemiş ölçümlerde yatay eksen saniye değil, örnek indeksidir.")
     else:
-        st.info("EKG dalga örnekleme frekansı eksik; dalga grafiği çizilemedi.")
+        st.info("Seçilen iki kayıtta da çizilebilir EKG dalga örneği bulunmuyor. BPM/HRV değerleri dalga biçimini yeniden oluşturmak için yeterli değildir; yeni ölçümde ham EKG örnekleri kaydedilmelidir.")
 
     session_a = record_a.get("Frekans Deney Oturum ID")
     session_b = record_b.get("Frekans Deney Oturum ID")
