@@ -59,6 +59,15 @@ class FrontendAssetTests(unittest.TestCase):
         self.assertIn("cihazın Türkçe tarayıcı sesiyle okunacak", source)
         self.assertIn("speechSynthesis.speak(utterance)", (ROOT / "zeta_player" / "index.html").read_text(encoding="utf-8"))
 
+    def test_top_navigation_uses_callbacks_for_reliable_page_switching(self):
+        source = (ROOT / "layout.py").read_text(encoding="utf-8")
+        self.assertIn("def _set_page(page: str)", source)
+        self.assertIn('st.session_state["cfg"] = current_cfg', source)
+        self.assertIn("on_click=_set_page", source)
+        self.assertIn("args=(pages[0],)", source)
+        self.assertIn("args=(page,)", source)
+        self.assertNotIn("st.rerun()", source[source.index("def render_top_navigation"):source.index("def render_footer")])
+
     def test_sensitive_widget_state_is_cleared_on_logout(self):
         layout_source = (ROOT / "layout.py").read_text(encoding="utf-8")
         auth_source = (ROOT / "auth.py").read_text(encoding="utf-8")
