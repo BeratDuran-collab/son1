@@ -57,7 +57,7 @@ def _sample_values(value) -> list[float]:
         try:
             value = json.loads(raw)
         except (TypeError, ValueError):
-            value = [part for part in re.split(r"[,;\\s]+", raw) if part]
+            value = [part for part in re.split(r"[,;\s]+", raw) if part]
     if isinstance(value, dict):
         nested = _mapping_value(
             value,
@@ -355,10 +355,8 @@ def render() -> None:
     has_b = signal_b.size >= 2
     if has_a or has_b:
         fig = go.Figure()
-        axis_titles = []
         if has_a:
-            x_a, title_a = _signal_axis(signal_a, fs_a)
-            axis_titles.append(title_a)
+            x_a, _title_a = _signal_axis(signal_a, fs_a)
             fig.add_trace(go.Scattergl(
                 x=x_a,
                 y=signal_a,
@@ -367,8 +365,7 @@ def render() -> None:
                 line={"color": "#9ba7b6", "width": 1.45},
             ))
         if has_b:
-            x_b, title_b = _signal_axis(signal_b, fs_b)
-            axis_titles.append(title_b)
+            x_b, _title_b = _signal_axis(signal_b, fs_b)
             fig.add_trace(go.Scattergl(
                 x=x_b,
                 y=signal_b,
@@ -376,9 +373,12 @@ def render() -> None:
                 name="B · Karşılaştırılan",
                 line={"color": "#e4e9ef", "width": 1.65},
             ))
+        plotted_rates = [
+            rate for available, rate in ((has_a, fs_a), (has_b, fs_b)) if available
+        ]
         axis_title = (
             "Kayıt içindeki zaman (s)"
-            if all(fs > 0 for fs in (fs_a, fs_b))
+            if plotted_rates and all(rate > 0 for rate in plotted_rates)
             else "Zaman (s); hızı bilinmeyen kayıt için örnek indeksi"
         )
         fig.update_layout(
