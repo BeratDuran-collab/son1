@@ -33,10 +33,13 @@ def render_banner(user: dict) -> None:
 </div>""", unsafe_allow_html=True)
 
 
-def _go(page: str):
-    def _cb():
-        st.session_state.cfg["page"] = page
-    return _cb
+def _set_page(page: str) -> None:
+    """Sayfa seçimini Streamlit'in callback aşamasında, yeniden çizimden önce uygular."""
+    current_cfg = st.session_state.get("cfg")
+    if not isinstance(current_cfg, dict):
+        current_cfg = {}
+        st.session_state["cfg"] = current_cfg
+    current_cfg["page"] = page
 
 
 def render_top_navigation(user: dict, cfg: dict) -> None:
@@ -58,30 +61,30 @@ def render_top_navigation(user: dict, cfg: dict) -> None:
         nav_cols = st.columns([1, 1, 0.82, 1.12, 0.78], gap="small")
         for (group_name, pages), col in zip(groups.items(), nav_cols):
             with col:
-                if st.button(
+                st.button(
                     group_name,
                     key=f"sn_group_{group_name}",
                     width="stretch",
                     type="primary" if group_name == active_group else "secondary",
-                ):
-                    cfg["page"] = pages[0]
-                    st.rerun()
+                    on_click=_set_page,
+                    args=(pages[0],),
+                )
 
-    # Alt sayfalara erişim korunur; ayrıntılı bağlantılar yalnızca gerektiğinde açılır.
+    # Alt sayfalar da callback ile seçilir; Streamlit tek bir normal rerun yapar.
     subpages = groups[active_group]
     if len(subpages) > 1:
         with st.expander(f"{active_group} bölümündeki diğer sayfalar", expanded=False):
             sub_cols = st.columns(len(subpages), gap="small")
             for page, col in zip(subpages, sub_cols):
                 with col:
-                    if st.button(
+                    st.button(
                         page,
                         key=f"sn_sub_{page}",
                         width="stretch",
                         type="primary" if selected == page else "secondary",
-                    ):
-                        cfg["page"] = page
-                        st.rerun()
+                        on_click=_set_page,
+                        args=(page,),
+                    )
 
 
 def render_footer() -> None:
