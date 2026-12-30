@@ -4,6 +4,7 @@ from sections.measurement_compare import (
     _record_emotion,
     _record_frequency,
     _signal,
+    _signal_axis,
 )
 
 
@@ -71,3 +72,35 @@ def test_signal_supports_alternate_sample_field_and_rate_names():
     })
     assert np.array_equal(signal, np.array([5.0, 6.0, 7.0]))
     assert fs == 250.0
+
+
+
+def test_signal_reads_nested_firebase_samples_and_sampling_rate_aliases():
+    signal, fs = _signal({
+        "ekg_samples": {
+            "samples": {
+                "2": {"value": "30"},
+                "0": {"sample": "10"},
+                "1": {"y": "20"},
+            }
+        },
+        "sampling_rate": 100,
+    })
+    assert np.array_equal(signal, np.array([10.0, 20.0, 30.0]))
+    assert fs == 100.0
+
+
+def test_signal_derives_rate_from_saved_duration_when_rate_field_is_missing():
+    signal, fs = _signal({
+        "EKG Örnekleri": [1, 2, 3, 4, 5],
+        "Kayıt Süresi (sn)": 0.04,
+    })
+    assert np.array_equal(signal, np.array([1.0, 2.0, 3.0, 4.0, 5.0]))
+    assert fs == 100.0
+
+
+def test_signal_axis_uses_sample_index_when_rate_is_unknown():
+    signal, fs = _signal({"EKG Örnekleri": [10, 20, 30]})
+    x_values, axis_title = _signal_axis(signal, fs)
+    assert np.array_equal(x_values, np.array([0.0, 1.0, 2.0]))
+    assert "örnek indeksi" in axis_title.lower()
