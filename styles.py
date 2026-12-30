@@ -1727,5 +1727,41 @@ section[data-testid="stMain"]{
   padding-top:4.6rem!important;
  }
 }
-/* Sabit kapsülün yalnız kendisi viewport'a sabitlenir; banner ve sayfa akışta kalır. */
+/* GEZİNME TIKLAMA DÜZELTMESİ:
+   Sabit konumlandırma Streamlit üst katmanıyla çakışıp tıklamaları engelleyebiliyordu.
+   Navigasyonu normal belge akışına al; butonların üstünde görünmez katman bırakma. */
+.st-key-sn-topnav{
+  position:relative!important;
+  top:auto!important;left:auto!important;right:auto!important;
+  transform:none!important;
+  z-index:20!important;
+  width:100%!important;max-width:100%!important;
+  margin:8px 0 18px!important;
+  overflow:visible!important;
+  pointer-events:auto!important;
+}
+.st-key-sn-topnav *{pointer-events:auto}
+.st-key-sn-topnav [data-testid="stHorizontalBlock"]{
+  position:relative!important;z-index:2!important;
+  overflow:visible!important;
+}
+.st-key-sn-topnav .stButton,
+.st-key-sn-topnav .stButton>div,
+.st-key-sn-topnav .stButton>button{
+  position:relative!important;
+  z-index:3!important;
+  pointer-events:auto!important;
+}
+.st-key-sn-topnav .stButton>button{
+  cursor:pointer!important;
+  touch-action:manipulation!important;
+}
+[data-testid="stMainBlockContainer"],.main .block-container{
+  padding-top:1.25rem!important;
+}
+@media(max-width:600px){
+  .st-key-sn-topnav{width:100%!important;max-width:100%!important;margin:6px 0 14px!important}
+  .st-key-sn-topnav [data-testid="stHorizontalBlock"]{overflow-x:auto!important}
+}
+
 </style>""")
