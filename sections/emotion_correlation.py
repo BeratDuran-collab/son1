@@ -95,7 +95,7 @@ def _extract_samples(value: Any) -> list[float]:
         except (json.JSONDecodeError, TypeError):
             value = [part.strip() for part in raw.replace(";", ",").split(",") if part.strip()]
     if isinstance(value, dict):
-        for key in ("EKG Örnekleri", "ekg_ornekleri", "ecg_samples", "raw_samples", "samples", "values", "data"):
+        for key in ("EKG Örnekleri", "ekg_ornekleri", "ekg_samples", "ecg_samples", "raw_samples", "samples", "values", "data", "signal", "ecg"):
             if key in value:
                 return _extract_samples(value[key])
         try:
@@ -124,7 +124,7 @@ def _sampling_rate(row: dict) -> float:
     if fs is None or fs <= 0:
         fs = _number(row.get("Orijinal Örnekleme Hz"))
     if fs is None or fs <= 0:
-        fs = _number(row.get("sampling_rate", row.get("fs")))
+        fs = _number(row.get("sampling_rate", row.get("sample_rate", row.get("ekg_sample_rate", row.get("fs")))))
 
     if fs is None or fs <= 0:
         fs = 100.0
@@ -367,7 +367,7 @@ def render() -> None:
         )
 
         samples_value = None
-        for sample_key in ("EKG Örnekleri", "ecg_samples", "raw_samples", "samples"):
+        for sample_key in ("EKG Örnekleri", "ekg_ornekleri", "ekg_samples", "ecg_samples", "raw_samples", "samples", "values", "data", "signal", "ecg"):
             if row.get(sample_key) is not None:
                 samples_value = row.get(sample_key)
                 break
