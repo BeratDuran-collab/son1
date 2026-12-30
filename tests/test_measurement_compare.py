@@ -104,3 +104,13 @@ def test_signal_axis_uses_sample_index_when_rate_is_unknown():
     x_values, axis_title = _signal_axis(signal, fs)
     assert np.array_equal(x_values, np.array([0.0, 1.0, 2.0]))
     assert "örnek indeksi" in axis_title.lower()
+
+
+
+def test_signal_parses_whitespace_delimited_samples():
+    signal, fs = _signal({
+        "EKG Örnekleri": "10 20 30 40",
+        "EKG Örnekleme Hz": 100,
+    })
+    assert np.array_equal(signal, np.array([10.0, 20.0, 30.0, 40.0]))
+    assert fs == 100.0
