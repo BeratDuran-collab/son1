@@ -524,10 +524,10 @@ def finish_measurement(
             "Kayıt silinmedi; bağlantı düzeldiğinde Akıllı EKG Geçmişi bölümünden yeniden eşitleyin."
         )
 
+    # Yeni ölçüm için grafiği ve analiz tamponunu temizle; ancak Firebase
+    # akış imlecini koru. İmleci sıfırlamak aynı son paketin yeniden
+    # alınmasına ve yeni grafiğin eski örneklerle başlamasına yol açabilir.
     st.session_state.stream_buffer = []
-    st.session_state.last_seq_seen = None
-    st.session_state.last_packet_fingerprint = None
-    st.session_state.test_key = None
     st.session_state.pop("last_fetch_epoch", None)
     st.session_state.pop("zeta_self_report_result", None)
     st.session_state.pop("zeta_self_report_text", None)
